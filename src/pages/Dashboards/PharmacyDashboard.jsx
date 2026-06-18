@@ -1,0 +1,272 @@
+import React, { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { 
+  fetchMedicinesThunk, 
+  updateMedicineStockThunk, 
+  addMedicineStockThunk,
+  clearDataError 
+} from '../../store/slices/dataSlice';
+import MetricCard from '../../components/MetricCard';
+import { Pill, ShieldAlert, Plus, Edit2, AlertTriangle, BadgeAlert, Layers } from 'lucide-react';
+
+export default function PharmacyDashboard({ activeTab }) {
+  const dispatch = useDispatch();
+  const { pharmacyMeds, loading } = useSelector(state => state.data);
+
+  // Form states
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [medName, setMedName] = useState('');
+  const [medMfg, setMedMfg] = useState('');
+  const [medExpiry, setMedExpiry] = useState('');
+  const [medPrice, setMedPrice] = useState('');
+  const [medQty, setMedQty] = useState('');
+
+  // Edit stock quantity states
+  const [editMedId, setEditMedId] = useState(null);
+  const [editQty, setEditQty] = useState(0);
+
+  useEffect(() => {
+    dispatch(fetchMedicinesThunk());
+    dispatch(clearDataError());
+  }, [dispatch]);
+
+  const handleAddMedicine = (e) => {
+    e.preventDefault();
+    if (!medName || !medExpiry || !medPrice || !medQty) return;
+
+    dispatch(addMedicineStockThunk({
+      name: medName,
+      manufacturer: medMfg || 'Generic Labs',
+      expiryDate: medExpiry,
+      price: Number(medPrice),
+      stockQuantity: Number(medQty)
+    })).unwrap().then(() => {
+      setShowAddForm(false);
+      // Clear
+      setMedName('');
+      setMedMfg('');
+      setMedExpiry('');
+      setMedPrice('');
+      setMedQty('');
+      alert('New medicine stock registered successfully.');
+    });
+  };
+
+  const handleUpdateStockSubmit = (e) => {
+    e.preventDefault();
+    if (!editMedId || editQty < 0) return;
+
+    dispatch(updateMedicineStockThunk({
+      id: editMedId,
+      stockQuantity: Number(editQty)
+    })).unwrap().then(() => {
+      setEditMedId(null);
+      alert('Stock quantity adjusted successfully.');
+    });
+  };
+
+  // Identify low stock medicine lists
+  const lowStockMeds = pharmacyMeds.filter(m => m.stockQuantity <= m.lowStockLimit);
+  const totalMedsCount = pharmacyMeds.length;
+
+  return (
+    <div className="space-y-8 text-left">
+      
+      {/* Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <MetricCard
+          title="Total Medicines Catalog"
+          value={totalMedsCount}
+          icon={Pill}
+          color="bg-purple-50 text-purple-600 border-purple-100"
+        />
+        <MetricCard
+          title="Low Stock Medicines"
+          value={lowStockMeds.length}
+          icon={AlertTriangle}
+          color={lowStockMeds.length > 0 ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-slate-50 text-slate-400'}
+        />
+        <MetricCard
+          title="Critical Alerts"
+          value={lowStockMeds.length > 0 ? 'Action Required' : 'All Wards Stocked'}
+          icon={BadgeAlert}
+          color={lowStockMeds.length > 0 ? 'bg-amber-50 text-amber-600 border-amber-100' : 'bg-slate-50 text-slate-400'}
+        />
+      </div>
+
+      {/* Main Stock Table & Stock Add Form split */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        
+        {/* Medicine stock grid */}
+        <div className="lg:col-span-2 space-y-4">
+          <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+            <div>
+              <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">Pharmacy Inventory Directory</h3>
+              <p className="text-xs text-slate-400">Track and adjust stock levels. Low stock items are flagged.</p>
+            </div>
+            <button
+              onClick={() => setShowAddForm(!showAddForm)}
+              className="flex items-center gap-1 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-purple-700 text-white text-xs font-bold transition shadow-md"
+            >
+              <Plus className="w-4 h-4" />
+              Register New Drug
+            </button>
+          </div>
+
+          {/* Table */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden animate-fade-in">
+            <table className="w-full text-left text-xs divide-y divide-slate-100">
+              <thead>
+                <tr className="border-b border-slate-100 text-slate-400 uppercase text-[9px] font-black tracking-wider bg-slate-50/50">
+                  <th className="py-3 px-4">Medicine Item</th>
+                  <th className="py-3 px-4">Manufacturer</th>
+                  <th className="py-3 px-4">Expiry Date</th>
+                  <th className="py-3 px-4 text-right">Price</th>
+                  <th className="py-3 px-4 text-center">In-Stock Quantity</th>
+                  <th className="py-3 px-4 text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-50">
+                {pharmacyMeds.map(med => {
+                  const isLow = med.stockQuantity <= med.lowStockLimit;
+                  const isEditing = editMedId === (med._id || med.id);
+                  
+                  return (
+                    <tr key={med._id || med.id} className={`hover:bg-slate-50/50 transition ${isLow ? 'bg-rose-50/20' : ''}`}>
+                      <td className="py-3.5 px-4 font-bold text-slate-800 flex items-center gap-1.5">
+                        {med.name}
+                        {isLow && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" title="Low stock limit alert"></span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-500">{med.manufacturer}</td>
+                      <td className="py-3.5 px-4 text-slate-400 font-semibold">{med.expiryDate}</td>
+                      <td className="py-3.5 px-4 text-right font-bold text-slate-800">₹{med.price}</td>
+                      <td className="py-3.5 px-4 text-center font-extrabold">
+                        {isEditing ? (
+                          <form onSubmit={handleUpdateStockSubmit} className="flex justify-center items-center gap-1">
+                            <input
+                              type="number"
+                              required
+                              value={editQty}
+                              onChange={(e) => setEditQty(Number(e.target.value))}
+                              className="w-16 px-1.5 py-1 bg-slate-50 border border-slate-300 rounded text-center text-xs"
+                            />
+                            <button type="submit" className="px-2 py-1 bg-purple-700 text-white rounded text-[9px] font-bold">Save</button>
+                          </form>
+                        ) : (
+                          <span className={isLow ? 'text-rose-600 font-black' : 'text-slate-700'}>
+                            {med.stockQuantity}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 text-center">
+                        {!isEditing && (
+                          <button
+                            onClick={() => {
+                              setEditMedId(med._id || med.id);
+                              setEditQty(med.stockQuantity);
+                            }}
+                            className="p-1 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-purple-600 transition"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Add stock form */}
+        {showAddForm && (
+          <div className="bg-white p-6 rounded-3xl border border-purple-500/20 shadow-xl space-y-6 text-left animate-fade-in sticky top-20">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-800">Register Medicine</h3>
+                <p className="text-[10px] text-purple-600 font-extrabold uppercase">Add new drug entries</p>
+              </div>
+              <button onClick={() => setShowAddForm(false)} className="text-slate-400 hover:text-slate-600 text-[10px] font-bold bg-slate-50 px-2 py-1 rounded">
+                Close
+              </button>
+            </div>
+
+            <form onSubmit={handleAddMedicine} className="space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Medicine Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={medName}
+                  onChange={(e) => setMedName(e.target.value)}
+                  placeholder="e.g. Lisinopril 20mg"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Manufacturer</label>
+                <input
+                  type="text"
+                  value={medMfg}
+                  onChange={(e) => setMedMfg(e.target.value)}
+                  placeholder="Generic Labs"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Expiry Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={medExpiry}
+                    onChange={(e) => setMedExpiry(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Retail Price (₹) *</label>
+                  <input
+                    type="number"
+                    required
+                    step="0.01"
+                    value={medPrice}
+                    onChange={(e) => setMedPrice(e.target.value)}
+                    placeholder="15.00"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Initial Stock Count *</label>
+                <input
+                  type="number"
+                  required
+                  value={medQty}
+                  onChange={(e) => setMedQty(e.target.value)}
+                  placeholder="100"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs rounded-xl transition shadow-md"
+              >
+                Register Stock Item
+              </button>
+            </form>
+          </div>
+        )}
+
+      </div>
+
+    </div>
+  );
+}

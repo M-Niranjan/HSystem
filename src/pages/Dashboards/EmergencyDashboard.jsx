@@ -1,0 +1,277 @@
+import React, { useEffect, useState } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { 
+  fetchEmergencyDashboardThunk, 
+  createEmergencyCaseThunk, 
+  updateAmbulanceStatusThunk,
+  clearDataError 
+} from '../../store/slices/dataSlice';
+import MetricCard from '../../components/MetricCard';
+import { ShieldAlert, Activity, Truck, UserPlus, PhoneCall, Check } from 'lucide-react';
+
+export default function EmergencyDashboard({ activeTab }) {
+  const dispatch = useDispatch();
+  const { emergencyData, loading } = useSelector(state => state.data);
+
+  // Form states
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [patName, setPatName] = useState('');
+  const [severity, setSeverity] = useState('Moderate');
+  const [bedAllocated, setBedAllocated] = useState('ICU-Bed-03');
+  const [ambulanceAssigned, setAmbulanceAssigned] = useState('');
+
+  useEffect(() => {
+    dispatch(fetchEmergencyDashboardThunk());
+    dispatch(clearDataError());
+  }, [dispatch]);
+
+  // Set default ambulance selection
+  const availableAmbs = emergencyData?.ambulances?.filter(a => a.status === 'Available') || [];
+  useEffect(() => {
+    if (availableAmbs.length > 0 && !ambulanceAssigned) {
+      setAmbulanceAssigned(`${availableAmbs[0].vehicleNumber} (${availableAmbs[0].driverName})`);
+    }
+  }, [availableAmbs, ambulanceAssigned]);
+
+  const handleCreateCase = (e) => {
+    e.preventDefault();
+    if (!patName) return;
+
+    dispatch(createEmergencyCaseThunk({
+      patientName: patName,
+      severity,
+      bedAllocated,
+      ambulanceAssigned
+    })).unwrap().then(() => {
+      setShowAddForm(false);
+      setPatName('');
+      setBedAllocated('ICU-Bed-03');
+      setAmbulanceAssigned('');
+      alert('Emergency case registered successfully.');
+    });
+  };
+
+  const handleToggleAmbulance = (id, currentStatus) => {
+    const nextStatus = currentStatus === 'Available' ? 'On Duty' : 'Available';
+    dispatch(updateAmbulanceStatusThunk({ id, status: nextStatus }));
+  };
+
+  const criticalCases = emergencyData?.cases?.filter(c => c.severity === 'Critical') || [];
+  const totalCases = emergencyData?.cases?.length || 0;
+
+  return (
+    <div className="space-y-8 text-left">
+      
+      {/* Metrics */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+        <MetricCard
+          title="Active Trauma Cases"
+          value={totalCases}
+          icon={Activity}
+          color="bg-rose-50 text-rose-600 border-rose-100"
+        />
+        <MetricCard
+          title="Critical Patients"
+          value={criticalCases.length}
+          icon={ShieldAlert}
+          color={criticalCases.length > 0 ? 'bg-rose-100 text-rose-700 border-rose-200' : 'bg-slate-50 text-slate-400'}
+        />
+        <MetricCard
+          title="Ambulances Active"
+          value={`${emergencyData?.ambulances?.filter(a => a.status === 'On Duty').length || 0} deployed`}
+          icon={Truck}
+          color="bg-amber-50 text-amber-600 border-amber-100"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+        
+        {/* Cases list */}
+        <div className="lg:col-span-2 space-y-6">
+          
+          {/* Trauma queue */}
+          <div className="space-y-4">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">Active Emergency Cases Log</h3>
+              <button
+                onClick={() => setShowAddForm(!showAddForm)}
+                className="flex items-center gap-1 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition shadow"
+              >
+                <UserPlus className="w-4 h-4" />
+                Intake Trauma Case
+              </button>
+            </div>
+
+            {emergencyData?.cases && emergencyData.cases.length > 0 ? (
+              <div className="space-y-4">
+                {emergencyData.cases.map(c => (
+                  <div key={c._id || c.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row justify-between gap-4">
+                    <div className="space-y-3">
+                      <div className="flex items-center gap-2">
+                        <span className={`h-2.5 w-2.5 rounded-full ${
+                          c.severity === 'Critical' ? 'bg-rose-500 animate-ping' :
+                          c.severity === 'Moderate' ? 'bg-amber-500' : 'bg-slate-400'
+                        }`}></span>
+                        <h4 className="font-extrabold text-slate-800 text-sm">{c.patientName}</h4>
+                        <span className={`px-2 py-0.5 rounded text-[8px] font-black uppercase ${
+                          c.severity === 'Critical' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500'
+                        }`}>{c.severity}</span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-4 text-xs text-slate-500">
+                        <p>Bed Allocation: <strong className="text-slate-800">{c.bedAllocated || 'Awaiting bed...'}</strong></p>
+                        <p>Ambulance Dispatch: <strong className="text-slate-800">{c.ambulanceAssigned || 'None'}</strong></p>
+                      </div>
+
+                      {c.notes && (
+                        <p className="text-[11px] text-slate-400 bg-slate-50 p-2.5 rounded-xl border border-slate-100 leading-tight">
+                          {c.notes}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="self-end sm:self-center shrink-0">
+                      <span className="px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 text-[9px] font-black uppercase text-slate-600">
+                        {c.status}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 italic py-6 bg-slate-50 border rounded-2xl text-center">No active trauma cases logged.</p>
+            )}
+          </div>
+
+          {/* Ambulances status */}
+          <div className="space-y-4 pt-4">
+            <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-3">
+              Ambulance Fleet Control Directory
+            </h3>
+
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+              <table className="w-full text-left text-xs divide-y divide-slate-100">
+                <thead>
+                  <tr className="border-b border-slate-100 text-slate-400 uppercase text-[9px] font-black tracking-wider bg-slate-50/50">
+                    <th className="py-3 px-4">Vehicle Tag</th>
+                    <th className="py-3 px-4">Assigned Driver</th>
+                    <th className="py-3 px-4">Contact Phone</th>
+                    <th className="py-3 px-4 text-center">Status</th>
+                    <th className="py-3 px-4 text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {emergencyData?.ambulances?.map(amb => (
+                    <tr key={amb._id || amb.id} className="hover:bg-slate-50/50 transition">
+                      <td className="py-3 px-4 font-bold text-slate-800">{amb.vehicleNumber}</td>
+                      <td className="py-3 px-4 font-semibold text-slate-600">{amb.driverName}</td>
+                      <td className="py-3 px-4 text-slate-500 font-semibold">{amb.driverPhone}</td>
+                      <td className="py-3 px-4 text-center">
+                        <span className={`px-2 py-0.5 rounded border text-[9px] font-bold uppercase ${
+                          amb.status === 'Available' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-amber-50 text-amber-700 border-amber-100'
+                        }`}>
+                          {amb.status}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        <button
+                          onClick={() => handleToggleAmbulance(amb._id || amb.id, amb.status)}
+                          className="px-2 py-1 bg-slate-900 hover:bg-rose-700 text-white rounded text-[9px] font-bold uppercase transition"
+                        >
+                          Toggle Status
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+        {/* Intake form */}
+        {showAddForm && (
+          <div className="bg-white p-6 rounded-3xl border border-rose-500/20 shadow-xl space-y-6 text-left animate-fade-in sticky top-20">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-800">Trauma Intake</h3>
+                <p className="text-[10px] text-rose-600 font-extrabold uppercase">Register emergency cases</p>
+              </div>
+              <button onClick={() => setShowAddForm(false)} className="text-[10px] font-bold bg-slate-50 border px-2 py-1 rounded">
+                Close
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCase} className="space-y-4">
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Patient Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={patName}
+                  onChange={(e) => setPatName(e.target.value)}
+                  placeholder="e.g. Charlie Brown"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Severity *</label>
+                  <select
+                    value={severity}
+                    onChange={(e) => setSeverity(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
+                  >
+                    <option value="Critical">Critical (ICU)</option>
+                    <option value="Moderate">Moderate (ER)</option>
+                    <option value="Minor">Minor (Observation)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Trauma Bed Bed</label>
+                  <input
+                    type="text"
+                    required
+                    value={bedAllocated}
+                    onChange={(e) => setBedAllocated(e.target.value)}
+                    placeholder="ICU-Bed-03"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Ambulance Vehicle</label>
+                <select
+                  value={ambulanceAssigned}
+                  onChange={(e) => setAmbulanceAssigned(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                >
+                  {availableAmbs.map(a => (
+                    <option key={a._id || a.id} value={`${a.vehicleNumber} (${a.driverName})`}>
+                      {a.vehicleNumber} ({a.driverName})
+                    </option>
+                  ))}
+                  {availableAmbs.length === 0 && (
+                    <option value="">No vehicles available</option>
+                  )}
+                </select>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition shadow-md"
+              >
+                Dispatch Rescue Alert
+              </button>
+            </form>
+          </div>
+        )}
+
+      </div>
+
+    </div>
+  );
+}
