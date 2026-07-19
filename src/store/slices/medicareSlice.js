@@ -4,6 +4,292 @@ import { getApiUrl } from '../../utils/api';
 
 const API_URL = getApiUrl();
 
+const FALLBACK_DOCTORS = [
+  {
+    _id: "doc_1", id: "doc_1",
+    name: "Dr. Shalini Sharma", specialty: "Cardiology", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
+    image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    email: "shalini.sharma@medicare.com",
+    bio: "Dr. Sharma is a board-certified cardiologist with over 15 years of experience managing cardiovascular health in India.",
+    availableDays: ["Monday", "Wednesday", "Friday"],
+    availableSlots: ["09:00 AM", "10:30 AM", "11:00 AM", "02:00 PM", "03:30 PM"],
+    reviews: [
+      { name: "John Doe", rating: 5, comment: "Dr. Sharma was extremely thorough. Highly recommended!" },
+      { name: "Maria Garcia", rating: 5, comment: "Amazing doctor! Very caring and attentive to details." }
+    ]
+  },
+  {
+    _id: "doc_2", id: "doc_2",
+    name: "Dr. Rajesh Malhotra", specialty: "Neurology", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
+    image: "https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&q=80&w=400",
+    email: "rajesh.malhotra@medicare.com",
+    bio: "Dr. Malhotra is a leading clinical neurologist specializing in stroke prevention, headache disorders, and neuro-therapies.",
+    availableDays: ["Tuesday", "Thursday"],
+    availableSlots: ["10:00 AM", "11:30 AM", "01:30 PM", "03:00 PM"],
+    reviews: [{ name: "Robert Chen", rating: 4.8, comment: "Professional and knowledgeable. treatment has made a huge difference." }]
+  },
+  {
+    _id: "doc_3", id: "doc_3",
+    name: "Dr. Ananya Sen", specialty: "Pediatrics", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
+    image: "https://images.unsplash.com/photo-1591604466107-ec97de577aff?auto=format&fit=crop&q=80&w=400",
+    email: "ananya.sen@medicare.com",
+    bio: "Dr. Sen has over a decade of experience in child care, neonatology, and adolescent developmental health.",
+    availableDays: ["Monday", "Tuesday", "Thursday"],
+    availableSlots: ["09:30 AM", "10:30 AM", "02:30 PM", "04:00 PM"],
+    reviews: [{ name: "Emily Watson", rating: 5, comment: "My kids absolutely love Dr. Ananya. Warm and patient." }]
+  },
+  {
+    _id: "doc_4", id: "doc_4",
+    name: "Dr. Amit Verma", specialty: "General Physician", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
+    image: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    email: "amit.verma@medicare.com",
+    bio: "Dr. Verma is dedicated to family medicine, focusing on preventative care, lifestyle health counseling, and chronic illness management.",
+    availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+    availableSlots: ["08:00 AM", "09:30 AM", "11:00 AM", "01:00 PM", "03:00 PM"],
+    reviews: [{ name: "Sarah Connor", rating: 5, comment: "Very polite and explains things clearly." }]
+  },
+  {
+    _id: "doc_5", id: "doc_5",
+    name: "Dr. Divya Patel", specialty: "Gynecologist", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
+    image: "https://images.unsplash.com/photo-1527613426441-4da17471b66d?auto=format&fit=crop&q=80&w=400",
+    email: "divya.patel@medicare.com",
+    bio: "Dr. Patel specializes in women's reproductive health, high-risk prenatal care, and comprehensive gynecological treatments.",
+    availableDays: ["Monday", "Tuesday", "Thursday"],
+    availableSlots: ["09:00 AM", "10:30 AM", "02:00 PM", "04:30 PM"],
+    reviews: [{ name: "Jessica Alba", rating: 5, comment: "Attentive, empathetic, and highly professional!" }]
+  },
+  {
+    _id: "doc_6", id: "doc_6",
+    name: "Dr. Sanjay Gupta", specialty: "Dermatologist", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
+    image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=400",
+    email: "sanjay.gupta@medicare.com",
+    bio: "Dr. Gupta is an expert in clinical dermatology, skin cancer screenings, and advanced cosmetic therapies.",
+    availableDays: ["Wednesday", "Friday"],
+    availableSlots: ["10:00 AM", "11:30 AM", "01:30 PM", "03:00 PM"],
+    reviews: [{ name: "Bruce Wayne", rating: 4.5, comment: "Excellent treatment for skin rashes." }]
+  }
+];
+
+const FALLBACK_SERVICES = [
+  {
+    _id: "serv_1", id: "serv_1",
+    name: "Blood Pressure (BP) Check", category: "Basic Health Check-up", fees: 15,
+    description: "Routine blood pressure measurement to evaluate heart health and screen for hypertension.",
+    image: "/blood_pressure_3d.png",
+    checklist: ["Relax for 5 minutes before the test.", "Avoid caffeine or smoking 30 minutes prior.", "Sit with back supported and feet flat."]
+  },
+  {
+    _id: "serv_2", id: "serv_2",
+    name: "Body Weight & BMI Check", category: "Basic Health Check-up", fees: 10,
+    description: "Assessment of body weight, height, and calculation of Body Mass Index (BMI) to evaluate weight category.",
+    image: "/weight_scale_3d.png",
+    checklist: ["Wear lightweight clothing.", "Remove heavy shoes or items from pockets."]
+  },
+  {
+    _id: "serv_3", id: "serv_3",
+    name: "Blood Sugar Test", category: "Basic Health Check-up", fees: 20,
+    description: "Rapid finger-stick blood glucose test to measure active blood sugar levels.",
+    image: "/blood_sugar_3d.png",
+    checklist: ["Wash hands thoroughly.", "Inform if you have eaten in the last 2 hours."]
+  },
+  {
+    _id: "serv_4", id: "serv_4",
+    name: "Temperature Check", category: "Basic Health Check-up", fees: 5,
+    description: "Body temperature measurement using digital thermometer to check for fever or infection.",
+    image: "/thermometer_3d.png",
+    checklist: ["Avoid drinking hot or cold liquids 10 minutes prior.", "Ensure forehead/underarm is dry."]
+  },
+  {
+    _id: "serv_5", id: "serv_5",
+    name: "Heart Rate/Pulse Check", category: "Basic Health Check-up", fees: 10,
+    description: "Assessment of resting heart rate and rhythm to check cardiovascular fitness.",
+    image: "/pulse_rate_3d.png",
+    checklist: ["Remain resting quietly for 5 minutes.", "Avoid talking during measurement."]
+  },
+  {
+    _id: "serv_6", id: "serv_6",
+    name: "Complete Blood Count (CBC)", category: "Laboratory Tests", fees: 45,
+    description: "Comprehensive evaluation of red blood cells, white blood cells, platelets, and hemoglobin levels.",
+    image: "/blood_vials_3d.png",
+    checklist: ["No fasting required.", "Hydrate well before the blood draw.", "Inform about any medications."]
+  },
+  {
+    _id: "serv_7", id: "serv_7",
+    name: "Blood Sugar (Fasting/PP)", category: "Laboratory Tests", fees: 25,
+    description: "Measures glucose levels after fasting and 2 hours post-meal to screen for diabetes.",
+    image: "/blood_sugar_3d.png",
+    checklist: ["Fast for 8-12 hours for fasting test.", "For PP, have a meal exactly 2 hours before the second draw.", "Do not eat or drink during the wait."]
+  },
+  {
+    _id: "serv_8", id: "serv_8",
+    name: "Lipid Profile (Cholesterol)", category: "Laboratory Tests", fees: 55,
+    description: "Measures HDL, LDL, triglycerides, and total cholesterol to evaluate cardiovascular risk.",
+    image: "/cholesterol_3d.png",
+    checklist: ["Fast for 9-12 hours prior to the test.", "Water is permitted during fasting.", "Avoid high-fat meals the night before."]
+  },
+  {
+    _id: "serv_9", id: "serv_9",
+    name: "Liver Function Test (LFT)", category: "Laboratory Tests", fees: 60,
+    description: "Measures enzymes, proteins, and bilirubin to evaluate liver health and function.",
+    image: "/blood_vials_3d.png",
+    checklist: ["No strict fasting needed, but recommended 4-6 hours.", "Inform if taking regular medications."]
+  },
+  {
+    _id: "serv_10", id: "serv_10",
+    name: "Kidney Function Test (KFT)", category: "Laboratory Tests", fees: 50,
+    description: "Measures blood urea, nitrogen, creatinine, and electrolytes to evaluate kidney filtration.",
+    image: "/blood_vials_3d.png",
+    checklist: ["Fasting is not strictly required.", "Drink normal amounts of water.", "Avoid eating large amounts of meat before."]
+  },
+  {
+    _id: "serv_11", id: "serv_11",
+    name: "Urine Analysis", category: "Laboratory Tests", fees: 20,
+    description: "Chemical and microscopic examination of urine to detect infections, kidney disorders, or diabetes.",
+    image: "/urine_test_3d.png",
+    checklist: ["Collect mid-stream clean catch sample.", "Use the sterile container provided.", "Inform if menstruating."]
+  },
+  {
+    _id: "serv_12", id: "serv_12",
+    name: "ECG (Electrocardiogram)", category: "Heart & Lung Check-up", fees: 65,
+    description: "Records electrical activity of the heart to check for abnormal rhythms and cardiovascular distress.",
+    image: "/ecg_chart_3d.png",
+    checklist: ["Avoid applying body lotions or creams.", "Wear comfortable clothing that allows electrode placement.", "Inform about pacemakers."]
+  },
+  {
+    _id: "serv_13", id: "serv_13",
+    name: "Chest X-Ray", category: "Heart & Lung Check-up", fees: 80,
+    description: "Radiological imaging of the chest to check lungs, heart size, and surrounding structures.",
+    image: "/xray_film_3d.png",
+    checklist: ["Remove all metallic jewelry and shirts with metal buttons.", "Notify the technologist if pregnant.", "Be prepared to hold breath."]
+  },
+  {
+    _id: "serv_14", id: "serv_14",
+    name: "Pulmonary Function Test (PFT)", category: "Heart & Lung Check-up", fees: 95,
+    description: "Measures lung volume, capacity, and rates of flow to assess respiratory function.",
+    image: "/lungs_3d.png",
+    checklist: ["Avoid heavy meals 2 hours before.", "Do not use bronchodilator inhalers for 4-6 hours.", "Wear non-restrictive clothing."]
+  },
+  {
+    _id: "serv_15", id: "serv_15",
+    name: "Diabetes Screening", category: "Specialized Screenings", fees: 40,
+    description: "Comprehensive screening including HbA1c test to evaluate average blood sugar over 3 months.",
+    image: "/blood_sugar_3d.png",
+    checklist: ["Fasting is not required for HbA1c.", "Drink water normally.", "Inform if you have history of anemia."]
+  },
+  {
+    _id: "serv_16", id: "serv_16",
+    name: "Hypertension Screening", category: "Specialized Screenings", fees: 30,
+    description: "Multi-reading blood pressure analysis and lifestyle assessment to identify chronic high blood pressure.",
+    image: "/blood_pressure_3d.png",
+    checklist: ["Avoid strenuous exercise 1 hour before.", "Do not consume caffeine or nicotine.", "Rest quietly before readings."]
+  },
+  {
+    _id: "serv_17", id: "serv_17",
+    name: "Thyroid Function Test", category: "Specialized Screenings", fees: 55,
+    description: "Measures T3, T4, and TSH levels to evaluate thyroid gland activity and metabolic health.",
+    image: "/thyroid_3d.png",
+    checklist: ["No fasting required.", "Recommended to test in the morning.", "Inform if taking thyroid medications."]
+  },
+  {
+    _id: "serv_18", id: "serv_18",
+    name: "Cancer Screening", category: "Specialized Screenings", fees: 150,
+    description: "Basic tumor marker panel (such as PSA for men or CA-125 for women) and preventative consult.",
+    image: "/dna_3d.png",
+    checklist: ["No fasting required.", "Discuss family history of cancer.", "Review age-specific screening guidelines."]
+  },
+  {
+    _id: "serv_19", id: "serv_19",
+    name: "Eye Examination", category: "Specialized Screenings", fees: 50,
+    description: "Visual acuity assessment, refraction testing, and screening for glaucoma or cataracts.",
+    image: "/eye_chart_3d.png",
+    checklist: ["Bring current prescription glasses or contacts.", "Be prepared for temporary pupil dilation.", "Wear sunglasses after."]
+  },
+  {
+    _id: "serv_20", id: "serv_20",
+    name: "Dental Check-up", category: "Specialized Screenings", fees: 45,
+    description: "Comprehensive check of teeth, gums, and oral hygiene, including plaque check.",
+    image: "/brain_3d.png",
+    checklist: ["Brush teeth prior to appointment.", "Bring list of current oral care products.", "Inform if pregnant."]
+  },
+  {
+    _id: "serv_21", id: "serv_21",
+    name: "General Physician Review", category: "Doctor Consultation", fees: 60,
+    description: "Detailed medical review, checking vital stats, medical history, and counseling by a general physician.",
+    image: "/heart_3d.png",
+    checklist: ["Bring list of active medications.", "Gather previous medical records and reports.", "Write down questions."]
+  },
+  {
+    _id: "serv_22", id: "serv_22",
+    name: "Specialist Consultation (if required)", category: "Doctor Consultation", fees: 120,
+    description: "Dedicated consultation with a specialized medical expert (Cardiology, Neurology, etc.) based on initial triage.",
+    image: "/heart_3d.png",
+    checklist: ["Obtain general physician referral.", "Bring diagnostic lab reports.", "Prepare symptom timeline."]
+  },
+  {
+    _id: "serv_23", id: "serv_23",
+    name: "Health Risk Assessment", category: "Doctor Consultation", fees: 35,
+    description: "Evaluation of lifestyle factors, genetic history, and biometrics to assess long-term health risks.",
+    image: "/dna_3d.png",
+    checklist: ["Fill out the online intake questionnaire.", "Provide family medical history.", "Be honest about lifestyle habits."]
+  },
+  {
+    _id: "serv_24", id: "serv_24",
+    name: "Lifestyle & Diet Advice", category: "Doctor Consultation", fees: 40,
+    description: "Personalized counseling by clinical experts to align diet, exercise, and sleep patterns with health goals.",
+    image: "/dna_3d.png",
+    checklist: ["Keep a 3-day food diary before consultation.", "List physical activities and constraints.", "State dietary preferences."]
+  },
+  {
+    _id: "serv_25", id: "serv_25",
+    name: "Vaccination Review", category: "Preventive Care", fees: 30,
+    description: "Assessment of immunization history and recommendations for age-specific vaccines (Flu, Tdap, Shingles, etc.).",
+    image: "/blood_vials_3d.png",
+    checklist: ["Bring childhood or past immunization booklets.", "Inform if traveling abroad soon.", "List allergy history."]
+  },
+  {
+    _id: "serv_26", id: "serv_26",
+    name: "Nutrition Counseling", category: "Preventive Care", fees: 50,
+    description: "Clinical guidance on macro/micronutrient intake, weight management, and custom meal planning.",
+    image: "/dna_3d.png",
+    checklist: ["Bring recent lipid and HbA1c reports.", "Note dietary allergies or restrictions.", "Outline typical daily routine."]
+  },
+  {
+    _id: "serv_27", id: "serv_27",
+    name: "Fitness Assessment", category: "Preventive Care", fees: 45,
+    description: "Evaluation of cardiovascular endurance, flexibility, and muscle strength to design a safe exercise program.",
+    image: "/pulse_rate_3d.png",
+    checklist: ["Wear athletic shoes and clothing.", "Avoid heavy food for 2 hours.", "Report joint or back pain to therapist."]
+  },
+  {
+    _id: "serv_28", id: "serv_28",
+    name: "Mental Health Screening", category: "Preventive Care", fees: 40,
+    description: "Standardized screening questionnaires (PHQ-9, GAD-7) and counselor discussion for anxiety, depression, and stress.",
+    image: "/brain_3d.png",
+    checklist: ["Find a quiet space if doing online consult.", "Be ready to share current emotional states.", "Self-assessments are confidential."]
+  },
+  {
+    _id: "serv_29", id: "serv_29",
+    name: "Comprehensive Health Report", category: "Health Report", fees: 50,
+    description: "Compilation of all laboratory, heart-lung, and physical metrics into a single, structured digital health record.",
+    image: "/dna_3d.png",
+    checklist: ["Complete all diagnostic procedures first.", "Report is published online to your portal within 24-48 hours.", "Requires physician signature."]
+  },
+  {
+    _id: "serv_30", id: "serv_30",
+    name: "Doctor Recommendations", category: "Health Report", fees: 40,
+    description: "Personalized medical insights, lifestyle recommendations, and prescription guidelines based on health test results.",
+    image: "/brain_3d.png",
+    checklist: ["Available after comprehensive check-up completes.", "Review instructions carefully before starting therapies.", "Follow up if side effects occur."]
+  },
+  {
+    _id: "serv_31", id: "serv_31",
+    name: "Follow-up Plan", category: "Health Report", fees: 30,
+    description: "Structured roadmap for subsequent health monitoring, timeline of future screenings, and routine care intervals.",
+    image: "/brain_3d.png",
+    checklist: ["Includes schedule suggestions for next 6-12 months.", "Link checkups directly with portal booking.", "Set calendar reminders."]
+  }
+];
+
 const getAuthHeaders = () => {
   const token = localStorage.getItem('sh_token');
   return {
@@ -38,7 +324,9 @@ export const fetchDoctorsThunk = createAsyncThunk(
       const response = await axios.get(`${API_URL}/doctors`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch doctors list');
+      console.warn('Backend server offline or unreachable. Using fallback local doctors list:', error.message);
+      const localDocs = localStorage.getItem('sh_doctors');
+      return localDocs ? JSON.parse(localDocs) : FALLBACK_DOCTORS;
     }
   }
 );
@@ -51,6 +339,22 @@ export const onboardDoctorThunk = createAsyncThunk(
       dispatch(fetchDoctorsThunk());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, onboarding doctor in local storage...');
+        const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
+        const newDoc = {
+          _id: `doc_${Date.now()}`,
+          id: `doc_${Date.now()}`,
+          ...docData,
+          rating: 5.0,
+          reviewsCount: 0,
+          reviews: []
+        };
+        doctors.push(newDoc);
+        localStorage.setItem('sh_doctors', JSON.stringify(doctors));
+        dispatch(fetchDoctorsThunk());
+        return newDoc;
+      }
       return rejectWithValue(error.response?.data?.message || 'Doctor onboarding failed');
     }
   }
@@ -64,6 +368,14 @@ export const pruneDoctorThunk = createAsyncThunk(
       dispatch(fetchDoctorsThunk());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, pruning doctor in local storage...');
+        const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
+        const filtered = doctors.filter(d => d._id !== docId && d.id !== docId);
+        localStorage.setItem('sh_doctors', JSON.stringify(filtered));
+        dispatch(fetchDoctorsThunk());
+        return { id: docId };
+      }
       return rejectWithValue(error.response?.data?.message || 'Pruning doctor profile failed');
     }
   }
@@ -77,6 +389,16 @@ export const updateDoctorScheduleThunk = createAsyncThunk(
       dispatch(fetchDoctorsThunk());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, updating doctor schedule in local storage...');
+        const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
+        const updated = doctors.map(d => 
+          (d._id === id || d.id === id) ? { ...d, availableDays, availableSlots } : d
+        );
+        localStorage.setItem('sh_doctors', JSON.stringify(updated));
+        dispatch(fetchDoctorsThunk());
+        return { id, availableDays, availableSlots };
+      }
       return rejectWithValue(error.response?.data?.message || 'Updating doctor schedule failed');
     }
   }
@@ -90,6 +412,16 @@ export const updateDoctorFeesThunk = createAsyncThunk(
       dispatch(fetchDoctorsThunk());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, updating doctor fees in local storage...');
+        const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
+        const updated = doctors.map(d => 
+          (d._id === id || d.id === id) ? { ...d, fees: Number(fees) } : d
+        );
+        localStorage.setItem('sh_doctors', JSON.stringify(updated));
+        dispatch(fetchDoctorsThunk());
+        return { id, fees };
+      }
       return rejectWithValue(error.response?.data?.message || 'Updating doctor fees failed');
     }
   }
@@ -102,7 +434,9 @@ export const fetchServicesThunk = createAsyncThunk(
       const response = await axios.get(`${API_URL}/services`);
       return response.data;
     } catch (error) {
-      return rejectWithValue(error.response?.data?.message || 'Failed to fetch diagnostic services');
+      console.warn('Backend server offline or unreachable. Using fallback local services list:', error.message);
+      const localServices = localStorage.getItem('sh_services');
+      return localServices ? JSON.parse(localServices) : FALLBACK_SERVICES;
     }
   }
 );
@@ -115,6 +449,19 @@ export const onboardServiceThunk = createAsyncThunk(
       dispatch(fetchServicesThunk());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, onboarding service in local storage...');
+        const services = JSON.parse(localStorage.getItem('sh_services') || JSON.stringify(FALLBACK_SERVICES));
+        const newServ = {
+          _id: `serv_${Date.now()}`,
+          id: `serv_${Date.now()}`,
+          ...servData
+        };
+        services.push(newServ);
+        localStorage.setItem('sh_services', JSON.stringify(services));
+        dispatch(fetchServicesThunk());
+        return newServ;
+      }
       return rejectWithValue(error.response?.data?.message || 'Diagnostic service onboarding failed');
     }
   }
@@ -127,6 +474,11 @@ export const fetchPatientAppointmentsThunk = createAsyncThunk(
       const response = await axios.get(`${API_URL}/appointments/patient`, getAuthHeaders());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, loading patient appointments from local storage...');
+        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
+        return appointments;
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to load patient appointments');
     }
   }
@@ -139,6 +491,11 @@ export const fetchDoctorAppointmentsThunk = createAsyncThunk(
       const response = await axios.get(`${API_URL}/appointments/doctor`, getAuthHeaders());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, loading doctor appointments from local storage...');
+        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
+        return appointments;
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to load doctor visit queue');
     }
   }
@@ -151,6 +508,20 @@ export const bookMedicareAppointmentThunk = createAsyncThunk(
       const response = await axios.post(`${API_URL}/appointments/book`, appData, getAuthHeaders());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, booking appointment in local storage...');
+        const newAppointment = {
+          _id: `app_${Date.now()}`,
+          id: `app_${Date.now()}`,
+          ...appData,
+          paymentStatus: appData.paymentMethod === 'Stripe' ? 'Paid' : 'Pending',
+          status: 'Confirmed'
+        };
+        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
+        appointments.unshift(newAppointment);
+        localStorage.setItem('sh_appointments', JSON.stringify(appointments));
+        return newAppointment;
+      }
       return rejectWithValue(error.response?.data?.message || 'Overlapping timeslot. Schedule already reserved.');
     }
   }
@@ -163,6 +534,17 @@ export const updateAppointmentStatusThunk = createAsyncThunk(
       const response = await axios.put(`${API_URL}/appointments/status/${id}`, { status }, getAuthHeaders());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, updating appointment status in local storage...');
+        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
+        const updated = appointments.map(a => 
+          (a._id === id || a.id === id) ? { ...a, status } : a
+        );
+        localStorage.setItem('sh_appointments', JSON.stringify(updated));
+        
+        const appointment = appointments.find(a => a._id === id || a.id === id);
+        return { ...appointment, status };
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to update status');
     }
   }
@@ -175,6 +557,17 @@ export const fetchMedicareAdminStatsThunk = createAsyncThunk(
       const response = await axios.get(`${API_URL}/admin/stats`, getAuthHeaders());
       return response.data;
     } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
+        console.warn('Backend offline, generating mock admin stats...');
+        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
+        return {
+          appointments,
+          doctorsCount: FALLBACK_DOCTORS.length,
+          patientsCount: 15,
+          revenue: appointments.reduce((sum, a) => sum + (a.fees || 0), 0),
+          queriesCount: 8
+        };
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to load admin metrics');
     }
   }

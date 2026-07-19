@@ -237,3 +237,147 @@
 .animate-pulse-link {
   animation: link-pulse-glow 2.5s infinite ease-in-out;
 }
+
+
+
+/* Black Theme (OLED / Deep Black) login overrides */
+.black-theme .login-page-bg {
+  background: linear-gradient(rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.95)), url('https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?q=80&w=1600&auto=format&fit=crop');
+  background-size: cover;
+  background-position: center;
+  background-color: #000000;
+}
+
+.black-theme .crystal-card {
+  background: rgba(0, 0, 0, 0.92);
+  box-shadow: 
+    0 25px 60px rgba(0, 0, 0, 0.95), 
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+}
+
+.black-theme .crystal-card h2 {
+  color: #f8fafc;
+}
+
+.black-theme .crystal-card p {
+  color: #94a3b8;
+}
+
+.black-theme .glass-input-wrapper label {
+  color: #64748b;
+}
+
+.black-theme .glass-input {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.05);
+  border-left-color: #3b82f6; /* Classic deep blue left border */
+  color: #ffffff;
+}
+
+.black-theme .glass-input::placeholder {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.black-theme .glass-input:focus {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.1);
+  border-left-color: #60a5fa;
+  color: #ffffff;
+}
+
+.black-theme .custom-checkbox {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.black-theme .custom-checkbox:checked {
+  background: #3b82f6;
+  border-color: #3b82f6;
+}
+
+.black-theme .haptic-glow-btn {
+  background: #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+  color: #f8fafc;
+}
+
+.black-theme .haptic-glow-btn:hover {
+  background: #334155;
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.7);
+}
+
+.black-theme .animated-highlight-link {
+  color: #3b82f6;
+}
+
+.black-theme .animated-highlight-link::after {
+  background-color: #3b82f6;
+}
+
+.black-theme .animated-highlight-link:hover {
+  color: #60a5fa;
+}
+
+.black-theme .preset-badge {
+  background: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.05);
+  color: #94a3b8;
+}
+
+.black-theme .preset-badge:hover {
+  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(59, 130, 246, 0.3);
+  color: #60a5fa !important;
+}
+
+.black-theme .glass-input-wrapper button {
+  color: rgba(255, 255, 255, 0.4) !important;
+}
+
+.black-theme .glass-input-wrapper button:hover {
+  color: #ffffff !important;
+}
+
+/* --- OAuth Login Buttons & Divider Theme Overrides --- */
+
+.oauth-btn {
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  background-color: rgba(255, 255, 255, 0.04) !important;
+  color: #ffffff !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+.oauth-btn:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2) !important;
+}
+.oauth-btn svg {
+  transition: transform 0.2s ease;
+}
+.oauth-btn:hover svg {
+  transform: scale(1.12);
+}
+
+
+
+/* Black Theme overrides */
+.black-theme .divider-text {
+  color: #64748b !important;
+}
+.black-theme .divider-line {
+  border-color: rgba(255, 255, 255, 0.05) !important;
+}
+.black-theme .oauth-btn {
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  background-color: rgba(15, 23, 42, 0.5) !important;
+  color: #f8fafc !important;
+}
+.black-theme .oauth-btn:hover {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(59, 130, 246, 0.4) !important;
+  box-shadow: 0 0 15px rgba(59, 130, 246, 0.15) !important;
+}

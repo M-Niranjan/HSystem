@@ -91,7 +91,7 @@ const isDBConnected = () => mongoose.connection.readyState === 1;
 // Auth Modules
 export const registerUser = async (req, res) => {
   let { email, password, role, fullName, phoneNumber, gender } = req.body;
-  if (email && email.toLowerCase().endsWith('@gmail.com')) {
+  if (!role) {
     role = 'patient';
   }
   if (!email || !password || !role || !fullName) {

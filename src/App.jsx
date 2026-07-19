@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import store from './store/store';
 import Navbar from './components/Navbar';
@@ -13,10 +13,63 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import './App.css';
 import { setView } from './store/slices/medicareSlice';
+import { handleRedirectResultThunk } from './store/slices/authSlice';
 
 function AppContent() {
   const dispatch = useDispatch();
   const { currentView, toast } = useSelector(state => state.medicare);
+  const { isAuthenticated, role } = useSelector(state => state.auth);
+
+  // Synchronize view state with authentication role on mount or auth change
+  useEffect(() => {
+    if (isAuthenticated && role) {
+      if (role === 'doctor') {
+        dispatch(setView('doctor-dashboard'));
+      } else if (role === 'admin') {
+        dispatch(setView('admin-panel'));
+      } else {
+        // Only redirect patients to home if they are currently looking at staff views
+        if (currentView === 'doctor-dashboard' || currentView === 'admin-panel') {
+          dispatch(setView('patient-home'));
+        }
+      }
+    }
+  }, [isAuthenticated, role, dispatch]);
+
+  const [theme, setTheme] = useState(() => {
+    const saved = localStorage.getItem('sh_theme');
+    return (saved === 'light' ? 'dark' : saved) || 'dark';
+  });
+
+  // Handle Firebase OAuth redirect results on app load
+  useEffect(() => {
+    dispatch(handleRedirectResultThunk())
+      .unwrap()
+      .then((res) => {
+        if (res) {
+          if (res.role === 'doctor') {
+            dispatch(setView('doctor-dashboard'));
+          } else if (res.role === 'admin') {
+            dispatch(setView('admin-panel'));
+          } else {
+            dispatch(setView('patient-home'));
+          }
+        }
+      })
+      .catch((err) => {
+        console.error('Redirect sign-in check failed:', err);
+      });
+  }, [dispatch]);
+
+  useEffect(() => {
+    document.body.classList.remove('light-theme', 'black-theme');
+    
+    if (theme === 'black') {
+      document.body.classList.add('black-theme');
+    }
+    
+    localStorage.setItem('sh_theme', theme);
+  }, [theme]);
 
   // Render active panel/page based on Redux view state
   const renderActiveView = () => {
@@ -36,7 +89,11 @@ function AppContent() {
       case 'login':
         return <Login onSwitchToRegister={() => dispatch(setView('register'))} />;
       case 'register':
-        return <Register onSwitchToLogin={() => dispatch(setView('login'))} />;
+        return <Register initialRole="patient" onSwitchToLogin={() => dispatch(setView('login'))} />;
+      case 'register-doctor':
+        return <Register initialRole="doctor" onSwitchToLogin={() => dispatch(setView('doctor-dashboard'))} />;
+      case 'register-admin':
+        return <Register initialRole="admin" onSwitchToLogin={() => dispatch(setView('admin-panel'))} />;
       default:
         return <PatientPortal />;
     }
@@ -48,6 +105,8 @@ function AppContent() {
       <Navbar 
         currentView={currentView} 
         setCurrentView={(view) => dispatch(setView(view))} 
+        theme={theme}
+        setTheme={setTheme}
       />
 
       {/* Main Content Area */}

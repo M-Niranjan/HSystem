@@ -346,12 +346,11 @@ export default function PatientPortal() {
                     className="group bg-white/70 backdrop-blur-md rounded-3xl border overflow-hidden hover:border-emerald-500/40 hover:shadow-xl transition cursor-pointer text-left flex flex-col justify-between"
                   >
                     <div>
-                      <div className="h-44 relative bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4 overflow-hidden border-b border-slate-100">
-                        <div className="absolute w-24 h-24 rounded-full bg-white/70 blur-xl"></div>
+                      <div className="h-44 relative bg-slate-100 overflow-hidden border-b border-slate-100">
                         <img 
                           src={serv.image} 
                           alt={serv.name} 
-                          className="w-32 h-32 object-contain relative z-10 transition-transform duration-300 group-hover:scale-110 drop-shadow-md" 
+                          className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" 
                         />
                       </div>
                       

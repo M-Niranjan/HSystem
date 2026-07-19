@@ -2,9 +2,9 @@ import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../store/slices/authSlice';
 import ClerkModal from './ClerkModal';
-import { Menu, X, LogOut, ChevronDown, Stethoscope, Shield, User } from 'lucide-react';
+import { Menu, X, LogOut, ChevronDown, Stethoscope, Shield, User, Sun, Moon, Sparkles } from 'lucide-react';
 
-export default function Navbar({ currentView, setCurrentView }) {
+export default function Navbar({ currentView, setCurrentView, theme, setTheme }) {
   const dispatch = useDispatch();
   const { user, role, isAuthenticated } = useSelector(state => state.auth);
 
@@ -113,6 +113,19 @@ export default function Navbar({ currentView, setCurrentView }) {
                 Admin Panel
               </button>
 
+              {/* Theme Toggle Button */}
+              <button
+                onClick={() => setTheme(theme === 'dark' ? 'black' : 'dark')}
+                className="theme-toggle-btn p-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-500 hover:text-slate-700 transition cursor-pointer flex items-center justify-center"
+                title={`Active Theme: ${theme === 'dark' ? 'Sage-Green' : 'OLED Black'}`}
+              >
+                {theme === 'dark' ? (
+                  <Moon className="w-4 h-4 text-slate-700 fill-slate-700/10" />
+                ) : (
+                  <Sun className="w-4 h-4 text-amber-500 fill-amber-500/10" />
+                )}
+              </button>
+
               <div className="h-4 w-px bg-slate-200"></div>
 
               {/* Patient Clerk Auth Badge */}
@@ -163,6 +176,18 @@ export default function Navbar({ currentView, setCurrentView }) {
 
             {/* Mobile menu toggle */}
             <div className="flex md:hidden items-center gap-3">
+              {/* Mobile Theme Toggle */}
+              <button
+                onClick={() => setTheme(theme === 'dark' ? 'black' : 'dark')}
+                className="theme-toggle-btn p-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 transition cursor-pointer flex items-center justify-center"
+              >
+                {theme === 'dark' ? (
+                  <Moon className="w-4 h-4 text-slate-700 fill-slate-700/10" />
+                ) : (
+                  <Sun className="w-4 h-4 text-amber-500 fill-amber-500/10" />
+                )}
+              </button>
+
               {isAuthenticated && (
                 <div 
                   onClick={handleAppointmentsClick}
