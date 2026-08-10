@@ -8,7 +8,7 @@ import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 // Seed models if DB online
 import User from './models/User.js';
-import { DoctorProfile, Service, Appointment } from './models/MedicareEntities.js';
+import { DoctorProfile, Service, MedicareAppointment } from './models/MedicareEntities.js';
 
 // Load ENV variables
 dotenv.config();

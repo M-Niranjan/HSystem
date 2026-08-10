@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import { DoctorProfile, Service, Appointment } from '../models/MedicareEntities.js';
+import { DoctorProfile, Service, MedicareAppointment } from '../models/MedicareEntities.js';
 import User from '../models/User.js';
 import { sandboxDB as apiSandboxDB } from './apiController.js';
 
@@ -536,7 +536,7 @@ export const getPatientAppointments = async (req, res) => {
 
   if (isDBConnected()) {
     try {
-      const apps = await Appointment.find({ patientEmail: email.toLowerCase() });
+      const apps = await MedicareAppointment.find({ patientEmail: email.toLowerCase() });
       res.json(apps);
     } catch (error) {
       res.status(500).json({ message: error.message });
@@ -555,7 +555,7 @@ export const getDoctorAppointments = async (req, res) => {
       // Find doctor profile to get ID
       const doc = await DoctorProfile.findOne({ email: email.toLowerCase() });
       if (doc) {
-        const apps = await Appointment.find({ doctorId: doc._id });
+        const apps = await MedicareAppointment.find({ doctorId: doc._id });
         res.json(apps);
       } else {
         res.json([]);
@@ -583,7 +583,7 @@ export const bookMedicareAppointment = async (req, res) => {
     try {
       // Overlap double booking validation
       if (type === 'Doctor') {
-        const overlap = await Appointment.findOne({
+        const overlap = await MedicareAppointment.findOne({
           doctorId,
           date,
           slot,
@@ -595,7 +595,7 @@ export const bookMedicareAppointment = async (req, res) => {
         }
       }
 
-      const app = await Appointment.create({
+      const app = await MedicareAppointment.create({
         patientName, patientEmail, patientPhone: req.body.patientPhone || "+1 555-0198",
         doctorId, doctorName, serviceId, serviceName, type, date, slot, fees,
         paymentMethod,
@@ -639,7 +639,7 @@ export const updateAppointmentStatus = async (req, res) => {
 
   if (isDBConnected()) {
     try {
-      const app = await Appointment.findById(id);
+      const app = await MedicareAppointment.findById(id);
       if (app) {
         app.status = status;
         if (status === 'Completed') {
@@ -671,9 +671,9 @@ export const getMedicareAdminStats = async (req, res) => {
   if (isDBConnected()) {
     try {
       const totalDocs = await DoctorProfile.countDocuments({});
-      const totalApps = await Appointment.countDocuments({});
+      const totalApps = await MedicareAppointment.countDocuments({});
       
-      const apps = await Appointment.find({});
+      const apps = await MedicareAppointment.find({});
       const combinedEarnings = apps
         .filter(a => a.status === 'Completed' || a.paymentStatus === 'Paid')
         .reduce((sum, a) => sum + a.fees, 0);

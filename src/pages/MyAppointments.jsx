@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
   setView, 
@@ -7,11 +7,37 @@ import {
   triggerToast 
 } from '../store/slices/medicareSlice';
 import { Calendar, Clock, Landmark, Stethoscope, Activity, RefreshCw, XCircle, ShieldAlert } from 'lucide-react';
+import { Line } from 'react-chartjs-2';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler
+} from 'chart.js';
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler
+);
 
 export default function MyAppointments() {
   const dispatch = useDispatch();
   const { appointments } = useSelector(state => state.medicare);
   const { user: currentUser } = useSelector(state => state.auth);
+
+  const [activeTab, setActiveTab] = useState('queue'); // 'queue' or 'analytics'
+  const [activeMetric, setActiveMetric] = useState('sugar'); // 'sugar', 'bp', 'cholesterol'
 
   useEffect(() => {
     if (currentUser) {
@@ -61,6 +87,78 @@ export default function MyAppointments() {
     }
   };
 
+  // Mock health indicators history
+  const mockVitalsHistory = [
+    { date: 'Jun 10', sugar: 95, systolic: 118, diastolic: 78, cholesterol: 180 },
+    { date: 'Jun 25', sugar: 104, systolic: 122, diastolic: 80, cholesterol: 185 },
+    { date: 'Jul 05', sugar: 112, systolic: 126, diastolic: 82, cholesterol: 195 },
+    { date: 'Jul 15', sugar: 99, systolic: 120, diastolic: 79, cholesterol: 182 },
+  ];
+
+  const isLightTheme = document.body.classList.contains('light-theme');
+  const textColor = isLightTheme ? '#334155' : 'rgba(255, 255, 255, 0.8)';
+  const gridColor = isLightTheme ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.05)';
+
+  const chartData = {
+    labels: mockVitalsHistory.map(h => h.date),
+    datasets: [
+      {
+        label: activeMetric === 'sugar' ? 'Blood Sugar (mg/dL)' : activeMetric === 'bp' ? 'Systolic BP (mmHg)' : 'Cholesterol (mg/dL)',
+        data: mockVitalsHistory.map(h => activeMetric === 'sugar' ? h.sugar : activeMetric === 'bp' ? h.systolic : h.cholesterol),
+        borderColor: '#10b981',
+        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+        tension: 0.4,
+        fill: true,
+        pointBackgroundColor: '#10b981',
+        pointHoverRadius: 8,
+      },
+      ...(activeMetric === 'bp' ? [
+        {
+          label: 'Diastolic BP (mmHg)',
+          data: mockVitalsHistory.map(h => h.diastolic),
+          borderColor: '#3b82f6',
+          backgroundColor: 'rgba(59, 130, 246, 0.1)',
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: '#3b82f6',
+          pointHoverRadius: 8,
+        }
+      ] : [])
+    ]
+  };
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        labels: {
+          color: textColor,
+          font: { weight: 'bold', family: 'Inter' }
+        }
+      },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.9)',
+        titleColor: '#fff',
+        bodyColor: '#fff',
+        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderWidth: 1,
+        padding: 12,
+        cornerRadius: 12
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: gridColor },
+        ticks: { color: textColor, font: { family: 'Inter' } }
+      },
+      y: {
+        grid: { color: gridColor },
+        ticks: { color: textColor, font: { family: 'Inter' } }
+      }
+    }
+  };
+
   if (!currentUser) {
     return (
       <div className="max-w-md mx-auto py-20 px-4 text-center space-y-4">
@@ -101,26 +199,43 @@ export default function MyAppointments() {
         </div>
       </div>
 
-      {myBookings.length === 0 ? (
-        <div className="text-center py-20 border border-dashed border-emerald-500/25 rounded-3xl bg-white/70 backdrop-blur-md space-y-4 max-w-lg mx-auto">
-          <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center mx-auto font-bold">
-            ⚕
+      {/* Tabs */}
+      <div className="flex gap-6 border-b border-slate-200/50 pb-1">
+        <button
+          onClick={() => setActiveTab('queue')}
+          className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition cursor-pointer ${activeTab === 'queue' ? 'border-emerald-600 text-emerald-600 font-black' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+        >
+          My Appointments & Lab Queue
+        </button>
+        <button
+          onClick={() => setActiveTab('analytics')}
+          className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition cursor-pointer ${activeTab === 'analytics' ? 'border-emerald-600 text-emerald-600 font-black' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+        >
+          Health Vitals Analytics
+        </button>
+      </div>
+
+      {activeTab === 'queue' ? (
+        myBookings.length === 0 ? (
+          <div className="text-center py-20 border border-dashed border-emerald-500/25 rounded-3xl bg-white/70 backdrop-blur-md space-y-4 max-w-lg mx-auto">
+            <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center mx-auto font-bold">
+              ⚕
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-bold text-slate-800 text-sm">No Appointments Scheduled Yet</h3>
+              <p className="text-xs text-slate-400">
+                You do not have any registered medical clinic appointments or lab procedures in the database.
+              </p>
+            </div>
+            <button
+              onClick={() => dispatch(setView('patient-home'))}
+              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow"
+            >
+              Consult a Specialist
+            </button>
           </div>
-          <div className="space-y-1">
-            <h3 className="font-bold text-slate-800 text-sm">No Appointments Scheduled Yet</h3>
-            <p className="text-xs text-slate-400">
-              You do not have any registered medical clinic appointments or lab procedures in the database.
-            </p>
-          </div>
-          <button
-            onClick={() => dispatch(setView('patient-home'))}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow"
-          >
-            Consult a Specialist
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
           
           {/* Left Column: Doctor Consultations */}
           <div className="space-y-4 text-left">
@@ -270,6 +385,77 @@ export default function MyAppointments() {
             )}
           </div>
 
+        </div>
+      )) : (
+        /* Analytics View */
+        <div className="space-y-6 text-left">
+          {/* Key Vitals Indicators */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-sm flex items-center justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Fast Blood Sugar</span>
+                <h3 className="text-2xl font-black text-slate-800 mt-1">99 <span className="text-xs font-medium text-slate-500">mg/dL</span></h3>
+                <span className="inline-block mt-2 text-[9px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-100">Normal Range</span>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">🧪</div>
+            </div>
+            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-sm flex items-center justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Blood Pressure</span>
+                <h3 className="text-2xl font-black text-slate-800 mt-1">120/79 <span className="text-xs font-medium text-slate-500">mmHg</span></h3>
+                <span className="inline-block mt-2 text-[9px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-100">Optimal BP</span>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">❤️</div>
+            </div>
+            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-sm flex items-center justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Cholesterol</span>
+                <h3 className="text-2xl font-black text-slate-800 mt-1">182 <span className="text-xs font-medium text-slate-500">mg/dL</span></h3>
+                <span className="inline-block mt-2 text-[9px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-100">Desirable</span>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">🧬</div>
+            </div>
+          </div>
+
+          {/* Vitals Trend Chart Panel */}
+          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+              <div>
+                <h4 className="font-extrabold text-slate-800 text-sm">Vitals Chronological Trend Line</h4>
+                <p className="text-[10px] text-slate-400 mt-0.5">Plot and analyze clinical testing results over the last quarter.</p>
+              </div>
+
+              {/* Selector buttons */}
+              <div className="flex bg-slate-100/80 p-1 rounded-xl border border-slate-200 gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveMetric('sugar')}
+                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'sugar' ? 'bg-white text-emerald-600 shadow-sm font-black' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  Blood Sugar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveMetric('bp')}
+                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'bp' ? 'bg-white text-emerald-600 shadow-sm font-black' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  Blood Pressure
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveMetric('cholesterol')}
+                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'cholesterol' ? 'bg-white text-emerald-600 shadow-sm font-black' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  Cholesterol
+                </button>
+              </div>
+            </div>
+
+            {/* Render Line Chart */}
+            <div className="h-80 w-full pt-4">
+              <Line data={chartData} options={chartOptions} />
+            </div>
+          </div>
         </div>
       )}
 

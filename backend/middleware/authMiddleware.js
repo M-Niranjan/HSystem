@@ -20,15 +20,15 @@ export const protect = async (req, res, next) => {
         fullName: decoded.fullName
       };
 
-      next();
+      return next();
     } catch (error) {
       console.error('JWT Token Verification Fail:', error.message);
-      res.status(401).json({ message: 'Not authorized, token validation failed' });
+      return res.status(401).json({ message: 'Not authorized, token validation failed' });
     }
   }
 
   if (!token) {
-    res.status(401).json({ message: 'Not authorized, token is missing' });
+    return res.status(401).json({ message: 'Not authorized, token is missing' });
   }
 };
 

@@ -101,7 +101,7 @@ export const registerUser = async (req, res) => {
   if (isDBConnected()) {
     try {
       const userExists = await User.findOne({ email });
-      if (userExists) return res.status(400).json({ message: email.toLowerCase() });
+      if (userExists) return res.status(400).json({ message: `Account already registered with ${email.toLowerCase()}` });
       
       const user = await User.create({ email, password, role, fullName, phoneNumber, gender });
       res.status(201).json({
@@ -117,7 +117,7 @@ export const registerUser = async (req, res) => {
   } else {
     // Sandbox
     const userExists = sandboxDB.users.some(u => u.email === email.toLowerCase());
-    if (userExists) return res.status(400).json({ message: email.toLowerCase() });
+    if (userExists) return res.status(400).json({ message: `Account already registered with ${email.toLowerCase()}` });
 
     
     const salt = await bcrypt.genSalt(10);
@@ -146,10 +146,13 @@ export const registerUser = async (req, res) => {
 export const loginUser = async (req, res) => {
   const { email, password, bypass, firebase } = req.body;
 
+  // bypass flag only works in development mode for the "existing account" shortcut
+  const allowBypass = bypass && process.env.NODE_ENV !== 'production';
+
   if (isDBConnected()) {
     try {
       const user = await User.findOne({ email: email.toLowerCase() });
-      if (user && (firebase || bypass || (await user.matchPassword(password)))) {
+      if (user && (firebase || allowBypass || (await user.matchPassword(password)))) {
         res.json({
           id: user._id,
           email: user.email,
@@ -168,7 +171,7 @@ export const loginUser = async (req, res) => {
   } else {
     // Sandbox
     const user = sandboxDB.users.find(u => u.email === email.toLowerCase());
-    if (user && (firebase || bypass || (await bcrypt.compare(password, user.password)))) {
+    if (user && (firebase || allowBypass || (await bcrypt.compare(password, user.password)))) {
       res.json({
         id: user.id,
         email: user.email,
@@ -229,7 +232,7 @@ export const getStaff = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    res.json(sandboxDB.users.filter(u => u.role !== 'patient'));
+    res.json(sandboxDB.users.filter(u => u.role !== 'patient').map(({ password, ...rest }) => rest));
   }
 };
 
@@ -271,7 +274,7 @@ export const getDoctorDashboard = async (req, res) => {
     }
   } else {
     // Sandbox doctor is mapped to usr_doc1
-    const apps = sandboxDB.appointments.filter(a => a.doctorId === 'usr_doc1');
+    const apps = sandboxDB.appointments.filter(a => a.doctorId === docId);
     const completed = apps.filter(a => a.status === 'Completed').length;
     const earnings = apps
       .filter(a => a.status === 'Completed' || a.paymentStatus === 'Paid')
@@ -318,7 +321,7 @@ export const addPrescription = async (req, res) => {
     const newPres = {
       id: `pres_${Date.now()}`,
       patientId,
-      doctorId: 'usr_doc1',
+      doctorId: docId,
       doctorName: docName,
       date: new Date().toISOString().split('T')[0],
       diagnosis,
@@ -363,7 +366,7 @@ export const requestLabTest = async (req, res) => {
       id: `lab_${Date.now()}`,
       patientId,
       patientName,
-      doctorId: 'usr_doc1',
+      doctorId: docId,
       doctorName: docName,
       testName,
       date: new Date().toISOString().split('T')[0],

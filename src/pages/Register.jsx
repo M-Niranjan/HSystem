@@ -66,7 +66,11 @@ export default function Register({ onSwitchToLogin, initialRole = 'patient' }) {
       role: initialRole
     })).unwrap()
       .catch((err) => {
-        if (err && (err.toLowerCase() === email.toLowerCase() || err.toLowerCase().includes('exists') || err.toLowerCase().includes('registered'))) {
+        if (err && (
+          err.toLowerCase().includes(email.toLowerCase()) || 
+          err.toLowerCase().includes('already registered') || 
+          err.toLowerCase().includes('exists')
+        )) {
           setExistingEmail(email);
         }
       });

@@ -52,4 +52,4 @@ const appointmentSchema = new mongoose.Schema({
 // Export Models
 export const DoctorProfile = mongoose.models.DoctorProfile || mongoose.model('DoctorProfile', doctorProfileSchema);
 export const Service = mongoose.models.Service || mongoose.model('Service', serviceSchema);
-export const Appointment = mongoose.models.Appointment || mongoose.model('Appointment', appointmentSchema);
+export const MedicareAppointment = mongoose.models.MedicareAppointment || mongoose.model('MedicareAppointment', appointmentSchema);
