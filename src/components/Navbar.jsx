@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../store/slices/authSlice';
 import ClerkModal from './ClerkModal';
-import { Menu, X, LogOut, ChevronDown, Stethoscope, Shield, User, Sun, Moon, Sparkles } from 'lucide-react';
+import { Menu, X, LogOut, ChevronDown, Stethoscope, Shield, User, Users, Sun, Moon, Sparkles } from 'lucide-react';
 
 export default function Navbar({ currentView, setCurrentView, theme, setTheme }) {
   const dispatch = useDispatch();
@@ -15,6 +15,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
   const handleNavClick = (view, elementId = null) => {
     setCurrentView(view);
     setIsMobileMenuOpen(false);
+
+    try {
+      const path = view === 'patient-home' ? '/' : `/${view}`;
+      window.history.pushState(null, '', path);
+    } catch (_e) {
+      // Ignored in sandboxed/iframe contexts
+    }
 
     if (elementId) {
       setTimeout(() => {
@@ -98,16 +105,25 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
               {/* Doctor Portal access */}
               <button
                 onClick={() => handleNavClick('doctor-dashboard')}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
                 <Stethoscope className="w-3.5 h-3.5 text-emerald-600" />
                 Doctor Portal
               </button>
 
+              {/* Staff Portal access */}
+              <button
+                onClick={() => handleNavClick('staff-dashboard')}
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5 text-teal-600" />
+                Staff Portal
+              </button>
+
               {/* Admin Panel access */}
               <button
                 onClick={() => handleNavClick('admin-panel')}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
               >
                 <Shield className="w-3.5 h-3.5 text-blue-600" />
                 Admin Panel
@@ -242,17 +258,24 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             <div className="flex flex-col gap-2">
               <button
                 onClick={() => handleNavClick('doctor-dashboard')}
-                className="flex items-center justify-center gap-2 py-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-800"
+                className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800"
               >
                 <Stethoscope className="w-4 h-4 text-emerald-600" />
-                Doctor Admin Dashboard
+                Doctor Portal
+              </button>
+              <button
+                onClick={() => handleNavClick('staff-dashboard')}
+                className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800"
+              >
+                <Users className="w-4 h-4 text-teal-600" />
+                Staff Portal
               </button>
               <button
                 onClick={() => handleNavClick('admin-panel')}
-                className="flex items-center justify-center gap-2 py-3 rounded-xl border border-slate-200 text-xs font-bold text-slate-800"
+                className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-800"
               >
                 <Shield className="w-4 h-4 text-blue-600" />
-                Super Admin Panel
+                Admin Panel
               </button>
             </div>
 

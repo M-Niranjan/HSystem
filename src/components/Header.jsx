@@ -10,14 +10,17 @@ export default function Header() {
 
   useEffect(() => {
     // Hit base backend endpoint to inspect database connection type
-    axios.get(`${getApiUrl()}/auth/register`)
-      .then(() => setDbStatus('MongoDB Connected'))
-      .catch((err) => {
-        if (err.response?.status === 400) {
+    const rootUrl = getApiUrl().replace(/\/api\/?$/, '');
+    axios.get(`${rootUrl}/`)
+      .then((res) => {
+        if (res.data?.database?.includes('MongoDB')) {
           setDbStatus('MongoDB Active');
         } else {
           setDbStatus('Sandbox Mode');
         }
+      })
+      .catch(() => {
+        setDbStatus('Sandbox Mode');
       });
   }, []);
 

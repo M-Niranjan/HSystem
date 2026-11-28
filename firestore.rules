@@ -1,0 +1,208 @@
+// Firebase Firestore Security Rules for Hospital Management System
+// Enforces strict Role-Based Access Control (RBAC), Account Status Verification, & Scope Isolation
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- HELPER FUNCTIONS ---
+    
+    // Check if user is authenticated in Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if user owns the document by UID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Helper to get user document from Firestore
+    function getUserDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Check if user has an active or approved account status
+    function isUserActive() {
+      return isAuthenticated() && (
+        getUserDoc().status == 'active' ||
+        getUserDoc().status == 'approved' ||
+        request.auth.token.status == 'active' ||
+        request.auth.token.status == 'approved'
+      );
+    }
+
+    // Check if user has Admin role
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.role == 'admin' ||
+        getUserDoc().role == 'admin'
+      );
+    }
+
+    // Check if user has Doctor role and is active
+    function isDoctor() {
+      return isAuthenticated() && isUserActive() && (
+        request.auth.token.role == 'doctor' ||
+        getUserDoc().role == 'doctor'
+      );
+    }
+
+    // Check if user has Staff role (nurse, receptionist, pharmacist, lab_technician, staff) and is active
+    function isStaff() {
+      return isAuthenticated() && isUserActive() && (
+        request.auth.token.role in ['staff', 'nurse', 'receptionist', 'pharmacist', 'lab_technician'] ||
+        getUserDoc().role in ['staff', 'nurse', 'receptionist', 'pharmacist', 'lab_technician']
+      );
+    }
+
+    // Check if user is an active Patient
+    function isPatient() {
+      return isAuthenticated() && (
+        request.auth.token.role == 'patient' ||
+        getUserDoc().role == 'patient' ||
+        (!('role' in getUserDoc())) // Default to patient if not defined
+      );
+    }
+
+
+    // --- COLLECTION SECURITY RULES ---
+
+    // 1. USERS COLLECTION (Central User Repository)
+    // - Patients can only read and update their own profile.
+    // - Self-registration is allowed ONLY for 'patient' role with status 'active'.
+    // - Random public users CANNOT create 'admin', 'doctor', or 'staff' accounts.
+    // - Staff and Doctors can be created, updated, approved, or deactivated ONLY by Admins.
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isDoctor() || isStaff() || isAdmin();
+      
+      // Self-registration allowed ONLY for Patient role
+      allow create: if isAuthenticated() && (
+        isAdmin() || 
+        (isOwner(userId) && request.resource.data.role == 'patient' && (request.resource.data.status == 'active' || request.resource.data.status == 'approved'))
+      );
+      
+      // Update allowed by owner (only their own contact info) or Admin (all fields including status & role)
+      allow update: if isAdmin() || (
+        isOwner(userId) && 
+        request.resource.data.role == resource.data.role && 
+        request.resource.data.status == resource.data.status
+      );
+      
+      // Deletion only by Admin
+      allow delete: if isAdmin();
+    }
+
+    // 2. DOCTORS DIRECTORY (Public Physician Profiles & Availability)
+    // - Public read allowed so patients can view doctors, bios, ratings, and specialties.
+    // - Admin only can add, edit, or remove doctors.
+    match /doctors/{doctorId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 3. APPOINTMENTS COLLECTION
+    // - Patients can ONLY read/manage their OWN appointments.
+    // - Doctors can view and update appointments assigned to their Doctor ID.
+    // - Receptionists, Staff, and Admins can view/manage all appointments.
+    match /appointments/{appointmentId} {
+      allow read: if isAuthenticated() && (
+        resource.data.patientUid == request.auth.uid ||
+        resource.data.patientEmail == request.auth.token.email ||
+        resource.data.doctorId == request.auth.uid ||
+        isDoctor() ||
+        isStaff() ||
+        isAdmin()
+      );
+      
+      allow create: if isAuthenticated() && (
+        isPatient() || isStaff() || isAdmin()
+      );
+      
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        isStaff() ||
+        (isDoctor() && resource.data.doctorId == request.auth.uid) ||
+        (resource.data.patientUid == request.auth.uid && request.resource.data.status == 'Cancelled')
+      );
+      
+      allow delete: if isAdmin();
+    }
+
+    // 4. PRESCRIPTIONS COLLECTION
+    // - Patients can ONLY read their own prescriptions.
+    // - Doctors and Admins can create and manage prescriptions.
+    match /prescriptions/{prescriptionId} {
+      allow read: if isAuthenticated() && (
+        resource.data.patientUid == request.auth.uid ||
+        resource.data.patientEmail == request.auth.token.email ||
+        isDoctor() ||
+        isStaff() ||
+        isAdmin()
+      );
+      
+      allow create, update: if isDoctor() || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // 5. DIAGNOSTIC REPORTS & LAB RESULTS
+    // - Patients can ONLY view their own diagnostic results.
+    // - Lab Technicians, Staff, Doctors, and Admins can create, upload, and update reports.
+    match /diagnostic_reports/{reportId} {
+      allow read: if isAuthenticated() && (
+        resource.data.patientUid == request.auth.uid ||
+        resource.data.patientEmail == request.auth.token.email ||
+        isDoctor() ||
+        isStaff() ||
+        isAdmin()
+      );
+      
+      allow create, update: if isStaff() || isDoctor() || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // 6. SERVICES CATALOG (Lab tests, Checkups, Screenings)
+    // - Public read for patient discovery.
+    // - Admin only for service management.
+    match /services/{serviceId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 7. PHARMACY MEDICINES & INVENTORY
+    // - Doctors, Staff, and Admins can read medicine stock.
+    // - Pharmacists and Admins can update and add stock.
+    match /medicines/{medicineId} {
+      allow read: if isAuthenticated() && (isDoctor() || isStaff() || isAdmin());
+      allow write: if isAuthenticated() && (
+        request.auth.token.role == 'pharmacist' ||
+        getUserDoc().role == 'pharmacist' ||
+        isAdmin()
+      );
+    }
+
+    // 8. HOSPITAL BEDS & ROOMS
+    // - Doctors, Staff, and Admins can view bed availability.
+    // - Receptionists, Nurses, and Admins can update bed occupancy.
+    match /beds/{bedId} {
+      allow read: if isAuthenticated() && (isDoctor() || isStaff() || isAdmin());
+      allow write: if isAuthenticated() && (
+        request.auth.token.role in ['receptionist', 'nurse', 'staff'] ||
+        getUserDoc().role in ['receptionist', 'nurse', 'staff'] ||
+        isAdmin()
+      );
+    }
+
+    // 9. EMERGENCY CASES & AMBULANCES
+    // - Receptionists, Nurses, Doctors, and Admins can manage emergency cases.
+    match /emergency_cases/{caseId} {
+      allow read, write: if isAuthenticated() && (isStaff() || isDoctor() || isAdmin());
+    }
+
+    match /ambulances/{ambulanceId} {
+      allow read: if isAuthenticated() && (isStaff() || isDoctor() || isAdmin());
+      allow write: if isAuthenticated() && (isStaff() || isAdmin());
+    }
+
+  }
+}

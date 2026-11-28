@@ -5,8 +5,6 @@ import { triggerToast } from '../store/slices/medicareSlice';
 import { X, Mail, User, ShieldCheck } from 'lucide-react';
 
 export default function ClerkModal({ isOpen, onClose }) {
-  if (!isOpen) return null;
-
   const dispatch = useDispatch();
   const [isSignUp, setIsSignUp] = useState(false);
   const [email, setEmail] = useState('');
@@ -41,7 +39,7 @@ export default function ClerkModal({ isOpen, onClose }) {
         .catch((err) => {
           setIsLoading(false);
           if (err && (err.toLowerCase() === email.toLowerCase() || err.toLowerCase().includes('exists') || err.toLowerCase().includes('registered'))) {
-            alert(email);
+            setError('An account with this email already exists. Please sign in instead.');
           } else {
             setError(err || 'Registration failed');
           }
@@ -90,6 +88,8 @@ export default function ClerkModal({ isOpen, onClose }) {
           });
       });
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">

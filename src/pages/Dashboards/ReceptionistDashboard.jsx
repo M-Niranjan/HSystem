@@ -59,7 +59,7 @@ export default function ReceptionistDashboard({ activeTab }) {
       alert('Patient registered successfully!');
     }).catch((err) => {
       if (err && (err.toLowerCase() === regEmail.toLowerCase() || err.toLowerCase().includes('exists') || err.toLowerCase().includes('registered'))) {
-        alert(regEmail);
+        alert(`An account is already registered with ${regEmail}.`);
       } else {
         alert(err || 'Registration failed');
       }

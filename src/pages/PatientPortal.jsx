@@ -27,24 +27,34 @@ export default function PatientPortal() {
   // Hero Image Carousel Setup
   const heroDoctors = [
     {
-      src: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=600",
-      name: "Dr. Sarah Jenkins",
+      src: "/doctor_shalini_sharma.jpg",
+      name: "Dr. Shalini Sharma",
       specialty: "Cardiology"
     },
     {
-      src: "https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&q=80&w=600",
-      name: "Dr. Matthew Cooper",
+      src: "/doctor_rajesh_malhotra.jpg",
+      name: "Dr. Rajesh Malhotra",
       specialty: "Neurology"
     },
     {
-      src: "https://images.unsplash.com/photo-1591604466107-ec97de577aff?auto=format&fit=crop&q=80&w=600",
-      name: "Dr. Elena Rostova",
+      src: "/doctor_ananya_sen.jpg",
+      name: "Dr. Ananya Sen",
       specialty: "Pediatrics"
     },
     {
-      src: "https://images.unsplash.com/photo-1614608682850-e0d6ed316d47?auto=format&fit=crop&q=80&w=600",
-      name: "Dr. Emily Williams",
+      src: "/doctor_amit_verma.jpg",
+      name: "Dr. Amit Verma",
+      specialty: "General Physician"
+    },
+    {
+      src: "/doctor_divya_patel.jpg",
+      name: "Dr. Divya Patel",
       specialty: "Gynecology"
+    },
+    {
+      src: "/doctor_sanjay_gupta.jpg",
+      name: "Dr. Sanjay Gupta",
+      specialty: "Dermatology"
     }
   ];
 
@@ -61,6 +71,33 @@ export default function PatientPortal() {
     dispatch(fetchDoctorsThunk());
     dispatch(fetchServicesThunk());
   }, [dispatch]);
+
+  // Helper function to resolve real-life doctor photo
+  const getDoctorPhoto = (doc) => {
+    if (!doc) return '/doctor_male_default.jpg';
+    const name = (doc.name || '').toLowerCase();
+    
+    // Support data URLs, blob URLs, or valid local assets
+    if (doc.image && (doc.image.startsWith('data:image/') || doc.image.startsWith('blob:') || (!doc.image.includes('unsplash.com') && !doc.image.startsWith('http')))) {
+      if (doc.image === '/doctor_default.jpg') {
+        return doc.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+      }
+      return doc.image;
+    }
+
+    if (name.includes('shalini') || name.includes('sharma')) return '/doctor_shalini_sharma.jpg';
+    if (name.includes('rajesh') || name.includes('malhotra')) return '/doctor_rajesh_malhotra.jpg';
+    if (name.includes('ananya') || name.includes('sen')) return '/doctor_ananya_sen.jpg';
+    if (name.includes('amit') || name.includes('verma')) return '/doctor_amit_verma.jpg';
+    if (name.includes('divya') || name.includes('patel')) return '/doctor_divya_patel.jpg';
+    if (name.includes('sanjay') || name.includes('gupta')) return '/doctor_sanjay_gupta.jpg';
+
+    if (doc.gender === 'Female') return '/doctor_female_default.jpg';
+    if (doc.gender === 'Male') return '/doctor_male_default.jpg';
+
+    const femaleHints = ['mrs', 'ms', 'miss', 'dr. shalini', 'dr. ananya', 'dr. divya', 'priya', 'pooja', 'sneha', 'neha', 'anita', 'sunita', 'kavita', 'deepa', 'swati', 'sarah', 'emily', 'jessica', 'maria', 'elizabeth', 'rachel', 'lisa', 'laura', 'anna'];
+    return femaleHints.some(h => name.includes(h)) ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+  };
 
   // Get unique specialties list for filters
   const specialties = ['All', ...new Set((doctors || []).map(d => d?.specialty).filter(Boolean))];
@@ -167,7 +204,10 @@ export default function PatientPortal() {
                   key={idx}
                   src={doc.src}
                   alt={doc.name}
-                  className="w-full h-full object-cover shrink-0 grayscale hover:grayscale-0 transition duration-500"
+                  onError={(e) => {
+                    e.currentTarget.src = '/doctor_default.jpg';
+                  }}
+                  className="w-full h-full object-cover shrink-0 hover:scale-105 transition duration-500"
                 />
               ))}
             </div>
@@ -245,8 +285,11 @@ export default function PatientPortal() {
                 <div>
                   <div className="relative h-48 overflow-hidden bg-slate-100">
                     <img
-                      src={doc.image}
+                      src={getDoctorPhoto(doc)}
                       alt={doc.name}
+                      onError={(e) => {
+                        e.currentTarget.src = doc?.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+                      }}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                     />
                     <span className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-slate-100 text-[10px] font-bold text-slate-700 flex items-center gap-1">

@@ -330,22 +330,6 @@ const dataSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
-      // General Pending/Rejected handlers
-      .addMatcher(
-        (action) => action.type.endsWith('/pending'),
-        (state) => {
-          state.loading = true;
-          state.error = null;
-        }
-      )
-      .addMatcher(
-        (action) => action.type.endsWith('/rejected'),
-        (state, action) => {
-          state.loading = false;
-          state.error = action.payload || 'An unexpected API error occurred';
-        }
-      )
-      
       // Admin Fulfilled
       .addCase(fetchAdminStatsThunk.fulfilled, (state, action) => {
         state.loading = false;
@@ -400,7 +384,23 @@ const dataSlice = createSlice({
       .addCase(fetchBedsThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.beds = action.payload;
-      });
+      })
+
+      // General Pending/Rejected matchers (Must be registered AFTER all addCase calls)
+      .addMatcher(
+        (action) => action.type.endsWith('/pending'),
+        (state) => {
+          state.loading = true;
+          state.error = null;
+        }
+      )
+      .addMatcher(
+        (action) => action.type.endsWith('/rejected'),
+        (state, action) => {
+          state.loading = false;
+          state.error = action.payload || 'An unexpected API error occurred';
+        }
+      );
   }
 });
 

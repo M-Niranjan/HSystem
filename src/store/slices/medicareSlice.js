@@ -7,8 +7,8 @@ const API_URL = getApiUrl();
 const FALLBACK_DOCTORS = [
   {
     _id: "doc_1", id: "doc_1",
-    name: "Dr. Shalini Sharma", specialty: "Cardiology", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
-    image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+    name: "Dr. Shalini Sharma", specialty: "Cardiology", gender: "Female", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
+    image: "/doctor_shalini_sharma.jpg",
     email: "shalini.sharma@medicare.com",
     bio: "Dr. Sharma is a board-certified cardiologist with over 15 years of experience managing cardiovascular health in India.",
     availableDays: ["Monday", "Wednesday", "Friday"],
@@ -20,8 +20,8 @@ const FALLBACK_DOCTORS = [
   },
   {
     _id: "doc_2", id: "doc_2",
-    name: "Dr. Rajesh Malhotra", specialty: "Neurology", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
-    image: "https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&q=80&w=400",
+    name: "Dr. Rajesh Malhotra", specialty: "Neurology", gender: "Male", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
+    image: "/doctor_rajesh_malhotra.jpg",
     email: "rajesh.malhotra@medicare.com",
     bio: "Dr. Malhotra is a leading clinical neurologist specializing in stroke prevention, headache disorders, and neuro-therapies.",
     availableDays: ["Tuesday", "Thursday"],
@@ -30,8 +30,8 @@ const FALLBACK_DOCTORS = [
   },
   {
     _id: "doc_3", id: "doc_3",
-    name: "Dr. Ananya Sen", specialty: "Pediatrics", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
-    image: "https://images.unsplash.com/photo-1591604466107-ec97de577aff?auto=format&fit=crop&q=80&w=400",
+    name: "Dr. Ananya Sen", specialty: "Pediatrics", gender: "Female", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
+    image: "/doctor_ananya_sen.jpg",
     email: "ananya.sen@medicare.com",
     bio: "Dr. Sen has over a decade of experience in child care, neonatology, and adolescent developmental health.",
     availableDays: ["Monday", "Tuesday", "Thursday"],
@@ -40,8 +40,8 @@ const FALLBACK_DOCTORS = [
   },
   {
     _id: "doc_4", id: "doc_4",
-    name: "Dr. Amit Verma", specialty: "General Physician", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
-    image: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+    name: "Dr. Amit Verma", specialty: "General Physician", gender: "Male", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
+    image: "/doctor_amit_verma.jpg",
     email: "amit.verma@medicare.com",
     bio: "Dr. Verma is dedicated to family medicine, focusing on preventative care, lifestyle health counseling, and chronic illness management.",
     availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
@@ -50,8 +50,8 @@ const FALLBACK_DOCTORS = [
   },
   {
     _id: "doc_5", id: "doc_5",
-    name: "Dr. Divya Patel", specialty: "Gynecologist", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
-    image: "https://images.unsplash.com/photo-1527613426441-4da17471b66d?auto=format&fit=crop&q=80&w=400",
+    name: "Dr. Divya Patel", specialty: "Gynecologist", gender: "Female", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
+    image: "/doctor_divya_patel.jpg",
     email: "divya.patel@medicare.com",
     bio: "Dr. Patel specializes in women's reproductive health, high-risk prenatal care, and comprehensive gynecological treatments.",
     availableDays: ["Monday", "Tuesday", "Thursday"],
@@ -60,8 +60,8 @@ const FALLBACK_DOCTORS = [
   },
   {
     _id: "doc_6", id: "doc_6",
-    name: "Dr. Sanjay Gupta", specialty: "Dermatologist", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
-    image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=400",
+    name: "Dr. Sanjay Gupta", specialty: "Dermatologist", gender: "Male", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
+    image: "/doctor_sanjay_gupta.jpg",
     email: "sanjay.gupta@medicare.com",
     bio: "Dr. Gupta is an expert in clinical dermatology, skin cancer screenings, and advanced cosmetic therapies.",
     availableDays: ["Wednesday", "Friday"],
@@ -315,19 +315,87 @@ const initialState = {
   toast: null
 };
 
+export const sanitizeDoctorImage = (doc) => {
+  if (!doc) return doc;
+  const name = (doc.name || '').toLowerCase();
+  let img = doc.image;
+  
+  // If img is already a data URL (from camera/upload) or local relative path that is valid, preserve it
+  if (img && (img.startsWith('data:image/') || img.startsWith('blob:') || img.startsWith('/doctor_'))) {
+    // If it's the old generic default, upgrade it based on gender
+    if (img === '/doctor_default.jpg') {
+      img = doc.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+    }
+    return { ...doc, image: img };
+  }
+
+  if (!img || img.includes('unsplash.com') || img.startsWith('http') || img.includes('photo-')) {
+    if (name.includes('shalini') || name.includes('sharma')) {
+      img = '/doctor_shalini_sharma.jpg';
+    } else if (name.includes('rajesh') || name.includes('malhotra')) {
+      img = '/doctor_rajesh_malhotra.jpg';
+    } else if (name.includes('ananya') || name.includes('sen')) {
+      img = '/doctor_ananya_sen.jpg';
+    } else if (name.includes('amit') || name.includes('verma')) {
+      img = '/doctor_amit_verma.jpg';
+    } else if (name.includes('divya') || name.includes('patel')) {
+      img = '/doctor_divya_patel.jpg';
+    } else if (name.includes('sanjay') || name.includes('gupta')) {
+      img = '/doctor_sanjay_gupta.jpg';
+    } else if (doc.gender === 'Female') {
+      img = '/doctor_female_default.jpg';
+    } else if (doc.gender === 'Male') {
+      img = '/doctor_male_default.jpg';
+    } else {
+      const femaleHints = ['mrs', 'ms', 'miss', 'dr. shalini', 'dr. ananya', 'dr. divya', 'priya', 'pooja', 'sneha', 'neha', 'anita', 'sunita', 'kavita', 'deepa', 'swati', 'sarah', 'emily', 'jessica', 'maria', 'elizabeth', 'rachel', 'lisa', 'laura', 'anna'];
+      img = femaleHints.some(h => name.includes(h)) ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+    }
+  }
+  return { ...doc, image: img };
+};
+
 // --- ASYNC THUNKS ---
 
 export const fetchDoctorsThunk = createAsyncThunk(
   'medicare/fetchDoctors',
-  async (_, { rejectWithValue }) => {
+  async () => {
+    let docs;
     try {
       const response = await axios.get(`${API_URL}/doctors`);
-      return response.data;
+      docs = Array.isArray(response.data) ? [...response.data] : [...FALLBACK_DOCTORS];
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback local doctors list:', error.message);
       const localDocs = localStorage.getItem('sh_doctors');
-      return localDocs ? JSON.parse(localDocs) : FALLBACK_DOCTORS;
+      docs = localDocs ? JSON.parse(localDocs) : [...FALLBACK_DOCTORS];
     }
+
+    // Also include any doctors onboarded locally in sh_mock_users
+    try {
+      const mockUsers = JSON.parse(localStorage.getItem('sh_mock_users') || '[]');
+      const mockDoctors = mockUsers.filter(u => u.role === 'doctor');
+      for (const md of mockDoctors) {
+        if (!docs.some(d => d.email?.toLowerCase() === md.email?.toLowerCase())) {
+          docs.push({
+            _id: md.id || md.uid,
+            id: md.id || md.uid,
+            name: md.fullName,
+            specialty: md.specialization || md.department || 'General Medicine',
+            fees: md.fees || 150,
+            email: md.email,
+            image: md.image,
+            rating: 4.9,
+            reviewsCount: 1,
+            successRate: '98%',
+            availableDays: md.availableDays || ['Monday', 'Wednesday', 'Friday'],
+            availableSlots: md.availableSlots || ['09:00 AM', '11:00 AM', '02:00 PM', '04:00 PM']
+          });
+        }
+      }
+    } catch (_err) {
+      // Ignore localStorage parse errors
+    }
+
+    return (docs || []).map(sanitizeDoctorImage);
   }
 );
 
@@ -508,8 +576,8 @@ export const bookMedicareAppointmentThunk = createAsyncThunk(
       const response = await axios.post(`${API_URL}/appointments/book`, appData, getAuthHeaders());
       return response.data;
     } catch (error) {
-      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
-        console.warn('Backend offline, booking appointment in local storage...');
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error' || error.response?.status === 404) {
+        console.warn('Backend offline or unreachable, booking appointment in local storage...');
         const newAppointment = {
           _id: `app_${Date.now()}`,
           id: `app_${Date.now()}`,
@@ -522,7 +590,7 @@ export const bookMedicareAppointmentThunk = createAsyncThunk(
         localStorage.setItem('sh_appointments', JSON.stringify(appointments));
         return newAppointment;
       }
-      return rejectWithValue(error.response?.data?.message || 'Overlapping timeslot. Schedule already reserved.');
+      return rejectWithValue(error.response?.data?.message || error.message || 'Failed to book appointment. Please try again.');
     }
   }
 );

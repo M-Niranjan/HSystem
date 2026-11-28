@@ -37,7 +37,7 @@ router.post('/services/onboard', protect, authorize('admin'), onboardService);
 router.post('/appointments/book', protect, authorize('patient'), bookMedicareAppointment);
 router.get('/appointments/patient', protect, authorize('patient'), getPatientAppointments);
 router.get('/appointments/doctor', protect, authorize('doctor'), getDoctorAppointments);
-router.put('/appointments/status/:id', protect, authorize('doctor', 'admin'), updateAppointmentStatus);
+router.put('/appointments/status/:id', protect, authorize('patient', 'doctor', 'admin'), updateAppointmentStatus);
 
 // --- Admin Stats Route ---
 router.get('/admin/stats', protect, authorize('admin'), getMedicareAdminStats);

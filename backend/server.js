@@ -55,7 +55,7 @@ if (dbOnline) {
       await DoctorProfile.create([
         {
           name: "Dr. Shalini Sharma", specialty: "Cardiology", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
-          image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+          image: "/doctor_shalini_sharma.jpg",
           email: "shalini.sharma@medicare.com",
           bio: "Dr. Sharma is a board-certified cardiologist with over 15 years of experience managing cardiovascular health in India.",
           availableDays: ["Monday", "Wednesday", "Friday"],
@@ -67,7 +67,7 @@ if (dbOnline) {
         },
         {
           name: "Dr. Rajesh Malhotra", specialty: "Neurology", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
-          image: "https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&q=80&w=400",
+          image: "/doctor_rajesh_malhotra.jpg",
           email: "rajesh.malhotra@medicare.com",
           bio: "Dr. Malhotra is a leading clinical neurologist specializing in stroke prevention, headache disorders, and neuro-therapies.",
           availableDays: ["Tuesday", "Thursday"],
@@ -76,7 +76,7 @@ if (dbOnline) {
         },
         {
           name: "Dr. Ananya Sen", specialty: "Pediatrics", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
-          image: "https://images.unsplash.com/photo-1591604466107-ec97de577aff?auto=format&fit=crop&q=80&w=400",
+          image: "/doctor_ananya_sen.jpg",
           email: "ananya.sen@medicare.com",
           bio: "Dr. Sen has over a decade of experience in child care, neonatology, and adolescent developmental health.",
           availableDays: ["Monday", "Tuesday", "Thursday"],
@@ -85,7 +85,7 @@ if (dbOnline) {
         },
         {
           name: "Dr. Amit Verma", specialty: "General Physician", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
-          image: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+          image: "/doctor_amit_verma.jpg",
           email: "amit.verma@medicare.com",
           bio: "Dr. Verma is dedicated to family medicine, focusing on preventative care, lifestyle health counseling, and chronic illness management.",
           availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
@@ -94,7 +94,7 @@ if (dbOnline) {
         },
         {
           name: "Dr. Divya Patel", specialty: "Gynecologist", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
-          image: "https://images.unsplash.com/photo-1527613426441-4da17471b66d?auto=format&fit=crop&q=80&w=400",
+          image: "/doctor_divya_patel.jpg",
           email: "divya.patel@medicare.com",
           bio: "Dr. Patel specializes in women's reproductive health, high-risk prenatal care, and comprehensive gynecological treatments.",
           availableDays: ["Monday", "Tuesday", "Thursday"],
@@ -103,7 +103,7 @@ if (dbOnline) {
         },
         {
           name: "Dr. Sanjay Gupta", specialty: "Dermatologist", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
-          image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=400",
+          image: "/doctor_sanjay_gupta.jpg",
           email: "sanjay.gupta@medicare.com",
           bio: "Dr. Gupta is an expert in clinical dermatology, skin cancer screenings, and advanced cosmetic therapies.",
           availableDays: ["Wednesday", "Friday"],
@@ -377,6 +377,7 @@ if (dbOnline) {
 
 // REST API routes mount
 app.use('/api', medicareRoutes);
+app.use('/api', apiRoutes); // Enable pharmacy, lab, beds, emergency, receptionist routes on /api
 app.use('/api/v1', apiRoutes); // Fallback
 
 // Base route info

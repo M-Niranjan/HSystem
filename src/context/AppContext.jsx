@@ -148,7 +148,7 @@ export const AppProvider = ({ children }) => {
       reviewsCount: 1,
       successRate: docData.successRate || "95%",
       reviews: [{ name: "Admin", rating: 5, comment: "Onboarded medical practitioner profile." }],
-      image: docData.image || "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+      image: docData.image || (docData.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg'),
       ...docData
     };
     setDoctors(prev => [...prev, newDoc]);

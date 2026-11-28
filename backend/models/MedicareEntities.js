@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 // 1. Doctor Profile Schema
 const doctorProfileSchema = new mongoose.Schema({
   name: { type: String, required: true },
+  gender: { type: String, enum: ['Male', 'Female', 'Other'], default: 'Male' },
   specialty: { type: String, required: true },
   rating: { type: Number, default: 4.8 },
   reviewsCount: { type: Number, default: 1 },

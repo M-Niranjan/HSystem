@@ -9,8 +9,8 @@ const sandboxDB = {
   doctors: [
     {
       _id: "doc_1", id: "doc_1",
-      name: "Dr. Shalini Sharma", specialty: "Cardiology", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
-      image: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+      name: "Dr. Shalini Sharma", specialty: "Cardiology", gender: "Female", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
+      image: "/doctor_shalini_sharma.jpg",
       email: "shalini.sharma@medicare.com",
       bio: "Dr. Sharma is a board-certified cardiologist with over 15 years of experience managing cardiovascular health in India.",
       availableDays: ["Monday", "Wednesday", "Friday"],
@@ -22,8 +22,8 @@ const sandboxDB = {
     },
     {
       _id: "doc_2", id: "doc_2",
-      name: "Dr. Rajesh Malhotra", specialty: "Neurology", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
-      image: "https://images.unsplash.com/photo-1584467541268-b040f83be3fd?auto=format&fit=crop&q=80&w=400",
+      name: "Dr. Rajesh Malhotra", specialty: "Neurology", gender: "Male", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
+      image: "/doctor_rajesh_malhotra.jpg",
       email: "rajesh.malhotra@medicare.com",
       bio: "Dr. Malhotra is a leading clinical neurologist specializing in stroke prevention, headache disorders, and neuro-therapies.",
       availableDays: ["Tuesday", "Thursday"],
@@ -32,8 +32,8 @@ const sandboxDB = {
     },
     {
       _id: "doc_3", id: "doc_3",
-      name: "Dr. Ananya Sen", specialty: "Pediatrics", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
-      image: "https://images.unsplash.com/photo-1591604466107-ec97de577aff?auto=format&fit=crop&q=80&w=400",
+      name: "Dr. Ananya Sen", specialty: "Pediatrics", gender: "Female", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
+      image: "/doctor_ananya_sen.jpg",
       email: "ananya.sen@medicare.com",
       bio: "Dr. Sen has over a decade of experience in child care, neonatology, and adolescent developmental health.",
       availableDays: ["Monday", "Tuesday", "Thursday"],
@@ -42,8 +42,8 @@ const sandboxDB = {
     },
     {
       _id: "doc_4", id: "doc_4",
-      name: "Dr. Amit Verma", specialty: "General Physician", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
-      image: "https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&q=80&w=400",
+      name: "Dr. Amit Verma", specialty: "General Physician", gender: "Male", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
+      image: "/doctor_amit_verma.jpg",
       email: "amit.verma@medicare.com",
       bio: "Dr. Verma is dedicated to family medicine, focusing on preventative care, lifestyle health counseling, and chronic illness management.",
       availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
@@ -52,8 +52,8 @@ const sandboxDB = {
     },
     {
       _id: "doc_5", id: "doc_5",
-      name: "Dr. Divya Patel", specialty: "Gynecologist", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
-      image: "https://images.unsplash.com/photo-1527613426441-4da17471b66d?auto=format&fit=crop&q=80&w=400",
+      name: "Dr. Divya Patel", specialty: "Gynecologist", gender: "Female", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
+      image: "/doctor_divya_patel.jpg",
       email: "divya.patel@medicare.com",
       bio: "Dr. Patel specializes in women's reproductive health, high-risk prenatal care, and comprehensive gynecological treatments.",
       availableDays: ["Monday", "Tuesday", "Thursday"],
@@ -62,8 +62,8 @@ const sandboxDB = {
     },
     {
       _id: "doc_6", id: "doc_6",
-      name: "Dr. Sanjay Gupta", specialty: "Dermatologist", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
-      image: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&q=80&w=400",
+      name: "Dr. Sanjay Gupta", specialty: "Dermatologist", gender: "Male", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
+      image: "/doctor_sanjay_gupta.jpg",
       email: "sanjay.gupta@medicare.com",
       bio: "Dr. Gupta is an expert in clinical dermatology, skin cancer screenings, and advanced cosmetic therapies.",
       availableDays: ["Wednesday", "Friday"],
@@ -339,16 +339,24 @@ export const getDoctors = async (req, res) => {
 };
 
 export const onboardDoctor = async (req, res) => {
-  const { name, specialty, fees, email, bio, successRate, availableDays, availableSlots, image } = req.body;
+  const { name, gender, specialty, fees, email, bio, successRate, availableDays, availableSlots, image } = req.body;
+
+  const defaultImage = gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+  const resolvedImage = image || defaultImage;
 
   if (isDBConnected()) {
     try {
       const doc = await DoctorProfile.create({
-        name, specialty, fees: Number(fees), email, bio,
+        name,
+        gender: gender || 'Male',
+        specialty,
+        fees: Number(fees),
+        email,
+        bio,
         successRate: successRate || "95%",
         availableDays: availableDays || ["Monday", "Wednesday"],
         availableSlots: availableSlots || ["09:00 AM", "11:00 AM"],
-        image: image || "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
+        image: resolvedImage,
         reviews: [{ name: "System", rating: 5, comment: "Practitioner profile onboarded successfully." }]
       });
 
@@ -361,7 +369,7 @@ export const onboardDoctor = async (req, res) => {
             password: 'password', // will be hashed automatically by user schema pre-save middleware
             role: 'doctor',
             fullName: name,
-            gender: 'Other'
+            gender: gender || 'Male'
           });
         }
       }
@@ -373,12 +381,18 @@ export const onboardDoctor = async (req, res) => {
   } else {
     const newDoc = {
       _id: `doc_${Date.now()}`, id: `doc_${Date.now()}`,
-      name, specialty, fees: Number(fees), email, bio,
+      name,
+      gender: gender || 'Male',
+      specialty,
+      fees: Number(fees),
+      email,
+      bio,
       successRate: successRate || "95%",
       availableDays: availableDays || ["Monday", "Wednesday"],
       availableSlots: availableSlots || ["09:00 AM", "11:00 AM"],
-      image: image || "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&q=80&w=400",
-      rating: 4.8, reviewsCount: 1,
+      image: resolvedImage,
+      rating: 4.8,
+      reviewsCount: 1,
       reviews: [{ name: "System", rating: 5, comment: "Practitioner profile onboarded successfully." }]
     };
     sandboxDB.doctors.push(newDoc);
@@ -394,7 +408,8 @@ export const onboardDoctor = async (req, res) => {
           email: email.toLowerCase(),
           password: hashedPassword,
           role: 'doctor',
-          fullName: name
+          fullName: name,
+          gender: gender || 'Male'
         });
       }
     }
@@ -555,7 +570,13 @@ export const getDoctorAppointments = async (req, res) => {
       // Find doctor profile to get ID
       const doc = await DoctorProfile.findOne({ email: email.toLowerCase() });
       if (doc) {
-        const apps = await MedicareAppointment.find({ doctorId: doc._id });
+        const apps = await MedicareAppointment.find({
+          $or: [
+            { doctorId: doc._id },
+            { doctorId: doc._id.toString() },
+            { doctorId: doc.id }
+          ]
+        });
         res.json(apps);
       } else {
         res.json([]);
@@ -566,7 +587,9 @@ export const getDoctorAppointments = async (req, res) => {
   } else {
     const doc = sandboxDB.doctors.find(d => d.email.toLowerCase() === email.toLowerCase());
     if (doc) {
-      const apps = sandboxDB.appointments.filter(a => a.doctorId === doc._id || a.doctorId === doc.id);
+      const apps = sandboxDB.appointments.filter(a => 
+        a.doctorId === doc._id || a.doctorId === doc.id || (doc._id && a.doctorId === doc._id.toString())
+      );
       res.json(apps);
     } else {
       res.json([]);
@@ -636,11 +659,29 @@ export const bookMedicareAppointment = async (req, res) => {
 export const updateAppointmentStatus = async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
+  const user = req.user;
 
   if (isDBConnected()) {
     try {
-      const app = await MedicareAppointment.findById(id);
+      let app = null;
+      if (mongoose.Types.ObjectId.isValid(id)) {
+        app = await MedicareAppointment.findById(id);
+      }
+      if (!app) {
+        app = await MedicareAppointment.findOne({ $or: [{ _id: id }, { id: id }] });
+      }
+
       if (app) {
+        // Patient role check: can only cancel their own appointment
+        if (user.role === 'patient') {
+          if (app.patientEmail.toLowerCase() !== user.email.toLowerCase()) {
+            return res.status(403).json({ message: 'You are only authorized to manage your own appointments.' });
+          }
+          if (status !== 'Cancelled') {
+            return res.status(400).json({ message: 'Patients can only cancel appointments.' });
+          }
+        }
+
         app.status = status;
         if (status === 'Completed') {
           app.paymentStatus = 'Paid';
@@ -656,6 +697,15 @@ export const updateAppointmentStatus = async (req, res) => {
   } else {
     const app = sandboxDB.appointments.find(a => a._id === id || a.id === id);
     if (app) {
+      if (user.role === 'patient') {
+        if (app.patientEmail.toLowerCase() !== user.email.toLowerCase()) {
+          return res.status(403).json({ message: 'You are only authorized to manage your own appointments.' });
+        }
+        if (status !== 'Cancelled') {
+          return res.status(400).json({ message: 'Patients can only cancel appointments.' });
+        }
+      }
+
       app.status = status;
       if (status === 'Completed') {
         app.paymentStatus = 'Paid';

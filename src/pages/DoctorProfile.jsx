@@ -55,20 +55,6 @@ export default function DoctorProfile() {
     }
   }, [currentUser]);
 
-  if (!doctor) {
-    return (
-      <div className="text-center py-20">
-        <p className="text-slate-500 font-bold">No doctor selected.</p>
-        <button 
-          onClick={() => dispatch(setView('patient-home'))}
-          className="mt-4 px-4 py-2 bg-teal-600 text-white rounded-xl font-bold shadow"
-        >
-          Go Back Home
-        </button>
-      </div>
-    );
-  }
-
   // Generate real calendar dates for the doctor's available days
   const getDatesForDays = (daysArray) => {
     const dates = [];
@@ -91,7 +77,7 @@ export default function DoctorProfile() {
     return dates;
   };
 
-  const activeDates = getDatesForDays(doctor.availableDays || []);
+  const activeDates = getDatesForDays(doctor?.availableDays || []);
 
   // Set default day when doctor changes
   useEffect(() => {
@@ -99,7 +85,7 @@ export default function DoctorProfile() {
       setSelectedDay(activeDates[0].dateString);
     }
     setSelectedSlot('');
-  }, [selectedDoctorId, doctor.availableDays]);
+  }, [selectedDoctorId, doctor?.availableDays]);
 
   const handleBookingSubmit = (e) => {
     e.preventDefault();
@@ -155,6 +141,46 @@ export default function DoctorProfile() {
       });
   };
 
+  const getDoctorPhoto = (doc) => {
+    if (!doc) return '/doctor_male_default.jpg';
+    const name = (doc.name || '').toLowerCase();
+    
+    // Support data URLs, blob URLs, or valid local assets
+    if (doc.image && (doc.image.startsWith('data:image/') || doc.image.startsWith('blob:') || (!doc.image.includes('unsplash.com') && !doc.image.startsWith('http')))) {
+      if (doc.image === '/doctor_default.jpg') {
+        return doc.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+      }
+      return doc.image;
+    }
+
+    if (name.includes('shalini') || name.includes('sharma')) return '/doctor_shalini_sharma.jpg';
+    if (name.includes('rajesh') || name.includes('malhotra')) return '/doctor_rajesh_malhotra.jpg';
+    if (name.includes('ananya') || name.includes('sen')) return '/doctor_ananya_sen.jpg';
+    if (name.includes('amit') || name.includes('verma')) return '/doctor_amit_verma.jpg';
+    if (name.includes('divya') || name.includes('patel')) return '/doctor_divya_patel.jpg';
+    if (name.includes('sanjay') || name.includes('gupta')) return '/doctor_sanjay_gupta.jpg';
+
+    if (doc.gender === 'Female') return '/doctor_female_default.jpg';
+    if (doc.gender === 'Male') return '/doctor_male_default.jpg';
+
+    const femaleHints = ['mrs', 'ms', 'miss', 'dr. shalini', 'dr. ananya', 'dr. divya', 'priya', 'pooja', 'sneha', 'neha', 'anita', 'sunita', 'kavita', 'deepa', 'swati', 'sarah', 'emily', 'jessica', 'maria', 'elizabeth', 'rachel', 'lisa', 'laura', 'anna'];
+    return femaleHints.some(h => name.includes(h)) ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+  };
+
+  if (!doctor) {
+    return (
+      <div className="text-center py-20">
+        <p className="text-slate-500 font-bold">No doctor selected.</p>
+        <button 
+          onClick={() => dispatch(setView('patient-home'))}
+          className="mt-4 px-4 py-2 bg-teal-600 text-white rounded-xl font-bold shadow cursor-pointer"
+        >
+          Go Back Home
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       
@@ -177,8 +203,11 @@ export default function DoctorProfile() {
           {/* Main Card Overview */}
           <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-lg flex flex-col sm:flex-row gap-6 items-center sm:items-start">
             <img
-              src={doctor.image}
+              src={getDoctorPhoto(doctor)}
               alt={doctor.name}
+              onError={(e) => {
+                e.currentTarget.src = doctor?.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+              }}
               className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl object-cover ring-2 ring-teal-500/20 shadow-md bg-slate-100 shrink-0"
             />
 

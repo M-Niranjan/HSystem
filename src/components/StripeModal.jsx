@@ -3,8 +3,6 @@ import confetti from 'canvas-confetti';
 import { X, CreditCard, Lock, Calendar, ShieldCheck, Sparkles } from 'lucide-react';
 
 export default function StripeModal({ isOpen, onClose, amount, onSuccess }) {
-  if (!isOpen) return null;
-
   const [cardName, setCardName] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -83,6 +81,8 @@ export default function StripeModal({ isOpen, onClose, amount, onSuccess }) {
     setCvc('');
     setIsSuccess(false);
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">

@@ -8,6 +8,7 @@ import DoctorProfile from './pages/DoctorProfile';
 import DiagnosticsPage from './pages/DiagnosticsPage';
 import MyAppointments from './pages/MyAppointments';
 import DoctorDashboard from './pages/DoctorDashboard';
+import StaffPortal from './pages/StaffPortal';
 import AdminPanel from './pages/AdminPanel';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -18,23 +19,47 @@ import { handleRedirectResultThunk } from './store/slices/authSlice';
 function AppContent() {
   const dispatch = useDispatch();
   const { currentView, toast } = useSelector(state => state.medicare);
-  const { isAuthenticated, role } = useSelector(state => state.auth);
+  const { isAuthenticated, role, status } = useSelector(state => state.auth);
 
-  // Synchronize view state with authentication role on mount or auth change
+  // Synchronize browser URL on load (e.g. /admin, /doctor, /staff, /login, /register)
+  useEffect(() => {
+    const path = window.location.pathname.toLowerCase();
+    if (path.includes('/admin')) {
+      dispatch(setView('admin-panel'));
+    } else if (path.includes('/doctor')) {
+      dispatch(setView('doctor-dashboard'));
+    } else if (path.includes('/staff')) {
+      dispatch(setView('staff-dashboard'));
+    } else if (path.includes('/login')) {
+      dispatch(setView('login'));
+    } else if (path.includes('/register')) {
+      dispatch(setView('register'));
+    }
+  }, [dispatch]);
+
+  // Synchronize view state with authentication role on auth state changes
   useEffect(() => {
     if (isAuthenticated && role) {
       if (role === 'doctor') {
-        dispatch(setView('doctor-dashboard'));
+        if (currentView === 'login' || currentView === 'register') {
+          dispatch(setView('doctor-dashboard'));
+        }
       } else if (role === 'admin') {
-        dispatch(setView('admin-panel'));
+        if (currentView === 'login' || currentView === 'register') {
+          dispatch(setView('admin-panel'));
+        }
+      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(role)) {
+        if (currentView === 'login' || currentView === 'register') {
+          dispatch(setView('staff-dashboard'));
+        }
       } else {
-        // Only redirect patients to home if they are currently looking at staff views
-        if (currentView === 'doctor-dashboard' || currentView === 'admin-panel') {
+        // Patient role: prevent direct access to staff or admin views
+        if (currentView === 'admin-panel' || currentView === 'staff-dashboard') {
           dispatch(setView('patient-home'));
         }
       }
     }
-  }, [isAuthenticated, role, dispatch]);
+  }, [isAuthenticated, role, currentView, dispatch]);
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('sh_theme');
@@ -51,6 +76,8 @@ function AppContent() {
             dispatch(setView('doctor-dashboard'));
           } else if (res.role === 'admin') {
             dispatch(setView('admin-panel'));
+          } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(res.role)) {
+            dispatch(setView('staff-dashboard'));
           } else {
             dispatch(setView('patient-home'));
           }
@@ -63,37 +90,79 @@ function AppContent() {
 
   useEffect(() => {
     document.body.classList.remove('light-theme', 'black-theme');
-    
     if (theme === 'black') {
       document.body.classList.add('black-theme');
     }
-    
     localStorage.setItem('sh_theme', theme);
   }, [theme]);
 
-  // Render active panel/page based on Redux view state
+  // Render active panel/page with Role-Based Access Control (RBAC) Protection
   const renderActiveView = () => {
     switch (currentView) {
       case 'patient-home':
+      case 'patient-portal':
         return <PatientPortal />;
+
       case 'doctor-profile':
         return <DoctorProfile />;
+
       case 'diagnostics':
         return <DiagnosticsPage />;
+
       case 'my-appointments':
         return <MyAppointments />;
+
       case 'doctor-dashboard':
+      case 'doctor-login':
+      case 'doctor-portal':
         return <DoctorDashboard />;
+
+      case 'staff-dashboard':
+      case 'staff-login':
+      case 'staff-portal':
+        return <StaffPortal />;
+
       case 'admin-panel':
+      case 'admin-login':
         return <AdminPanel />;
+
       case 'login':
         return <Login onSwitchToRegister={() => dispatch(setView('register'))} />;
+
       case 'register':
-        return <Register initialRole="patient" onSwitchToLogin={() => dispatch(setView('login'))} />;
+        // Public Self-Registration strictly for Patients only
+        return <Register onSwitchToLogin={() => dispatch(setView('login'))} />;
+
       case 'register-doctor':
-        return <Register initialRole="doctor" onSwitchToLogin={() => dispatch(setView('doctor-dashboard'))} />;
       case 'register-admin':
-        return <Register initialRole="admin" onSwitchToLogin={() => dispatch(setView('admin-panel'))} />;
+      case 'register-staff':
+        // Public registration disabled for Staff & Admin - Redirect to Patient Self-Registration
+        return (
+          <div className="max-w-md mx-auto my-20 p-8 bg-slate-900 text-white rounded-3xl border border-slate-800 text-center space-y-4 shadow-2xl">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 mx-auto flex items-center justify-center font-bold">
+              🔒
+            </div>
+            <h3 className="text-xl font-bold">Public Registration Disabled</h3>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Doctor, Nurse, and Staff accounts are provisioned solely by the Hospital Administrator. Public self-registration is allowed for Patients only.
+            </p>
+            <div className="flex gap-3">
+              <button 
+                onClick={() => dispatch(setView('register'))}
+                className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 text-white rounded-xl font-extrabold text-xs transition cursor-pointer"
+              >
+                Register as Patient
+              </button>
+              <button 
+                onClick={() => dispatch(setView('admin-panel'))}
+                className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-extrabold text-xs transition cursor-pointer"
+              >
+                Admin Terminal
+              </button>
+            </div>
+          </div>
+        );
+
       default:
         return <PatientPortal />;
     }
@@ -129,8 +198,6 @@ function AppContent() {
           </div>
         </div>
       )}
-
-
     </div>
   );
 }

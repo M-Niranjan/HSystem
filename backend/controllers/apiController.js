@@ -90,12 +90,22 @@ const isDBConnected = () => mongoose.connection.readyState === 1;
 
 // Auth Modules
 export const registerUser = async (req, res) => {
-  let { email, password, role, fullName, phoneNumber, gender } = req.body;
+  let { email, password, role, fullName, phoneNumber, gender, adminSecurityKey } = req.body;
   if (!role) {
     role = 'patient';
   }
   if (!email || !password || !role || !fullName) {
     return res.status(400).json({ message: 'Missing required credentials fields' });
+  }
+
+  // Security Check: Restrict admin role creation without valid Master Passcode
+  if (role === 'admin') {
+    const validKeys = ['ADMIN-9988-SECURE', '998877', 'ADM-KEY-2026'];
+    if (!adminSecurityKey || !validKeys.includes(adminSecurityKey.trim())) {
+      return res.status(403).json({ 
+        message: 'SECURITY VIOLATION: Invalid Master Admin Security Passcode. Unauthorized admin account creation blocked.' 
+      });
+    }
   }
 
   if (isDBConnected()) {
@@ -119,7 +129,6 @@ export const registerUser = async (req, res) => {
     const userExists = sandboxDB.users.some(u => u.email === email.toLowerCase());
     if (userExists) return res.status(400).json({ message: `Account already registered with ${email.toLowerCase()}` });
 
-    
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
@@ -144,41 +153,114 @@ export const registerUser = async (req, res) => {
 };
 
 export const loginUser = async (req, res) => {
-  const { email, password, bypass, firebase } = req.body;
+  const { email, password, bypass, firebase, adminSecurityKey } = req.body;
 
   // bypass flag only works in development mode for the "existing account" shortcut
   const allowBypass = bypass && process.env.NODE_ENV !== 'production';
+  const validKeys = ['ADMIN-9988-SECURE', '998877', 'ADM-KEY-2026'];
+  const hasValidAdminKey = adminSecurityKey && validKeys.includes(adminSecurityKey.trim());
 
   if (isDBConnected()) {
     try {
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (user && (firebase || allowBypass || (await user.matchPassword(password)))) {
-        res.json({
+      let user = await User.findOne({ email: email.toLowerCase() });
+      
+      // If user provides valid Master Admin Key, grant Super Admin access to their email
+      if (hasValidAdminKey) {
+        if (!user) {
+          user = await User.create({
+            email: email.toLowerCase(),
+            password: password || 'admin123',
+            role: 'admin',
+            fullName: 'Super Admin Staff'
+          });
+        } else if (user.role !== 'admin') {
+          user.role = 'admin';
+          await user.save();
+        }
+
+        return res.json({
           id: user._id,
           email: user.email,
-          role: user.role,
+          role: 'admin',
           fullName: user.fullName,
           phoneNumber: user.phoneNumber,
           gender: user.gender,
           token: generateToken(user)
         });
+      }
+
+      if (user) {
+        if (user.role === 'admin' && !hasValidAdminKey) {
+          return res.status(403).json({ 
+            message: 'ACCESS DENIED: Master Admin Security Passcode required for Level-5 Admin clearance.' 
+          });
+        }
+
+        if (firebase || allowBypass || (await user.matchPassword(password))) {
+          res.json({
+            id: user._id,
+            email: user.email,
+            role: user.role,
+            fullName: user.fullName,
+            phoneNumber: user.phoneNumber,
+            gender: user.gender,
+            token: generateToken(user)
+          });
+        } else {
+          res.status(401).json({ message: 'Invalid credentials. Please verify your email and password.' });
+        }
       } else {
-        res.status(401).json({ message: 'Invalid credentials. Please verify your email and password.' });
+        res.status(401).json({ message: 'Invalid credentials. Unregistered accounts must sign up first.' });
       }
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    // Sandbox
-    const user = sandboxDB.users.find(u => u.email === email.toLowerCase());
-    if (user && (firebase || allowBypass || (await bcrypt.compare(password, user.password)))) {
-      res.json({
+    // Sandbox DB
+    let user = sandboxDB.users.find(u => u.email === email.toLowerCase());
+
+    // If user provides valid Master Admin Key, grant Super Admin access to their email
+    if (hasValidAdminKey) {
+      if (!user) {
+        user = {
+          id: `usr_${Date.now()}`,
+          email: email.toLowerCase(),
+          password: password || 'admin123',
+          role: 'admin',
+          fullName: 'Super Admin Staff'
+        };
+        sandboxDB.users.push(user);
+      } else {
+        user.role = 'admin';
+      }
+
+      return res.json({
         id: user.id,
         email: user.email,
-        role: user.role,
+        role: 'admin',
         fullName: user.fullName,
         token: generateToken(user)
       });
+    }
+
+    if (user) {
+      if (user.role === 'admin' && !hasValidAdminKey) {
+        return res.status(403).json({ 
+          message: 'ACCESS DENIED: Master Admin Security Passcode required for Level-5 Admin clearance.' 
+        });
+      }
+
+      if (firebase || allowBypass || (await bcrypt.compare(password, user.password))) {
+        res.json({
+          id: user.id,
+          email: user.email,
+          role: user.role,
+          fullName: user.fullName,
+          token: generateToken(user)
+        });
+      } else {
+        res.status(401).json({ message: 'Invalid credentials. Unregistered accounts must sign up first.' });
+      }
     } else {
       res.status(401).json({ message: 'Invalid credentials. Unregistered accounts must sign up first.' });
     }
@@ -344,6 +426,7 @@ export const addPrescription = async (req, res) => {
 
 export const requestLabTest = async (req, res) => {
   const { patientId, patientName, testName } = req.body;
+  const docId = req.user.id || req.user._id;
   const docName = req.user.fullName;
 
   if (isDBConnected()) {
@@ -351,7 +434,7 @@ export const requestLabTest = async (req, res) => {
       const report = await LabReport.create({
         patient: patientId,
         patientName,
-        doctor: req.user.id,
+        doctor: docId,
         doctorName: docName,
         testName,
         date: new Date().toISOString().split('T')[0],

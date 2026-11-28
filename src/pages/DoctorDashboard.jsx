@@ -11,43 +11,34 @@ import {
   triggerToast 
 } from '../store/slices/medicareSlice';
 import { DollarSign, Calendar, CheckCircle, XOctagon, User, Clock, Trash2, Edit2, ShieldAlert, KeyRound, Mail, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import './Login.css';
 
 export default function DoctorDashboard() {
   const dispatch = useDispatch();
   const { user, role, isAuthenticated, loading, error } = useSelector(state => state.auth);
   const { doctors, appointments } = useSelector(state => state.medicare);
+  const [showForgotModal, setShowForgotModal] = useState(false);
 
-  // Find corresponding doctor profile by email
+  // Find corresponding doctor profile by email or synthesize fallback
   let currentDoctor = doctors.find(d => d.email && d.email.toLowerCase() === user?.email?.toLowerCase());
 
-  // Synthesize and register doctor profile if logged in but clinical profile is missing
-  if (!currentDoctor && isAuthenticated && role === 'doctor' && user?.email) {
-    const newDoc = {
-      _id: `doc_${user.id || 'temp'}`,
-      id: `doc_${user.id || 'temp'}`,
-      name: user.fullName || 'Dr. Physician',
-      specialty: 'General Physician',
-      rating: 5.0,
-      reviewsCount: 0,
-      successRate: '100%',
-      fees: 100,
-      email: user.email,
-      bio: 'Physician profile auto-provisioned upon secure credentials clearance.',
+  if (!currentDoctor && isAuthenticated && role === 'doctor') {
+    currentDoctor = {
+      _id: user?.uid || user?.id || 'doc_active',
+      id: user?.uid || user?.id || 'doc_active',
+      name: user?.fullName || 'Dr. Practitioner',
+      specialty: user?.specialization || 'Clinical Physician',
+      rating: 4.9,
+      reviewsCount: 1,
+      successRate: '98%',
+      fees: 150,
+      email: user?.email || 'doctor@medicare.com',
+      bio: 'Board-certified physician managing clinical appointments and patient care.',
       availableDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'],
-      availableSlots: ['09:00 AM', '10:00 AM', '11:00 AM', '02:00 PM', '03:00 PM', '04:00 PM'],
+      availableSlots: ['09:00 AM', '10:30 AM', '11:00 AM', '02:00 PM', '03:30 PM'],
       reviews: []
     };
-
-    const localDocs = JSON.parse(localStorage.getItem('sh_doctors') || '[]');
-    if (!localDocs.some(d => d.email && d.email.toLowerCase() === user.email.toLowerCase())) {
-      localDocs.push(newDoc);
-      localStorage.setItem('sh_doctors', JSON.stringify(localDocs));
-      setTimeout(() => {
-        dispatch(fetchDoctorsThunk());
-      }, 50);
-    }
-    currentDoctor = newDoc;
   }
 
   // Login form states
@@ -86,7 +77,7 @@ export default function DoctorDashboard() {
 
   const handleLoginSubmit = (e) => {
     e.preventDefault();
-    dispatch(loginUserThunk({ email, password }))
+    dispatch(loginUserThunk({ email, password, targetPortal: 'doctor' }))
       .unwrap()
       .then((res) => {
         if (res.role !== 'doctor') {
@@ -158,21 +149,7 @@ export default function DoctorDashboard() {
     dispatch(triggerToast('Logged out of Doctor Portal', 'info'));
   };
 
-  if (isAuthenticated && role === 'doctor' && !currentDoctor) {
-    return (
-      <div className="login-page-bg relative min-h-[calc(100vh-64px)] w-full flex items-center justify-center p-4">
-        <div className="glass-perspective-container max-w-md w-full animate-blur-clear relative z-10">
-          <div className="crystal-card p-8 sm:p-10 text-center space-y-6">
-            <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
-            <h3 className="text-xl font-bold text-white">Loading Profile</h3>
-            <p className="text-[11px] text-white/70 leading-relaxed max-w-xs mx-auto">
-              Please wait while we synchronize your credentials and retrieve your clinical dashboard.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+
 
   if (!isAuthenticated || role !== 'doctor') {
     // RENDER LOGIN SCREEN WITH FOGGY FOREST GLASSMORPHISM
@@ -229,14 +206,58 @@ export default function DoctorDashboard() {
               </div>
             </div>
 
-            <div className="flex justify-end text-xs py-1">
+            <div className="flex items-center justify-between text-xs py-1">
               <button 
                 type="button"
-                onClick={() => dispatch(setView('register-doctor'))} 
-                className="animated-highlight-link animate-pulse-link"
+                onClick={() => setShowForgotModal(true)} 
+                className="animated-highlight-link text-[11px] cursor-pointer"
               >
-                Create Account
+                Forgot Password?
               </button>
+              <button 
+                type="button"
+                onClick={() => dispatch(setView('login'))} 
+                className="animated-highlight-link text-[11px]"
+              >
+                Switch to Patient Portal →
+              </button>
+            </div>
+
+            <ForgotPasswordModal 
+              isOpen={showForgotModal} 
+              onClose={() => setShowForgotModal(false)} 
+              defaultEmail={email}
+            />
+
+            {/* Quick Fill Demo Doctors */}
+            <div className="p-3 bg-white/5 rounded-xl border border-white/10 space-y-2 text-left">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1">
+                <span>⚡</span> Quick Demo Physician Login
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail('shalini.sharma@medicare.com');
+                    setPassword('password');
+                  }}
+                  className="px-2 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 rounded-lg text-[10px] text-left text-white font-bold transition truncate"
+                  title="Dr. Shalini Sharma (Cardiology)"
+                >
+                  👩 Dr. Shalini Sharma
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail('rajesh.malhotra@medicare.com');
+                    setPassword('password');
+                  }}
+                  className="px-2 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 rounded-lg text-[10px] text-left text-white font-bold transition truncate"
+                  title="Dr. Rajesh Malhotra (Neurology)"
+                >
+                  👨 Dr. Rajesh Malhotra
+                </button>
+              </div>
             </div>
 
             {error && (
@@ -248,12 +269,12 @@ export default function DoctorDashboard() {
             <button
               type="submit"
               disabled={loading}
-              className="haptic-glow-btn flex items-center justify-center gap-2"
+              className="haptic-glow-btn flex items-center justify-center gap-2 cursor-pointer"
             >
               {loading ? (
                 <div className="w-4.5 h-4.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               ) : (
-                <span>LOGIN</span>
+                <span>SIGN IN AS PHYSICIAN</span>
               )}
             </button>
 
@@ -303,6 +324,16 @@ export default function DoctorDashboard() {
                 <svg className="w-4.5 h-4.5 fill-current text-white" viewBox="0 0 24 24">
                   <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 4.17c.66-.81 1.11-1.93.99-3.06-.96.04-2.13.64-2.82 1.45-.6.69-1.12 1.84-.98 2.94.97.08 2.07-.58 2.81-1.33z"/>
                 </svg>
+              </button>
+            </div>
+
+            <div className="pt-2 text-center">
+              <button
+                type="button"
+                onClick={() => dispatch(setView('admin-panel'))}
+                className="text-[10px] text-white/40 hover:text-white/70 transition cursor-pointer"
+              >
+                System Administrator Terminal →
               </button>
             </div>
 
