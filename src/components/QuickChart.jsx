@@ -5,10 +5,10 @@ export default function QuickChart({ title, data = [65, 78, 56, 89, 95, 76, 98],
   const chartHeight = 120;
   
   return (
-    <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm text-left space-y-4">
-      <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-        <h4 className="text-xs font-black uppercase text-slate-700 tracking-wider">{title}</h4>
-        <span className="text-[9px] bg-slate-100 px-2 py-0.5 rounded font-extrabold text-slate-400">Weekly Stats</span>
+    <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm text-left space-y-4">
+      <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h4 className="text-xs font-black uppercase text-slate-700 dark:text-slate-200 tracking-wider">{title}</h4>
+        <span className="text-[9px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-extrabold text-slate-400 dark:text-slate-500">Weekly Stats</span>
       </div>
 
       {type === 'bar' ? (
@@ -18,7 +18,7 @@ export default function QuickChart({ title, data = [65, 78, 56, 89, 95, 76, 98],
             return (
               <div key={idx} className="flex flex-col items-center gap-2 flex-grow group">
                 {/* Tooltip on hover */}
-                <span className="opacity-0 group-hover:opacity-100 absolute -translate-y-8 bg-slate-900 text-white text-[9px] font-bold px-1.5 py-0.5 rounded transition shadow pointer-events-none">
+                <span className="opacity-0 group-hover:opacity-100 absolute -translate-y-8 bg-slate-900 dark:bg-slate-800 border border-slate-700 text-white text-[9px] font-bold px-1.5 py-0.5 rounded transition shadow pointer-events-none">
                   {val}
                 </span>
                 
@@ -29,7 +29,7 @@ export default function QuickChart({ title, data = [65, 78, 56, 89, 95, 76, 98],
                 </div>
 
                 {/* Label */}
-                <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wide">
+                <span className="text-[9px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wide">
                   {labels[idx] || ''}
                 </span>
               </div>
@@ -48,8 +48,8 @@ export default function QuickChart({ title, data = [65, 78, 56, 89, 95, 76, 98],
             </defs>
 
             {/* Grid Lines */}
-            <line x1="0" y1={chartHeight / 2} x2="350" y2={chartHeight / 2} stroke="#f1f5f9" strokeWidth="1" strokeDasharray="4 4" />
-            <line x1="0" y1={chartHeight} x2="350" y2={chartHeight} stroke="#e2e8f0" strokeWidth="1" />
+            <line x1="0" y1={chartHeight / 2} x2="350" y2={chartHeight / 2} stroke="#64748b" strokeOpacity="0.2" strokeWidth="1" strokeDasharray="4 4" />
+            <line x1="0" y1={chartHeight} x2="350" y2={chartHeight} stroke="#64748b" strokeOpacity="0.3" strokeWidth="1" />
 
             {/* Areas & Path */}
             {(() => {
@@ -67,7 +67,7 @@ export default function QuickChart({ title, data = [65, 78, 56, 89, 95, 76, 98],
                   <path d={dArea} fill="url(#chartGrad)" />
                   <path d={dPath} fill="none" stroke="#10b981" strokeWidth="2.5" strokeLinecap="round" />
                   {points.map((p, i) => (
-                    <circle key={i} cx={p.x} cy={p.y} r="3.5" fill="#ffffff" stroke="#10b981" strokeWidth="2" />
+                    <circle key={i} cx={p.x} cy={p.y} r="3.5" fill="currentColor" className="text-white dark:text-slate-900" stroke="#10b981" strokeWidth="2" />
                   ))}
                 </>
               );
@@ -75,7 +75,7 @@ export default function QuickChart({ title, data = [65, 78, 56, 89, 95, 76, 98],
           </svg>
 
           {/* Labels row */}
-          <div className="flex justify-between mt-2 pt-2 border-t border-slate-100 text-[9px] font-extrabold text-slate-400 uppercase tracking-wide px-1">
+          <div className="flex justify-between mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[9px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wide px-1">
             {labels.map((lbl, idx) => (
               <span key={idx}>{lbl}</span>
             ))}

@@ -2,6 +2,8 @@
 
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: 'Plus Jakarta Sans', 'Outfit', system-ui, -apple-system, sans-serif;
   --color-medical-teal: #0f766e; /* teal-700 */
@@ -11,16 +13,38 @@
 :root {
   font-family: 'Plus Jakarta Sans', 'Outfit', system-ui, -apple-system, sans-serif;
   scroll-behavior: smooth;
+  --bg-primary: #f8fafc;
+  --bg-secondary: #f1f5f9;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f8fafc;
+  --bg-input: #ffffff;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --border-primary: #e2e8f0;
+  --border-secondary: #cbd5e1;
+}
+
+.dark, body.black-theme {
+  --bg-primary: #070b14;
+  --bg-secondary: #0c1222;
+  --bg-card: #0f172a;
+  --bg-card-hover: #1e293b;
+  --bg-input: #0c1222;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-primary: rgba(255, 255, 255, 0.08);
+  --border-secondary: rgba(255, 255, 255, 0.15);
 }
 
 body {
-  background: linear-gradient(135deg, rgba(220, 235, 228, 0.85), rgba(200, 220, 212, 0.9)), url('https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?q=80&w=1600&auto=format&fit=crop') no-repeat center center fixed;
-  background-size: cover;
-  color: #0f172a; /* slate-900 */
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
   min-height: 100vh;
   margin: 0;
   overflow-x: hidden;
-  transition: background 0.5s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
 }
 
 
@@ -79,208 +103,64 @@ input::-ms-clear {
   height: 0 !important;
 }
 
-/* Black Theme (OLED / Deep Black) global styles */
-body.black-theme {
-  background: linear-gradient(135deg, rgba(0, 0, 0, 0.95), rgba(15, 23, 42, 0.98)), url('https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?q=80&w=1600&auto=format&fit=crop') no-repeat center center fixed;
-  background-size: cover;
-  background-color: #000000;
-  color: #f8fafc;
+/* Sticky Header in Black & Dark Theme */
+.dark nav.sticky.top-0,
+body.black-theme nav.sticky.top-0 {
+  background-color: rgba(7, 11, 20, 0.98);
+  backdrop-filter: blur(16px);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-body.black-theme ::-webkit-scrollbar-track {
-  background: #090d16;
+/* Glass Panels */
+.dark .glass-panel,
+body.black-theme .glass-panel {
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-body.black-theme ::-webkit-scrollbar-thumb {
-  background: #1e293b;
+/* Card and Container Semantic Tokens */
+.theme-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-primary);
+  color: var(--text-primary);
 }
 
-/* Translucent panels overrides in Black Theme */
-.black-theme nav.sticky.top-0 {
-  background-color: rgba(0, 0, 0, 0.8) !important;
-  border-color: rgba(255, 255, 255, 0.05) !important;
+.theme-card-secondary {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  color: var(--text-primary);
 }
 
-.black-theme .bg-white\/70,
-.black-theme .bg-white\/30 {
-  background-color: rgba(15, 23, 42, 0.65) !important;
-  border-color: rgba(255, 255, 255, 0.05) !important;
-  color: #f8fafc !important;
+.theme-input {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-primary);
+  color: var(--text-primary);
 }
 
-.black-theme .bg-white\/80 {
-  background-color: rgba(0, 0, 0, 0.8) !important;
-  border-color: rgba(255, 255, 255, 0.05) !important;
+.theme-input:focus {
+  outline: none;
+  border-color: #10b981;
+  box-shadow: 0 0 0 1px #10b981;
 }
 
-.black-theme .text-slate-900,
-.black-theme .text-slate-800,
-.black-theme h1,
-.black-theme h2,
-.black-theme h3,
-.black-theme h4,
-.black-theme h5,
-.black-theme h6 {
-  color: #f8fafc !important;
+.theme-text-muted {
+  color: var(--text-muted);
 }
 
-.black-theme .text-slate-500 {
-  color: #94a3b8 !important;
+/* Theme Toggle Button styling */
+.theme-toggle-btn {
+  transition: all 0.2s ease;
 }
-.black-theme .text-slate-400 {
-  color: #94a3b8 !important;
-}
-.black-theme p {
-  color: #94a3b8 !important;
+.theme-toggle-btn:hover {
+  transform: scale(1.05);
 }
 
-.black-theme .bg-slate-50 {
-  background-color: rgba(15, 23, 42, 0.4) !important;
-  color: #f8fafc !important;
-}
-.black-theme .bg-slate-100 {
-  background-color: rgba(15, 23, 42, 0.5) !important;
-  color: #f8fafc !important;
-}
-.black-theme .bg-slate-200 {
-  background-color: rgba(15, 23, 42, 0.6) !important;
-  color: #f8fafc !important;
-}
-
-/* Status Badges & Accents in Black Theme */
-.black-theme .bg-emerald-50,
-.black-theme .bg-emerald-50\/50,
-.black-theme .bg-emerald-500\/10 {
-  background-color: rgba(16, 185, 129, 0.08) !important;
-  color: #34d399 !important;
-}
-.black-theme .text-emerald-800,
-.black-theme .text-emerald-700,
-.black-theme .text-emerald-600 {
-  color: #34d399 !important;
-}
-.black-theme .border-emerald-100,
-.black-theme .border-emerald-200,
-.black-theme .border-emerald-500\/20 {
-  border-color: rgba(16, 185, 129, 0.15) !important;
-}
-
-.black-theme .bg-blue-50,
-.black-theme .bg-blue-50\/50,
-.black-theme .bg-blue-500\/10 {
-  background-color: rgba(59, 130, 246, 0.08) !important;
-  color: #60a5fa !important;
-}
-.black-theme .text-blue-800,
-.black-theme .text-blue-700,
-.black-theme .text-blue-600 {
-  color: #60a5fa !important;
-}
-.black-theme .border-blue-100,
-.black-theme .border-blue-200,
-.black-theme .border-blue-500\/20 {
-  border-color: rgba(59, 130, 246, 0.15) !important;
-}
-
-.black-theme .bg-rose-50,
-.black-theme .bg-rose-50\/50,
-.black-theme .bg-rose-500\/10 {
-  background-color: rgba(239, 68, 68, 0.08) !important;
-  color: #fca5a5 !important;
-}
-.black-theme .text-rose-800,
-.black-theme .text-rose-700,
-.black-theme .text-rose-600 {
-  color: #fca5a5 !important;
-}
-.black-theme .border-rose-100,
-.black-theme .border-rose-200,
-.black-theme .border-rose-500\/20 {
-  border-color: rgba(239, 68, 68, 0.15) !important;
-}
-
-.black-theme .border-slate-200,
-.black-theme .border-slate-200\/80,
-.black-theme .border-slate-100,
-.black-theme .border-white\/40,
-.black-theme .border-white\/20,
-.black-theme .border-t,
-.black-theme .border-b {
-  border-color: rgba(255, 255, 255, 0.05) !important;
-}
-
-.black-theme .bg-slate-900 {
-  background-color: #000000 !important;
-}
-
-.black-theme .bg-slate-950 {
-  background-color: #020617 !important;
-  border-color: rgba(255, 255, 255, 0.05) !important;
-}
-
-.black-theme .text-slate-200 {
-  color: #cbd5e1 !important;
-}
-
-.black-theme .bg-slate-50\/40,
-.black-theme .bg-white\/45 {
-  background-color: rgba(255, 255, 255, 0.02) !important;
-  border-color: rgba(255, 255, 255, 0.05) !important;
-}
-
-/* Tailwind white/slate utility overrides for Black Theme */
-.black-theme .bg-white {
-  background-color: rgba(15, 23, 42, 0.85) !important;
-  color: #f8fafc !important;
-}
-
-.black-theme .text-slate-600 {
-  color: #cbd5e1 !important;
-}
-.black-theme .text-slate-600:hover,
-.black-theme .hover\:text-slate-900:hover {
-  color: #ffffff !important;
-}
-
-.black-theme .text-slate-700 {
-  color: #cbd5e1 !important;
-}
-.black-theme .text-slate-700:hover {
-  color: #ffffff !important;
-}
-
-.black-theme .hover\:bg-slate-50:hover,
-.black-theme .hover\:bg-slate-100:hover {
-  background-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-
-
-/* Black Theme Card Borders and Hovers */
-.black-theme .group.bg-white\/70,
-.black-theme .group.bg-white\/30 {
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  background-color: rgba(15, 23, 42, 0.65) !important;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-}
-.black-theme .group.bg-white\/70:hover,
-.black-theme .group.bg-white\/30:hover {
-  border-color: rgba(59, 130, 246, 0.5) !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85), 0 0 20px rgba(59, 130, 246, 0.25) !important;
+/* Cards Hover Effects */
+.dark .group.theme-card:hover,
+body.black-theme .group.theme-card:hover {
+  border-color: rgba(59, 130, 246, 0.4);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
   transform: translateY(-2px);
 }
-
-
-
-/* Black Theme Toggle Button styling */
-.black-theme .theme-toggle-btn {
-  border-color: rgba(255, 255, 255, 0.08) !important;
-  background-color: rgba(15, 23, 42, 0.5) !important;
-}
-.black-theme .theme-toggle-btn:hover {
-  background-color: rgba(255, 255, 255, 0.06) !important;
-  border-color: rgba(59, 130, 246, 0.45) !important;
-}
-
-
-

@@ -8,11 +8,11 @@ import {
   viewServiceDetails 
 } from '../store/slices/medicareSlice';
 import InfiniteMarquee from '../components/InfiniteMarquee';
-import { Search, Stethoscope, PhoneCall, CalendarCheck, Calendar, Star, Send, ShieldCheck, Heart, User, CheckCircle2 } from 'lucide-react';
+import { Search, Stethoscope, PhoneCall, CalendarCheck, Calendar, Star, Send, ShieldCheck, Heart, User, CheckCircle2, Building2, MapPin } from 'lucide-react';
 
 export default function PatientPortal() {
   const dispatch = useDispatch();
-  const { doctors, services, loading } = useSelector(state => state.medicare);
+  const { doctors, services, loading, selectedHospital } = useSelector(state => state.medicare);
   
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
@@ -68,9 +68,9 @@ export default function PatientPortal() {
   }, []);
 
   useEffect(() => {
-    dispatch(fetchDoctorsThunk());
-    dispatch(fetchServicesThunk());
-  }, [dispatch]);
+    dispatch(fetchDoctorsThunk(selectedHospital?._id));
+    dispatch(fetchServicesThunk(selectedHospital?._id));
+  }, [dispatch, selectedHospital]);
 
   // Helper function to resolve real-life doctor photo
   const getDoctorPhoto = (doc) => {
@@ -139,97 +139,108 @@ export default function PatientPortal() {
     <div className="space-y-16 pb-20">
       
       {/* 1. HERO BANNER */}
-      <section className="relative overflow-hidden bg-slate-900 text-white rounded-3xl mx-4 sm:mx-6 lg:mx-8 mt-6 px-6 py-12 md:py-20 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-10 shadow-2xl">
-        <div className="md:w-1/2 space-y-6 text-left z-10">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-wider">
-            <ShieldCheck className="w-4 h-4" />
-            Leading Healthcare in Region
-          </div>
-          <h1 className="text-4xl md:text-5xl lg:text-6xl font-black leading-tight tracking-tight">
-            Your Health Is Our <span className="text-emerald-400">First Priority</span>.
-          </h1>
-          <p className="text-sm md:text-base text-slate-300 leading-relaxed max-w-xl">
-            Book trusted appointments with expert clinicians, manage diagnostic screenings, and receive world-class medical attention tailored to your exact profile.
-          </p>
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 sm:mt-6">
+        <section className="relative overflow-hidden bg-slate-900 text-white rounded-3xl px-6 py-10 md:py-16 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-10 shadow-2xl">
+          <div className="md:w-1/2 space-y-6 text-left z-10">
+            <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs">
+              <div className="flex items-center gap-1.5 text-emerald-400 font-bold uppercase tracking-wider">
+                <Building2 className="w-3.5 h-3.5" />
+                <span>{selectedHospital?.name || 'MediCare+ Central Hospital'}</span>
+                <span className="text-slate-400 font-mono font-normal">({selectedHospital?.hospitalCode || 'MED-001'})</span>
+              </div>
+              {selectedHospital?.city && (
+                <div className="flex items-center gap-1 text-slate-300 font-medium pl-2 border-l border-emerald-500/30">
+                  <MapPin className="w-3 h-3 text-emerald-400" />
+                  <span>{selectedHospital.city}, {selectedHospital.state || 'IN'}</span>
+                </div>
+              )}
+            </div>
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black leading-tight tracking-tight">
+              Your Health Is Our <span className="text-emerald-400">First Priority</span>.
+            </h1>
+            <p className="text-sm md:text-base text-slate-300 leading-relaxed max-w-xl">
+              Book trusted appointments with expert clinicians, manage diagnostic screenings, and receive world-class medical attention tailored to your exact profile.
+            </p>
 
-          <div className="flex flex-wrap gap-4 pt-2">
-            <button
-              onClick={() => {
-                const el = document.getElementById('experts-grid');
-                if (el) el.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="flex items-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3.5 px-6 text-xs shadow-lg shadow-emerald-500/20 transition"
-            >
-              <CalendarCheck className="w-4 h-4" />
-              Book Appointment Now
-            </button>
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                onClick={() => {
+                  const el = document.getElementById('experts-grid');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3.5 px-6 text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer"
+              >
+                <CalendarCheck className="w-4 h-4" />
+                <span>Book Appointment Now</span>
+              </button>
+              
+              <a
+                href="tel:+15550198"
+                className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950/40 hover:bg-slate-800 text-slate-200 font-bold py-3.5 px-6 text-xs transition cursor-pointer"
+              >
+                <PhoneCall className="w-4 h-4 text-emerald-400" />
+                <span>Emergency Call: 911</span>
+              </a>
+            </div>
+
+            <div className="grid grid-cols-3 gap-6 pt-4 border-t border-slate-800">
+              <div>
+                <p className="text-2xl font-extrabold text-white">50+</p>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Specialists</p>
+              </div>
+              <div>
+                <p className="text-2xl font-extrabold text-white">99.8%</p>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Success Rate</p>
+              </div>
+              <div>
+                <p className="text-2xl font-extrabold text-white">24/7</p>
+                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">ER Access</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Hero Image */}
+          <div className="md:w-1/2 relative flex justify-center">
+            <div className="absolute inset-0 bg-emerald-500/10 rounded-full blur-3xl filter -z-10 w-72 h-72 m-auto"></div>
             
-            <a
-              href="tel:+15550198"
-              className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950/40 hover:bg-slate-800 text-slate-200 font-bold py-3.5 px-6 text-xs transition"
-            >
-              <PhoneCall className="w-4 h-4 text-emerald-400" />
-              Emergency Call: 911
-            </a>
-          </div>
-
-          <div className="grid grid-cols-3 gap-6 pt-4 border-t border-slate-800">
-            <div>
-              <p className="text-2xl font-extrabold text-white">50+</p>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Specialists</p>
-            </div>
-            <div>
-              <p className="text-2xl font-extrabold text-white">99.8%</p>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Success Rate</p>
-            </div>
-            <div>
-              <p className="text-2xl font-extrabold text-white">24/7</p>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">ER Access</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Hero Image */}
-        <div className="md:w-1/2 relative flex justify-center">
-          <div className="absolute inset-0 bg-emerald-500/10 rounded-full blur-3xl filter -z-10 w-72 h-72 m-auto"></div>
-          
-          <div className="w-full max-w-sm h-[320px] md:h-[400px] overflow-hidden rounded-3xl border border-slate-700/60 shadow-2xl relative">
-            {/* Sliding Container */}
-            <div 
-              className="flex h-full w-full transition-transform duration-700 ease-out" 
-              style={{ transform: `translateX(-${heroIndex * 100}%)` }}
-            >
-              {heroDoctors.map((doc, idx) => (
-                <img
-                  key={idx}
-                  src={doc.src}
-                  alt={doc.name}
-                  onError={(e) => {
-                    e.currentTarget.src = '/doctor_default.jpg';
-                  }}
-                  className="w-full h-full object-cover shrink-0 hover:scale-105 transition duration-500"
-                />
-              ))}
-            </div>
-
-            {/* Doctor Specialty Pill */}
-            <div className="absolute top-4 right-4 z-10 bg-slate-950/80 border border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[9px] font-black text-emerald-400 uppercase tracking-widest">
-              {heroDoctors[heroIndex].specialty}
-            </div>
-
-            {/* 10K+ Recovered Badge - Repositioned inside bottom-left of the container */}
-            <div className="absolute bottom-4 left-4 z-10 bg-slate-950/85 border border-slate-800/80 p-2.5 rounded-2xl shadow-lg flex items-center gap-3 backdrop-blur-md">
-              <div className="w-7 h-7 rounded bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">
-                ✓
+            <div className="w-full max-w-sm h-[320px] md:h-[400px] overflow-hidden rounded-3xl border border-slate-700/60 shadow-2xl relative">
+              {/* Sliding Container */}
+              <div 
+                className="flex h-full w-full transition-transform duration-700 ease-out" 
+                style={{ transform: `translateX(-${heroIndex * 100}%)` }}
+              >
+                {heroDoctors.map((doc, idx) => (
+                  <img
+                    key={idx}
+                    src={doc.src}
+                    alt={doc.name}
+                    onError={(e) => {
+                      e.currentTarget.src = '/doctor_default.jpg';
+                    }}
+                    className="w-full h-full object-cover shrink-0 hover:scale-105 transition duration-500"
+                  />
+                ))}
               </div>
-              <div className="text-left">
-                <p className="text-[9px] text-slate-400 uppercase font-black leading-none mb-0.5">Patients</p>
-                <p className="text-[11px] font-bold text-white leading-none">10K+ Recovered</p>
+
+              {/* Doctor Specialty Pill */}
+              <div className="absolute top-4 right-4 z-10 bg-slate-950/80 border border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[9px] font-black text-emerald-400 uppercase tracking-widest">
+                {heroDoctors[heroIndex].specialty}
+              </div>
+
+              {/* 10K+ Recovered Badge - Repositioned inside bottom-left of the container */}
+              <div className="absolute bottom-4 left-4 z-10 bg-slate-950/85 border border-slate-800/80 p-2.5 rounded-2xl shadow-lg flex items-center gap-3 backdrop-blur-md">
+                <div className="w-7 h-7 rounded bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">
+                  ✓
+                </div>
+                <div className="text-left">
+                  <p className="text-[9px] text-slate-400 uppercase font-black leading-none mb-0.5">Patients</p>
+                  <p className="text-[11px] font-bold text-white leading-none">10K+ Recovered</p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       {/* 2. ACCREDITATIONS MARQUEE */}
       <InfiniteMarquee />
@@ -237,22 +248,22 @@ export default function PatientPortal() {
       {/* 3. MEDICAL EXPERTS GRID */}
       <section id="experts-grid" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 scroll-mt-20">
         <div className="text-center space-y-2">
-          <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600">On-Duty Medical Practitioners</span>
-          <h2 className="text-3xl font-extrabold text-slate-900">Consult Our Top Specialists</h2>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+          <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">On-Duty Medical Practitioners</span>
+          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Consult Our Top Specialists</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             Browse verified profiles, view real-time availability calendar, and schedule consultation visits instantly.
           </p>
         </div>
 
         {/* Search & Tabs Filtering */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/70 backdrop-blur-md p-4 rounded-2xl border border-white/40 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/70 dark:bg-slate-900/80 backdrop-blur-md p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
           {/* Tabs */}
           <div className="flex flex-wrap gap-1.5 order-2 md:order-1">
             {specialties.map(spec => (
               <button
                 key={spec}
                 onClick={() => setSelectedSpecialty(spec)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold transition duration-150 ${selectedSpecialty === spec ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/10' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'}`}
+                className={`px-4 py-2 rounded-xl text-xs font-bold transition duration-150 cursor-pointer ${selectedSpecialty === spec ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-white'}`}
               >
                 {spec}
               </button>
@@ -269,7 +280,7 @@ export default function PatientPortal() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by specialist or name..."
-              className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-500 transition"
+              className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500 transition"
             />
           </div>
         </div>
@@ -280,10 +291,10 @@ export default function PatientPortal() {
             {filteredDoctors.map(doc => (
               <div 
                 key={doc._id || doc.id}
-                className="group bg-white/70 backdrop-blur-md rounded-2xl border border-white/40 overflow-hidden hover:border-emerald-500/50 hover:shadow-xl transition duration-300 flex flex-col justify-between"
+                className="group bg-white/70 dark:bg-slate-900/90 backdrop-blur-md rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden hover:border-emerald-500/50 hover:shadow-xl transition duration-300 flex flex-col justify-between"
               >
                 <div>
-                  <div className="relative h-48 overflow-hidden bg-slate-100">
+                  <div className="relative h-48 overflow-hidden bg-slate-100 dark:bg-slate-800">
                     <img
                       src={getDoctorPhoto(doc)}
                       alt={doc.name}
@@ -292,7 +303,7 @@ export default function PatientPortal() {
                       }}
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                     />
-                    <span className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-slate-100 text-[10px] font-bold text-slate-700 flex items-center gap-1">
+                    <span className="absolute top-3 right-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm px-2.5 py-1 rounded-lg border border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
                       <Star className="w-3 h-3 text-amber-500 fill-current" />
                       {doc.rating}
                     </span>
@@ -300,7 +311,7 @@ export default function PatientPortal() {
 
                   <div className="p-5 text-left space-y-2">
                     <div className="flex justify-between items-center">
-                      <span className="text-[10px] uppercase tracking-wider font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">
+                      <span className="text-[10px] uppercase tracking-wider font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-100 dark:border-emerald-800">
                         {doc.specialty}
                       </span>
                       <span className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wide">
@@ -308,16 +319,16 @@ export default function PatientPortal() {
                       </span>
                     </div>
 
-                    <h3 className="font-extrabold text-slate-800 text-sm group-hover:text-emerald-700 transition">
+                    <h3 className="font-extrabold text-slate-800 dark:text-white text-sm group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
                       {doc.name}
                     </h3>
-                    <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
                       {doc.bio}
                     </p>
 
-                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium">
-                      <span>Rate: <strong className="text-slate-800">₹{doc.fees}</strong>/visit</span>
-                      <span className="flex items-center gap-1.5 text-emerald-600 font-bold">
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 font-medium">
+                      <span>Rate: <strong className="text-slate-800 dark:text-white">₹{doc.fees}</strong>/visit</span>
+                      <span className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
                         <Calendar className="w-3.5 h-3.5" />
                         {doc.availableDays?.length || 0} Days Active
                       </span>
@@ -328,7 +339,7 @@ export default function PatientPortal() {
                 <div className="p-5 pt-0">
                   <button
                     onClick={() => dispatch(viewDoctorProfile(doc._id || doc.id))}
-                    className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold shadow transition duration-200"
+                    className="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold shadow transition duration-200 cursor-pointer"
                   >
                     Book Consultation
                   </button>
@@ -338,27 +349,27 @@ export default function PatientPortal() {
             ))}
           </div>
         ) : (
-          <div className="text-center py-12 border border-dashed border-slate-200 rounded-2xl bg-white space-y-2">
-            <p className="text-slate-500 font-bold text-sm">No specialists match your search criteria</p>
+          <div className="text-center py-12 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl bg-white dark:bg-slate-900 space-y-2">
+            <p className="text-slate-500 dark:text-slate-400 font-bold text-sm">No specialists match your search criteria</p>
             <p className="text-xs text-slate-400">Try adjusting your filters or resetting the search text.</p>
           </div>
         )}
       </section>
 
       {/* 4. DIAGNOSTICS SERVICES PREVIEW */}
-      <section className="bg-white/30 backdrop-blur-md border-y border-white/20 py-16">
+      <section className="bg-white/30 dark:bg-slate-900/40 backdrop-blur-md border-y border-slate-200/50 dark:border-slate-800 py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="text-left space-y-2">
-              <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600">Diagnostic Screening Packages</span>
-              <h2 className="text-3xl font-extrabold text-slate-900">Modern Diagnostic Procedures</h2>
-              <p className="text-xs text-slate-500 max-w-md">
+              <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">Diagnostic Screening Packages</span>
+              <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Modern Diagnostic Procedures</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md">
                 Equipped with top-tier screening facilities, offering hematology, radiology, and cardiology testing services.
               </p>
             </div>
             <button
               onClick={() => dispatch(setView('diagnostics'))}
-              className="px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition shadow-sm shrink-0"
+              className="px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition shadow-sm shrink-0 cursor-pointer"
             >
               View All Diagnostic Services
             </button>
@@ -386,10 +397,10 @@ export default function PatientPortal() {
                   <div 
                     key={serv._id || serv.id}
                     onClick={() => dispatch(viewServiceDetails(serv._id || serv.id))}
-                    className="group bg-white/70 backdrop-blur-md rounded-3xl border overflow-hidden hover:border-emerald-500/40 hover:shadow-xl transition cursor-pointer text-left flex flex-col justify-between"
+                    className="group bg-white/70 dark:bg-slate-900/90 backdrop-blur-md rounded-3xl border border-slate-200/80 dark:border-slate-800 overflow-hidden hover:border-emerald-500/40 hover:shadow-xl transition cursor-pointer text-left flex flex-col justify-between"
                   >
                     <div>
-                      <div className="h-44 relative bg-slate-100 overflow-hidden border-b border-slate-100">
+                      <div className="h-44 relative bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-100 dark:border-slate-800">
                         <img 
                           src={serv.image} 
                           alt={serv.name} 
@@ -398,18 +409,18 @@ export default function PatientPortal() {
                       </div>
                       
                       <div className="p-5 space-y-2">
-                        <h4 className="font-extrabold text-slate-800 text-xs leading-tight group-hover:text-emerald-700 transition">
+                        <h4 className="font-extrabold text-slate-800 dark:text-white text-xs leading-tight group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
                           {serv.name}
                         </h4>
-                        <p className="text-[11px] text-slate-400 leading-relaxed line-clamp-2">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
                           {serv.description}
                         </p>
                       </div>
                     </div>
                     
-                    <div className="p-5 pt-0 border-t border-slate-100 mt-auto flex items-center justify-between text-xs">
+                    <div className="p-5 pt-0 border-t border-slate-100 dark:border-slate-800 mt-auto flex items-center justify-between text-xs">
                       <span className="text-[10px] text-slate-400 font-bold uppercase">Base Price</span>
-                      <span className="font-extrabold text-slate-900">₹{serv.fees}.00</span>
+                      <span className="font-extrabold text-slate-900 dark:text-white">₹{serv.fees}.00</span>
                     </div>
                   </div>
                 );
@@ -423,8 +434,8 @@ export default function PatientPortal() {
       {/* 5. PATIENT TESTIMONIALS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="text-center space-y-2">
-          <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600">Patient Testimonials</span>
-          <h2 className="text-3xl font-extrabold text-slate-900">What Our Patients Say</h2>
+          <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">Patient Testimonials</span>
+          <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">What Our Patients Say</h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -433,21 +444,21 @@ export default function PatientPortal() {
             { quote: "Onboarding my child for her annual checkup was simple. The diagnostic report came straight to my inbox, and the checklists prepared us perfectly. 5 stars!", author: "Robert Chen", role: "Parent", rating: 5 },
             { quote: "The Doctor and Admin dashboards sync up instantly. MediCare+ is by far the most modern medical portal I have ever used. Highly professional clinical teams.", author: "Emily Watson", role: "General Patient", rating: 5 }
           ].map((test, index) => (
-            <div key={index} className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 text-left space-y-4 shadow-sm">
+            <div key={index} className="bg-white/70 dark:bg-slate-900/80 backdrop-blur-md p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 text-left space-y-4 shadow-sm">
               <div className="flex gap-1">
                 {[...Array(test.rating)].map((_, i) => (
                   <Star key={i} className="w-4 h-4 text-amber-500 fill-current" />
                 ))}
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed italic">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed italic">
                 "{test.quote}"
               </p>
               <div className="flex items-center gap-3 pt-2">
-                <div className="w-8 h-8 rounded-full bg-emerald-500/15 flex items-center justify-center text-xs font-bold text-emerald-700">
+                <div className="w-8 h-8 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold">
                   {test.author[0]}
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-slate-800">{test.author}</h4>
+                  <h4 className="text-xs font-bold text-slate-800 dark:text-white">{test.author}</h4>
                   <p className="text-[10px] text-slate-400">{test.role}</p>
                 </div>
               </div>

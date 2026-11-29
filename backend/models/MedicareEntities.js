@@ -2,6 +2,13 @@ import mongoose from 'mongoose';
 
 // 1. Doctor Profile Schema
 const doctorProfileSchema = new mongoose.Schema({
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: false, 
+    default: null,
+    index: true 
+  },
   name: { type: String, required: true },
   gender: { type: String, enum: ['Male', 'Female', 'Other'], default: 'Male' },
   specialty: { type: String, required: true },
@@ -21,9 +28,20 @@ const doctorProfileSchema = new mongoose.Schema({
   }]
 }, { timestamps: true });
 
+// Compound index for doctor lookup within hospital
+doctorProfileSchema.index({ hospitalId: 1, email: 1 });
+doctorProfileSchema.index({ hospitalId: 1, specialty: 1 });
+
 // 2. Diagnostic Service Schema
 const serviceSchema = new mongoose.Schema({
-  name: { type: String, required: true, unique: true },
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: false, 
+    default: null,
+    index: true 
+  },
+  name: { type: String, required: true },
   category: { type: String, required: true },
   fees: { type: Number, required: true },
   description: { type: String },
@@ -31,12 +49,25 @@ const serviceSchema = new mongoose.Schema({
   checklist: [{ type: String }] // e.g. ["Fast for 12 hours"]
 }, { timestamps: true });
 
+// Compound unique index: service name is unique per hospital
+serviceSchema.index({ hospitalId: 1, name: 1 }, { unique: true });
+
 // 3. Appointment Schema
 const appointmentSchema = new mongoose.Schema({
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: false, 
+    default: null,
+    index: true 
+  },
+  hospitalName: { type: String },
+  globalPatientId: { type: String, index: true },
   patientName: { type: String, required: true },
   patientEmail: { type: String, required: true },
   patientPhone: { type: String, required: true },
-  doctorId: { type: String }, // Can be doctor profile id
+  department: { type: String },
+  doctorId: { type: String }, // Can be doctor profile id or user id
   doctorName: { type: String },
   serviceId: { type: String }, // For diagnostics
   serviceName: { type: String },
@@ -49,6 +80,11 @@ const appointmentSchema = new mongoose.Schema({
   status: { type: String, enum: ['Pending', 'Confirmed', 'Completed', 'Cancelled'], default: 'Pending' },
   notes: { type: String }
 }, { timestamps: true });
+
+// Indexes for fast tenant appointments querying
+appointmentSchema.index({ hospitalId: 1, date: 1 });
+appointmentSchema.index({ hospitalId: 1, patientEmail: 1 });
+appointmentSchema.index({ hospitalId: 1, doctorId: 1 });
 
 // Export Models
 export const DoctorProfile = mongoose.models.DoctorProfile || mongoose.model('DoctorProfile', doctorProfileSchema);

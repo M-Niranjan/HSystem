@@ -36,10 +36,11 @@ export default function StaffPortal() {
 
   // Active Staff Module Tab state for authenticated staff
   const [activeModule, setActiveModule] = useState(() => {
-    if (role === 'pharmacist') return 'pharmacy';
-    if (role === 'lab_technician') return 'lab';
-    if (role === 'receptionist') return 'reception';
-    if (role === 'nurse') return 'emergency';
+    const norm = (role || '').toLowerCase();
+    if (norm === 'pharmacist') return 'pharmacy';
+    if (norm === 'lab_technician') return 'lab';
+    if (norm === 'receptionist') return 'reception';
+    if (norm === 'nurse') return 'emergency';
     return 'reception';
   });
 
@@ -54,10 +55,11 @@ export default function StaffPortal() {
     }))
       .unwrap()
       .then((res) => {
-        dispatch(triggerToast(`Welcome back, ${res.fullName}! Role: ${res.role.toUpperCase()}`, 'success'));
-        if (res.role === 'pharmacist') setActiveModule('pharmacy');
-        else if (res.role === 'lab_technician') setActiveModule('lab');
-        else if (res.role === 'nurse') setActiveModule('emergency');
+        dispatch(triggerToast(`Welcome back, ${res.fullName}! Role: ${(res.role || '').toUpperCase()}`, 'success'));
+        const normRes = (res.role || '').toLowerCase();
+        if (normRes === 'pharmacist') setActiveModule('pharmacy');
+        else if (normRes === 'lab_technician') setActiveModule('lab');
+        else if (normRes === 'nurse') setActiveModule('emergency');
         else setActiveModule('reception');
       })
       .catch((err) => {
@@ -65,7 +67,7 @@ export default function StaffPortal() {
       });
   };
 
-  const isStaffRole = ['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff', 'admin'].includes(role);
+  const isStaffRole = ['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff', 'admin', 'hospital_admin'].includes((role || '').toLowerCase());
 
   // IF NOT AUTHENTICATED OR NOT A STAFF MEMBER -> RENDER STAFF LOGIN TERMINAL
   if (!isAuthenticated || !isStaffRole) {
@@ -236,26 +238,26 @@ export default function StaffPortal() {
 
   // AUTHENTICATED STAFF WORKSPACE
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-8 space-y-6">
       
       {/* Top Banner & Profile Bar */}
-      <div className="max-w-7xl mx-auto bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm dark:shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-teal-500/20 border border-teal-500/30 text-teal-400 flex items-center justify-center font-black text-xl">
+          <div className="w-14 h-14 rounded-2xl bg-teal-500/15 border border-teal-500/30 text-teal-600 dark:text-teal-400 flex items-center justify-center font-black text-xl">
             {user?.fullName ? user.fullName[0] : 'S'}
           </div>
           <div className="text-left">
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-white tracking-tight">{user?.fullName || 'Hospital Staff'}</h1>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-500/30">
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">{user?.fullName || 'Hospital Staff'}</h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20 dark:border-teal-500/30">
                 {role}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-500/30">
                 Active Clearance
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Employee ID: <strong className="text-slate-200">{user?.employeeId || 'STF-100'}</strong> • Department: <strong className="text-slate-200">{user?.department || 'Clinical Operations'}</strong> • Email: <strong className="text-slate-200">{user?.email}</strong>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Employee ID: <strong className="text-slate-700 dark:text-slate-200">{user?.employeeId || 'STF-100'}</strong> • Department: <strong className="text-slate-700 dark:text-slate-200">{user?.department || 'Clinical Operations'}</strong> • Email: <strong className="text-slate-700 dark:text-slate-200">{user?.email}</strong>
             </p>
           </div>
         </div>
@@ -266,7 +268,7 @@ export default function StaffPortal() {
               dispatch(logout());
               dispatch(triggerToast('Signed out of Staff Workspace', 'info'));
             }}
-            className="px-4 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 rounded-xl font-bold text-xs flex items-center gap-2 transition cursor-pointer"
+            className="px-4 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 rounded-xl font-bold text-xs flex items-center gap-2 transition cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>
@@ -275,13 +277,13 @@ export default function StaffPortal() {
       </div>
 
       {/* Staff Module Selector Tabs */}
-      <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         <button
           onClick={() => setActiveModule('reception')}
           className={`px-5 py-2.5 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
             activeModule === 'reception'
-              ? 'bg-teal-600 text-white shadow-lg shadow-teal-900/40'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/30 dark:shadow-teal-900/40'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
           }`}
         >
           <BedDouble className="w-4 h-4" />
@@ -292,8 +294,8 @@ export default function StaffPortal() {
           onClick={() => setActiveModule('pharmacy')}
           className={`px-5 py-2.5 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
             activeModule === 'pharmacy'
-              ? 'bg-teal-600 text-white shadow-lg shadow-teal-900/40'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/30 dark:shadow-teal-900/40'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
           }`}
         >
           <Pill className="w-4 h-4" />
@@ -304,8 +306,8 @@ export default function StaffPortal() {
           onClick={() => setActiveModule('lab')}
           className={`px-5 py-2.5 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
             activeModule === 'lab'
-              ? 'bg-teal-600 text-white shadow-lg shadow-teal-900/40'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/30 dark:shadow-teal-900/40'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
           }`}
         >
           <FlaskConical className="w-4 h-4" />
@@ -316,8 +318,8 @@ export default function StaffPortal() {
           onClick={() => setActiveModule('emergency')}
           className={`px-5 py-2.5 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
             activeModule === 'emergency'
-              ? 'bg-teal-600 text-white shadow-lg shadow-teal-900/40'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-teal-600 text-white shadow-lg shadow-teal-600/30 dark:shadow-teal-900/40'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800'
           }`}
         >
           <Ambulance className="w-4 h-4" />

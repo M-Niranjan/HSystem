@@ -1,5 +1,6 @@
 import express from 'express';
 import { protect, authorize } from '../middleware/authMiddleware.js';
+import { tenantScope } from '../middleware/tenantMiddleware.js';
 import {
   registerUser,
   loginUser,
@@ -32,41 +33,41 @@ const router = express.Router();
 router.post('/auth/register', registerUser);
 router.post('/auth/login', loginUser);
 
-// --- Admin Panel Routes ---
-router.get('/admin/stats', protect, authorize('admin'), getAdminStats);
-router.get('/admin/staff', protect, authorize('admin'), getStaff);
-router.delete('/admin/staff/:id', protect, authorize('admin'), deleteStaff);
+// --- Hospital Admin Panel Routes ---
+router.get('/admin/stats', protect, authorize('HOSPITAL_ADMIN', 'admin'), tenantScope, getAdminStats);
+router.get('/admin/staff', protect, authorize('HOSPITAL_ADMIN', 'admin'), tenantScope, getStaff);
+router.delete('/admin/staff/:id', protect, authorize('HOSPITAL_ADMIN', 'admin'), tenantScope, deleteStaff);
 
 // --- Doctor Panel Routes ---
-router.get('/doctor/dashboard', protect, authorize('doctor'), getDoctorDashboard);
-router.post('/doctor/prescription', protect, authorize('doctor'), addPrescription);
-router.post('/doctor/lab-request', protect, authorize('doctor'), requestLabTest);
+router.get('/doctor/dashboard', protect, authorize('DOCTOR', 'doctor'), tenantScope, getDoctorDashboard);
+router.post('/doctor/prescription', protect, authorize('DOCTOR', 'doctor'), tenantScope, addPrescription);
+router.post('/doctor/lab-request', protect, authorize('DOCTOR', 'doctor'), tenantScope, requestLabTest);
 
 // --- Patient Panel Routes ---
-router.get('/patient/dashboard', protect, authorize('patient'), getPatientDashboard);
-router.post('/patient/book', protect, authorize('patient'), bookAppointment);
-router.put('/patient/cancel/:id', protect, authorize('patient'), cancelAppointment);
+router.get('/patient/dashboard', protect, authorize('PATIENT', 'patient'), getPatientDashboard);
+router.post('/patient/book', protect, authorize('PATIENT', 'patient'), tenantScope, bookAppointment);
+router.put('/patient/cancel/:id', protect, authorize('PATIENT', 'patient', 'DOCTOR', 'doctor', 'HOSPITAL_ADMIN', 'admin'), cancelAppointment);
 
 // --- Receptionist Panel Routes ---
-router.get('/receptionist/stats', protect, authorize('receptionist', 'admin'), getReceptionistStats);
-router.post('/receptionist/check-in', protect, authorize('receptionist', 'admin'), checkInPatient);
-router.post('/receptionist/check-out', protect, authorize('receptionist', 'admin'), checkOutPatient);
+router.get('/receptionist/stats', protect, authorize('RECEPTIONIST', 'receptionist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, getReceptionistStats);
+router.post('/receptionist/check-in', protect, authorize('RECEPTIONIST', 'receptionist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, checkInPatient);
+router.post('/receptionist/check-out', protect, authorize('RECEPTIONIST', 'receptionist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, checkOutPatient);
 
 // --- Pharmacy Module Routes ---
-router.get('/pharmacy/medicines', protect, getMedicines); // Checked by many roles
-router.put('/pharmacy/stock/:id', protect, authorize('pharmacist', 'admin'), updateMedicineStock);
-router.post('/pharmacy/add', protect, authorize('pharmacist', 'admin'), addMedicineStock);
+router.get('/pharmacy/medicines', protect, tenantScope, getMedicines);
+router.put('/pharmacy/stock/:id', protect, authorize('PHARMACIST', 'pharmacist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, updateMedicineStock);
+router.post('/pharmacy/add', protect, authorize('PHARMACIST', 'pharmacist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, addMedicineStock);
 
 // --- Laboratory Module Routes ---
-router.get('/lab/reports', protect, getLabReports); // Available for Doctor, Admin, LabTech
-router.put('/lab/report/:id', protect, authorize('lab_technician', 'admin'), uploadLabResult);
+router.get('/lab/reports', protect, tenantScope, getLabReports);
+router.put('/lab/report/:id', protect, authorize('LAB_TECHNICIAN', 'lab_technician', 'HOSPITAL_ADMIN', 'admin'), tenantScope, uploadLabResult);
 
 // --- Emergency Management Routes ---
-router.get('/emergency/dashboard', protect, getEmergencyDashboard);
-router.post('/emergency/case', protect, authorize('receptionist', 'admin'), createEmergencyCase);
-router.put('/emergency/ambulance/:id', protect, authorize('receptionist', 'admin'), updateAmbulanceStatus);
+router.get('/emergency/dashboard', protect, tenantScope, getEmergencyDashboard);
+router.post('/emergency/case', protect, authorize('RECEPTIONIST', 'receptionist', 'NURSE', 'nurse', 'HOSPITAL_ADMIN', 'admin'), tenantScope, createEmergencyCase);
+router.put('/emergency/ambulance/:id', protect, authorize('RECEPTIONIST', 'receptionist', 'NURSE', 'nurse', 'HOSPITAL_ADMIN', 'admin'), tenantScope, updateAmbulanceStatus);
 
 // --- Beds and Rooms Management Routes ---
-router.get('/beds', protect, getRoomsBeds);
+router.get('/beds', protect, tenantScope, getRoomsBeds);
 
 export default router;

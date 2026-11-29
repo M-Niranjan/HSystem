@@ -4,11 +4,11 @@ import { DoctorProfile, Service, MedicareAppointment } from '../models/MedicareE
 import User from '../models/User.js';
 import { sandboxDB as apiSandboxDB } from './apiController.js';
 
-// --- SEED SEED DATA FOR SANDBOX MODE ---
+// --- SEED DATA FOR SANDBOX MODE ---
 const sandboxDB = {
   doctors: [
     {
-      _id: "doc_1", id: "doc_1",
+      _id: "doc_1", id: "doc_1", hospitalId: "hosp_default_1",
       name: "Dr. Shalini Sharma", specialty: "Cardiology", gender: "Female", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
       image: "/doctor_shalini_sharma.jpg",
       email: "shalini.sharma@medicare.com",
@@ -21,7 +21,7 @@ const sandboxDB = {
       ]
     },
     {
-      _id: "doc_2", id: "doc_2",
+      _id: "doc_2", id: "doc_2", hospitalId: "hosp_default_1",
       name: "Dr. Rajesh Malhotra", specialty: "Neurology", gender: "Male", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
       image: "/doctor_rajesh_malhotra.jpg",
       email: "rajesh.malhotra@medicare.com",
@@ -31,7 +31,7 @@ const sandboxDB = {
       reviews: [{ name: "Robert Chen", rating: 4.8, comment: "Professional and knowledgeable. treatment has made a huge difference." }]
     },
     {
-      _id: "doc_3", id: "doc_3",
+      _id: "doc_3", id: "doc_3", hospitalId: "hosp_default_1",
       name: "Dr. Ananya Sen", specialty: "Pediatrics", gender: "Female", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
       image: "/doctor_ananya_sen.jpg",
       email: "ananya.sen@medicare.com",
@@ -41,7 +41,7 @@ const sandboxDB = {
       reviews: [{ name: "Emily Watson", rating: 5, comment: "My kids absolutely love Dr. Ananya. Warm and patient." }]
     },
     {
-      _id: "doc_4", id: "doc_4",
+      _id: "doc_4", id: "doc_4", hospitalId: "hosp_default_1",
       name: "Dr. Amit Verma", specialty: "General Physician", gender: "Male", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
       image: "/doctor_amit_verma.jpg",
       email: "amit.verma@medicare.com",
@@ -51,7 +51,7 @@ const sandboxDB = {
       reviews: [{ name: "Sarah Connor", rating: 5, comment: "Very polite and explains things clearly." }]
     },
     {
-      _id: "doc_5", id: "doc_5",
+      _id: "doc_5", id: "doc_5", hospitalId: "hosp_default_1",
       name: "Dr. Divya Patel", specialty: "Gynecologist", gender: "Female", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
       image: "/doctor_divya_patel.jpg",
       email: "divya.patel@medicare.com",
@@ -61,7 +61,7 @@ const sandboxDB = {
       reviews: [{ name: "Jessica Alba", rating: 5, comment: "Attentive, empathetic, and highly professional!" }]
     },
     {
-      _id: "doc_6", id: "doc_6",
+      _id: "doc_6", id: "doc_6", hospitalId: "hosp_default_1",
       name: "Dr. Sanjay Gupta", specialty: "Dermatologist", gender: "Male", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
       image: "/doctor_sanjay_gupta.jpg",
       email: "sanjay.gupta@medicare.com",
@@ -74,35 +74,35 @@ const sandboxDB = {
   services: [
     // 1. Basic Health Check-up
     {
-      _id: "serv_1", id: "serv_1",
+      _id: "serv_1", id: "serv_1", hospitalId: "hosp_default_1",
       name: "Blood Pressure (BP) Check", category: "Basic Health Check-up", fees: 15,
       description: "Routine blood pressure measurement to evaluate heart health and screen for hypertension.",
       image: "/blood_pressure_3d.png",
       checklist: ["Relax for 5 minutes before the test.", "Avoid caffeine or smoking 30 minutes prior.", "Sit with back supported and feet flat."]
     },
     {
-      _id: "serv_2", id: "serv_2",
+      _id: "serv_2", id: "serv_2", hospitalId: "hosp_default_1",
       name: "Body Weight & BMI Check", category: "Basic Health Check-up", fees: 10,
       description: "Assessment of body weight, height, and calculation of Body Mass Index (BMI) to evaluate weight category.",
       image: "/weight_scale_3d.png",
       checklist: ["Wear lightweight clothing.", "Remove heavy shoes or items from pockets."]
     },
     {
-      _id: "serv_3", id: "serv_3",
+      _id: "serv_3", id: "serv_3", hospitalId: "hosp_default_1",
       name: "Blood Sugar Test", category: "Basic Health Check-up", fees: 20,
       description: "Rapid finger-stick blood glucose test to measure active blood sugar levels.",
       image: "/blood_sugar_3d.png",
       checklist: ["Wash hands thoroughly.", "Inform if you have eaten in the last 2 hours."]
     },
     {
-      _id: "serv_4", id: "serv_4",
+      _id: "serv_4", id: "serv_4", hospitalId: "hosp_default_1",
       name: "Temperature Check", category: "Basic Health Check-up", fees: 5,
       description: "Body temperature measurement using digital thermometer to check for fever or infection.",
       image: "/thermometer_3d.png",
       checklist: ["Avoid drinking hot or cold liquids 10 minutes prior.", "Ensure forehead/underarm is dry."]
     },
     {
-      _id: "serv_5", id: "serv_5",
+      _id: "serv_5", id: "serv_5", hospitalId: "hosp_default_1",
       name: "Heart Rate/Pulse Check", category: "Basic Health Check-up", fees: 10,
       description: "Assessment of resting heart rate and rhythm to check cardiovascular fitness.",
       image: "/pulse_rate_3d.png",
@@ -111,42 +111,42 @@ const sandboxDB = {
 
     // 2. Laboratory Tests
     {
-      _id: "serv_6", id: "serv_6",
+      _id: "serv_6", id: "serv_6", hospitalId: "hosp_default_1",
       name: "Complete Blood Count (CBC)", category: "Laboratory Tests", fees: 45,
       description: "Comprehensive evaluation of red blood cells, white blood cells, platelets, and hemoglobin levels.",
       image: "/blood_vials_3d.png",
       checklist: ["No fasting required.", "Hydrate well before the blood draw.", "Inform about any medications."]
     },
     {
-      _id: "serv_7", id: "serv_7",
+      _id: "serv_7", id: "serv_7", hospitalId: "hosp_default_1",
       name: "Blood Sugar (Fasting/PP)", category: "Laboratory Tests", fees: 25,
       description: "Measures glucose levels after fasting and 2 hours post-meal to screen for diabetes.",
       image: "/blood_sugar_3d.png",
       checklist: ["Fast for 8-12 hours for fasting test.", "For PP, have a meal exactly 2 hours before the second draw.", "Do not eat or drink during the wait."]
     },
     {
-      _id: "serv_8", id: "serv_8",
+      _id: "serv_8", id: "serv_8", hospitalId: "hosp_default_1",
       name: "Lipid Profile (Cholesterol)", category: "Laboratory Tests", fees: 55,
       description: "Measures HDL, LDL, triglycerides, and total cholesterol to evaluate cardiovascular risk.",
       image: "/cholesterol_3d.png",
-      checklist: ["Fast for 9-12 hours prior to the test.", "Water is permitted during fasting.", "Avoid high-fat meals the night before."]
+      checklist: ["Fast for 9-12 hours prior to the test.", "Water is permitted during fasting."]
     },
     {
-      _id: "serv_9", id: "serv_9",
+      _id: "serv_9", id: "serv_9", hospitalId: "hosp_default_1",
       name: "Liver Function Test (LFT)", category: "Laboratory Tests", fees: 60,
       description: "Measures enzymes, proteins, and bilirubin to evaluate liver health and function.",
       image: "/blood_vials_3d.png",
       checklist: ["No strict fasting needed, but recommended 4-6 hours.", "Inform if taking regular medications."]
     },
     {
-      _id: "serv_10", id: "serv_10",
+      _id: "serv_10", id: "serv_10", hospitalId: "hosp_default_1",
       name: "Kidney Function Test (KFT)", category: "Laboratory Tests", fees: 50,
       description: "Measures blood urea, nitrogen, creatinine, and electrolytes to evaluate kidney filtration.",
       image: "/blood_vials_3d.png",
       checklist: ["Fasting is not strictly required.", "Drink normal amounts of water.", "Avoid eating large amounts of meat before."]
     },
     {
-      _id: "serv_11", id: "serv_11",
+      _id: "serv_11", id: "serv_11", hospitalId: "hosp_default_1",
       name: "Urine Analysis", category: "Laboratory Tests", fees: 20,
       description: "Chemical and microscopic examination of urine to detect infections, kidney disorders, or diabetes.",
       image: "/urine_test_3d.png",
@@ -155,21 +155,21 @@ const sandboxDB = {
 
     // 3. Heart & Lung Check-up
     {
-      _id: "serv_12", id: "serv_12",
+      _id: "serv_12", id: "serv_12", hospitalId: "hosp_default_1",
       name: "ECG (Electrocardiogram)", category: "Heart & Lung Check-up", fees: 65,
       description: "Records electrical activity of the heart to check for abnormal rhythms and cardiovascular distress.",
       image: "/ecg_chart_3d.png",
-      checklist: ["Avoid applying body lotions or creams.", "Wear comfortable clothing that allows electrode placement.", "Inform about pacemakers."]
+      checklist: ["Avoid applying body lotions or creams.", "Wear comfortable clothing."]
     },
     {
-      _id: "serv_13", id: "serv_13",
+      _id: "serv_13", id: "serv_13", hospitalId: "hosp_default_1",
       name: "Chest X-Ray", category: "Heart & Lung Check-up", fees: 80,
       description: "Radiological imaging of the chest to check lungs, heart size, and surrounding structures.",
       image: "/xray_film_3d.png",
       checklist: ["Remove all metallic jewelry and shirts with metal buttons.", "Notify the technologist if pregnant.", "Be prepared to hold breath."]
     },
     {
-      _id: "serv_14", id: "serv_14",
+      _id: "serv_14", id: "serv_14", hospitalId: "hosp_default_1",
       name: "Pulmonary Function Test (PFT)", category: "Heart & Lung Check-up", fees: 95,
       description: "Measures lung volume, capacity, and rates of flow to assess respiratory function.",
       image: "/lungs_3d.png",
@@ -178,42 +178,42 @@ const sandboxDB = {
 
     // 4. Specialized Screenings
     {
-      _id: "serv_15", id: "serv_15",
+      _id: "serv_15", id: "serv_15", hospitalId: "hosp_default_1",
       name: "Diabetes Screening", category: "Specialized Screenings", fees: 40,
       description: "Comprehensive screening including HbA1c test to evaluate average blood sugar over 3 months.",
       image: "/blood_sugar_3d.png",
       checklist: ["Fasting is not required for HbA1c.", "Drink water normally.", "Inform if you have history of anemia."]
     },
     {
-      _id: "serv_16", id: "serv_16",
+      _id: "serv_16", id: "serv_16", hospitalId: "hosp_default_1",
       name: "Hypertension Screening", category: "Specialized Screenings", fees: 30,
       description: "Multi-reading blood pressure analysis and lifestyle assessment to identify chronic high blood pressure.",
       image: "/blood_pressure_3d.png",
       checklist: ["Avoid strenuous exercise 1 hour before.", "Do not consume caffeine or nicotine.", "Rest quietly before readings."]
     },
     {
-      _id: "serv_17", id: "serv_17",
+      _id: "serv_17", id: "serv_17", hospitalId: "hosp_default_1",
       name: "Thyroid Function Test", category: "Specialized Screenings", fees: 55,
       description: "Measures T3, T4, and TSH levels to evaluate thyroid gland activity and metabolic health.",
       image: "/thyroid_3d.png",
       checklist: ["No fasting required.", "Recommended to test in the morning.", "Inform if taking thyroid medications."]
     },
     {
-      _id: "serv_18", id: "serv_18",
+      _id: "serv_18", id: "serv_18", hospitalId: "hosp_default_1",
       name: "Cancer Screening", category: "Specialized Screenings", fees: 150,
       description: "Basic tumor marker panel (such as PSA for men or CA-125 for women) and preventative consult.",
       image: "/dna_3d.png",
       checklist: ["No fasting required.", "Discuss family history of cancer.", "Review age-specific screening guidelines."]
     },
     {
-      _id: "serv_19", id: "serv_19",
+      _id: "serv_19", id: "serv_19", hospitalId: "hosp_default_1",
       name: "Eye Examination", category: "Specialized Screenings", fees: 50,
       description: "Visual acuity assessment, refraction testing, and screening for glaucoma or cataracts.",
       image: "/eye_chart_3d.png",
       checklist: ["Bring current prescription glasses or contacts.", "Be prepared for temporary pupil dilation.", "Wear sunglasses after."]
     },
     {
-      _id: "serv_20", id: "serv_20",
+      _id: "serv_20", id: "serv_20", hospitalId: "hosp_default_1",
       name: "Dental Check-up", category: "Specialized Screenings", fees: 45,
       description: "Comprehensive check of teeth, gums, and oral hygiene, including plaque check.",
       image: "/brain_3d.png",
@@ -222,28 +222,28 @@ const sandboxDB = {
 
     // 5. Doctor Consultation
     {
-      _id: "serv_21", id: "serv_21",
+      _id: "serv_21", id: "serv_21", hospitalId: "hosp_default_1",
       name: "General Physician Review", category: "Doctor Consultation", fees: 60,
       description: "Detailed medical review, checking vital stats, medical history, and counseling by a general physician.",
       image: "/heart_3d.png",
       checklist: ["Bring list of active medications.", "Gather previous medical records and reports.", "Write down questions."]
     },
     {
-      _id: "serv_22", id: "serv_22",
+      _id: "serv_22", id: "serv_22", hospitalId: "hosp_default_1",
       name: "Specialist Consultation (if required)", category: "Doctor Consultation", fees: 120,
       description: "Dedicated consultation with a specialized medical expert (Cardiology, Neurology, etc.) based on initial triage.",
       image: "/heart_3d.png",
       checklist: ["Obtain general physician referral.", "Bring diagnostic lab reports.", "Prepare symptom timeline."]
     },
     {
-      _id: "serv_23", id: "serv_23",
+      _id: "serv_23", id: "serv_23", hospitalId: "hosp_default_1",
       name: "Health Risk Assessment", category: "Doctor Consultation", fees: 35,
       description: "Evaluation of lifestyle factors, genetic history, and biometrics to assess long-term health risks.",
       image: "/dna_3d.png",
       checklist: ["Fill out the online intake questionnaire.", "Provide family medical history.", "Be honest about lifestyle habits."]
     },
     {
-      _id: "serv_24", id: "serv_24",
+      _id: "serv_24", id: "serv_24", hospitalId: "hosp_default_1",
       name: "Lifestyle & Diet Advice", category: "Doctor Consultation", fees: 40,
       description: "Personalized counseling by clinical experts to align diet, exercise, and sleep patterns with health goals.",
       image: "/dna_3d.png",
@@ -252,28 +252,28 @@ const sandboxDB = {
 
     // 6. Preventive Care
     {
-      _id: "serv_25", id: "serv_25",
+      _id: "serv_25", id: "serv_25", hospitalId: "hosp_default_1",
       name: "Vaccination Review", category: "Preventive Care", fees: 30,
       description: "Assessment of immunization history and recommendations for age-specific vaccines (Flu, Tdap, Shingles, etc.).",
       image: "/blood_vials_3d.png",
       checklist: ["Bring childhood or past immunization booklets.", "Inform if traveling abroad soon.", "List allergy history."]
     },
     {
-      _id: "serv_26", id: "serv_26",
+      _id: "serv_26", id: "serv_26", hospitalId: "hosp_default_1",
       name: "Nutrition Counseling", category: "Preventive Care", fees: 50,
       description: "Clinical guidance on macro/micronutrient intake, weight management, and custom meal planning.",
       image: "/dna_3d.png",
       checklist: ["Bring recent lipid and HbA1c reports.", "Note dietary allergies or restrictions.", "Outline typical daily routine."]
     },
     {
-      _id: "serv_27", id: "serv_27",
+      _id: "serv_27", id: "serv_27", hospitalId: "hosp_default_1",
       name: "Fitness Assessment", category: "Preventive Care", fees: 45,
       description: "Evaluation of cardiovascular endurance, flexibility, and muscle strength to design a safe exercise program.",
       image: "/pulse_rate_3d.png",
       checklist: ["Wear athletic shoes and clothing.", "Avoid heavy food for 2 hours.", "Report joint or back pain to therapist."]
     },
     {
-      _id: "serv_28", id: "serv_28",
+      _id: "serv_28", id: "serv_28", hospitalId: "hosp_default_1",
       name: "Mental Health Screening", category: "Preventive Care", fees: 40,
       description: "Standardized screening questionnaires (PHQ-9, GAD-7) and counselor discussion for anxiety, depression, and stress.",
       image: "/brain_3d.png",
@@ -282,64 +282,64 @@ const sandboxDB = {
 
     // 7. Health Report
     {
-      _id: "serv_29", id: "serv_29",
+      _id: "serv_29", id: "serv_29", hospitalId: "hosp_default_1",
       name: "Comprehensive Health Report", category: "Health Report", fees: 50,
       description: "Compilation of all laboratory, heart-lung, and physical metrics into a single, structured digital health record.",
       image: "/dna_3d.png",
       checklist: ["Complete all diagnostic procedures first.", "Report is published online to your portal within 24-48 hours.", "Requires physician signature."]
     },
     {
-      _id: "serv_30", id: "serv_30",
+      _id: "serv_30", id: "serv_30", hospitalId: "hosp_default_1",
       name: "Doctor Recommendations", category: "Health Report", fees: 40,
       description: "Personalized medical insights, lifestyle recommendations, and prescription guidelines based on health test results.",
       image: "/brain_3d.png",
       checklist: ["Available after comprehensive check-up completes.", "Review instructions carefully before starting therapies.", "Follow up if side effects occur."]
     },
     {
-      _id: "serv_31", id: "serv_31",
+      _id: "serv_31", id: "serv_31", hospitalId: "hosp_default_1",
       name: "Follow-up Plan", category: "Health Report", fees: 30,
       description: "Structured roadmap for subsequent health monitoring, timeline of future screenings, and routine care intervals.",
       image: "/brain_3d.png",
       checklist: ["Includes schedule suggestions for next 6-12 months.", "Link checkups directly with portal booking.", "Set calendar reminders."]
     }
   ],
-  appointments: [
-    {
-      _id: "app_1", id: "app_1",
-      patientName: "Alice Miller", patientEmail: "alice@example.com", patientPhone: "+15550198",
-      doctorId: "doc_1", doctorName: "Dr. Shalini Sharma",
-      type: "Doctor", date: "2026-06-18", slot: "10:30 AM", fees: 150,
-      paymentMethod: "Stripe", paymentStatus: "Paid", status: "Confirmed", notes: "Regular blood pressure checkup."
-    },
-    {
-      _id: "app_2", id: "app_2",
-      patientName: "Bob Smith", patientEmail: "bob@example.com", patientPhone: "+15550143",
-      doctorId: "doc_2", doctorName: "Dr. Rajesh Malhotra",
-      type: "Doctor", date: "2026-06-19", slot: "11:30 AM", fees: 180,
-      paymentMethod: "Cash", paymentStatus: "Pending", status: "Pending", notes: "Persistent tension headaches."
-    }
-  ]
+  appointments: []
 };
 
 const isDBConnected = () => mongoose.connection.readyState === 1;
 
-// --- DOCTORS CONTROLLERS ---
+// --- DOCTORS CONTROLLERS (Multi-Tenant Scoped) ---
 
 export const getDoctors = async (req, res) => {
+  const hospitalId = req.hospitalId || req.query.hospitalId || req.headers['x-hospital-id'];
+
   if (isDBConnected()) {
     try {
-      const docs = await DoctorProfile.find({});
+      const query = {};
+      if (hospitalId && mongoose.Types.ObjectId.isValid(hospitalId)) {
+        query.hospitalId = hospitalId;
+      }
+      const docs = await DoctorProfile.find(query);
       res.json(docs);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    res.json(sandboxDB.doctors);
+    if (hospitalId) {
+      res.json(sandboxDB.doctors.filter(d => d.hospitalId === hospitalId || !d.hospitalId));
+    } else {
+      res.json(sandboxDB.doctors);
+    }
   }
 };
 
 export const onboardDoctor = async (req, res) => {
   const { name, gender, specialty, fees, email, bio, successRate, availableDays, availableSlots, image } = req.body;
+  const hospitalId = req.hospitalId;
+
+  if (!hospitalId) {
+    return res.status(400).json({ message: 'Hospital context is required to onboard a doctor.' });
+  }
 
   const defaultImage = gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
   const resolvedImage = image || defaultImage;
@@ -347,11 +347,12 @@ export const onboardDoctor = async (req, res) => {
   if (isDBConnected()) {
     try {
       const doc = await DoctorProfile.create({
+        hospitalId,
         name,
         gender: gender || 'Male',
         specialty,
         fees: Number(fees),
-        email,
+        email: email.toLowerCase().trim(),
         bio,
         successRate: successRate || "95%",
         availableDays: availableDays || ["Monday", "Wednesday"],
@@ -362,14 +363,16 @@ export const onboardDoctor = async (req, res) => {
 
       // Create matching credentials user account if not exists
       if (email) {
-        const userExists = await User.findOne({ email: email.toLowerCase() });
+        const userExists = await User.findOne({ email: email.toLowerCase().trim() });
         if (!userExists) {
           await User.create({
-            email: email.toLowerCase(),
-            password: 'password', // will be hashed automatically by user schema pre-save middleware
+            email: email.toLowerCase().trim(),
+            password: 'password',
             role: 'doctor',
             fullName: name,
-            gender: gender || 'Male'
+            gender: gender || 'Male',
+            hospitalId,
+            status: 'active'
           });
         }
       }
@@ -380,12 +383,14 @@ export const onboardDoctor = async (req, res) => {
     }
   } else {
     const newDoc = {
-      _id: `doc_${Date.now()}`, id: `doc_${Date.now()}`,
+      _id: `doc_${Date.now()}`, 
+      id: `doc_${Date.now()}`,
+      hospitalId,
       name,
       gender: gender || 'Male',
       specialty,
       fees: Number(fees),
-      email,
+      email: email.toLowerCase().trim(),
       bio,
       successRate: successRate || "95%",
       availableDays: availableDays || ["Monday", "Wednesday"],
@@ -396,54 +401,32 @@ export const onboardDoctor = async (req, res) => {
       reviews: [{ name: "System", rating: 5, comment: "Practitioner profile onboarded successfully." }]
     };
     sandboxDB.doctors.push(newDoc);
-
-    // Create credentials inside sandboxDB.users
-    if (email) {
-      const userExists = apiSandboxDB.users.some(u => u.email === email.toLowerCase());
-      if (!userExists) {
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash('password', salt);
-        apiSandboxDB.users.push({
-          id: `usr_${Date.now()}`,
-          email: email.toLowerCase(),
-          password: hashedPassword,
-          role: 'doctor',
-          fullName: name,
-          gender: gender || 'Male'
-        });
-      }
-    }
-
     res.status(201).json(newDoc);
   }
 };
 
 export const pruneDoctor = async (req, res) => {
   const { id } = req.params;
+  const hospitalId = req.hospitalId;
 
   if (isDBConnected()) {
     try {
-      const doc = await DoctorProfile.findById(id);
-      if (doc && doc.email) {
-        await User.findOneAndDelete({ email: doc.email.toLowerCase() });
+      const doc = await DoctorProfile.findOneAndDelete({ _id: id, hospitalId });
+      if (!doc) {
+        return res.status(404).json({ message: 'Doctor not found in this hospital' });
       }
-      await DoctorProfile.findByIdAndDelete(id);
+      if (doc.email) {
+        await User.findOneAndDelete({ email: doc.email.toLowerCase(), hospitalId });
+      }
       res.json({ message: 'Doctor profile and credentials pruned successfully' });
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const index = sandboxDB.doctors.findIndex(d => d.id === id || d._id === id);
+    const index = sandboxDB.doctors.findIndex(d => (d.id === id || d._id === id) && d.hospitalId === hospitalId);
     if (index !== -1) {
-      const doc = sandboxDB.doctors[index];
-      if (doc && doc.email) {
-        const uIndex = apiSandboxDB.users.findIndex(u => u.email === doc.email.toLowerCase());
-        if (uIndex !== -1) {
-          apiSandboxDB.users.splice(uIndex, 1);
-        }
-      }
       sandboxDB.doctors.splice(index, 1);
-      res.json({ message: 'Sandbox doctor profile and credentials pruned successfully' });
+      res.json({ message: 'Doctor pruned successfully' });
     } else {
       res.status(404).json({ message: 'Doctor not found in sandbox' });
     }
@@ -453,20 +436,25 @@ export const pruneDoctor = async (req, res) => {
 export const updateDoctorSchedule = async (req, res) => {
   const { id } = req.params;
   const { availableDays, availableSlots } = req.body;
+  const hospitalId = req.hospitalId;
 
   if (isDBConnected()) {
     try {
-      const doc = await DoctorProfile.findByIdAndUpdate(
-        id,
+      const query = { _id: id };
+      if (hospitalId) query.hospitalId = hospitalId;
+
+      const doc = await DoctorProfile.findOneAndUpdate(
+        query,
         { availableDays, availableSlots },
         { new: true }
       );
+      if (!doc) return res.status(404).json({ message: 'Doctor profile not found' });
       res.json(doc);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const doc = sandboxDB.doctors.find(d => d._id === id || d.id === id);
+    const doc = sandboxDB.doctors.find(d => d.id === id || d._id === id);
     if (doc) {
       doc.availableDays = availableDays;
       doc.availableSlots = availableSlots;
@@ -480,20 +468,25 @@ export const updateDoctorSchedule = async (req, res) => {
 export const updateDoctorFees = async (req, res) => {
   const { id } = req.params;
   const { fees } = req.body;
+  const hospitalId = req.hospitalId;
 
   if (isDBConnected()) {
     try {
-      const doc = await DoctorProfile.findByIdAndUpdate(
-        id,
+      const query = { _id: id };
+      if (hospitalId) query.hospitalId = hospitalId;
+
+      const doc = await DoctorProfile.findOneAndUpdate(
+        query,
         { fees: Number(fees) },
         { new: true }
       );
+      if (!doc) return res.status(404).json({ message: 'Doctor profile not found' });
       res.json(doc);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const doc = sandboxDB.doctors.find(d => d._id === id || d.id === id);
+    const doc = sandboxDB.doctors.find(d => d.id === id || d._id === id);
     if (doc) {
       doc.fees = Number(fees);
       res.json(doc);
@@ -503,29 +496,48 @@ export const updateDoctorFees = async (req, res) => {
   }
 };
 
-// --- SERVICES CONTROLLERS ---
+// --- SERVICES CONTROLLERS (Multi-Tenant Scoped) ---
 
 export const getServices = async (req, res) => {
+  const hospitalId = req.hospitalId || req.query.hospitalId || req.headers['x-hospital-id'];
+
   if (isDBConnected()) {
     try {
-      const servs = await Service.find({});
+      const query = {};
+      if (hospitalId && mongoose.Types.ObjectId.isValid(hospitalId)) {
+        query.hospitalId = hospitalId;
+      }
+      const servs = await Service.find(query);
       res.json(servs);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    res.json(sandboxDB.services);
+    if (hospitalId) {
+      res.json(sandboxDB.services.filter(s => s.hospitalId === hospitalId || !s.hospitalId));
+    } else {
+      res.json(sandboxDB.services);
+    }
   }
 };
 
 export const onboardService = async (req, res) => {
   const { name, category, fees, description, image, checklist } = req.body;
+  const hospitalId = req.hospitalId;
+
+  if (!hospitalId) {
+    return res.status(400).json({ message: 'Hospital context is required to onboard a service.' });
+  }
 
   if (isDBConnected()) {
     try {
       const serv = await Service.create({
-        name, category, fees: Number(fees), description,
-        image: image || "https://images.unsplash.com/photo-1579154204601-01588f351167?auto=format&fit=crop&q=80&w=400",
+        hospitalId,
+        name: name.trim(),
+        category,
+        fees: Number(fees),
+        description,
+        image: image || "/blood_pressure_3d.png",
         checklist: checklist || ["Wear comfortable clothing."]
       });
       res.status(201).json(serv);
@@ -534,9 +546,14 @@ export const onboardService = async (req, res) => {
     }
   } else {
     const newServ = {
-      _id: `serv_${Date.now()}`, id: `serv_${Date.now()}`,
-      name, category, fees: Number(fees), description,
-      image: image || "https://images.unsplash.com/photo-1579154204601-01588f351167?auto=format&fit=crop&q=80&w=400",
+      _id: `serv_${Date.now()}`, 
+      id: `serv_${Date.now()}`,
+      hospitalId,
+      name,
+      category,
+      fees: Number(fees),
+      description,
+      image: image || "/blood_pressure_3d.png",
       checklist: checklist || ["Wear comfortable clothing."]
     };
     sandboxDB.services.push(newServ);
@@ -544,39 +561,48 @@ export const onboardService = async (req, res) => {
   }
 };
 
-// --- APPOINTMENTS CONTROLLERS ---
+// --- APPOINTMENTS CONTROLLERS (Multi-Tenant Scoped) ---
 
 export const getPatientAppointments = async (req, res) => {
-  const email = req.user.email;
+  const email = req.user.email.toLowerCase();
+  const hospitalId = req.hospitalId || req.query.hospitalId;
 
   if (isDBConnected()) {
     try {
-      const apps = await MedicareAppointment.find({ patientEmail: email.toLowerCase() });
+      const query = { patientEmail: email };
+      if (hospitalId && mongoose.Types.ObjectId.isValid(hospitalId)) {
+        query.hospitalId = hospitalId;
+      }
+      const apps = await MedicareAppointment.find(query).sort({ date: -1 });
       res.json(apps);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const apps = sandboxDB.appointments.filter(a => a.patientEmail.toLowerCase() === email.toLowerCase());
+    let apps = sandboxDB.appointments.filter(a => a.patientEmail?.toLowerCase() === email);
+    if (hospitalId) {
+      apps = apps.filter(a => a.hospitalId === hospitalId);
+    }
     res.json(apps);
   }
 };
 
 export const getDoctorAppointments = async (req, res) => {
-  const email = req.user.email;
+  const email = req.user.email.toLowerCase();
+  const hospitalId = req.hospitalId;
 
   if (isDBConnected()) {
     try {
-      // Find doctor profile to get ID
-      const doc = await DoctorProfile.findOne({ email: email.toLowerCase() });
+      const doc = await DoctorProfile.findOne({ email, hospitalId });
       if (doc) {
         const apps = await MedicareAppointment.find({
+          hospitalId,
           $or: [
             { doctorId: doc._id },
             { doctorId: doc._id.toString() },
             { doctorId: doc.id }
           ]
-        });
+        }).sort({ date: 1 });
         res.json(apps);
       } else {
         res.json([]);
@@ -585,10 +611,10 @@ export const getDoctorAppointments = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const doc = sandboxDB.doctors.find(d => d.email.toLowerCase() === email.toLowerCase());
+    const doc = sandboxDB.doctors.find(d => d.email.toLowerCase() === email && d.hospitalId === hospitalId);
     if (doc) {
       const apps = sandboxDB.appointments.filter(a => 
-        a.doctorId === doc._id || a.doctorId === doc.id || (doc._id && a.doctorId === doc._id.toString())
+        (a.doctorId === doc._id || a.doctorId === doc.id) && a.hospitalId === hospitalId
       );
       res.json(apps);
     } else {
@@ -600,13 +626,18 @@ export const getDoctorAppointments = async (req, res) => {
 export const bookMedicareAppointment = async (req, res) => {
   const { doctorId, doctorName, serviceId, serviceName, type, date, slot, fees, paymentMethod, notes } = req.body;
   const patientName = req.user.fullName;
-  const patientEmail = req.user.email;
+  const patientEmail = req.user.email.toLowerCase();
+  const hospitalId = req.hospitalId;
+
+  if (!hospitalId) {
+    return res.status(400).json({ message: 'Hospital context is required to book an appointment.' });
+  }
 
   if (isDBConnected()) {
     try {
-      // Overlap double booking validation
       if (type === 'Doctor') {
         const overlap = await MedicareAppointment.findOne({
+          hospitalId,
           doctorId,
           date,
           slot,
@@ -619,8 +650,18 @@ export const bookMedicareAppointment = async (req, res) => {
       }
 
       const app = await MedicareAppointment.create({
-        patientName, patientEmail, patientPhone: req.body.patientPhone || "+1 555-0198",
-        doctorId, doctorName, serviceId, serviceName, type, date, slot, fees,
+        hospitalId,
+        patientName,
+        patientEmail,
+        patientPhone: req.body.patientPhone || "+1 555-0198",
+        doctorId,
+        doctorName,
+        serviceId,
+        serviceName,
+        type,
+        date,
+        slot,
+        fees: Number(fees),
         paymentMethod,
         paymentStatus: paymentMethod === 'Stripe' ? 'Paid' : 'Pending',
         status: paymentMethod === 'Stripe' ? 'Confirmed' : 'Pending',
@@ -631,21 +672,31 @@ export const bookMedicareAppointment = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    // Sandbox validation
     if (type === 'Doctor') {
       const overlap = sandboxDB.appointments.some(a => 
-        a.doctorId === doctorId && a.date === date && a.slot === slot && a.status !== 'Cancelled'
+        a.hospitalId === hospitalId && a.doctorId === doctorId && a.date === date && a.slot === slot && a.status !== 'Cancelled'
       );
 
       if (overlap) {
-        return res.status(400).json({ message: 'Overlapping slots! Time slot already booked in sandbox DB.' });
+        return res.status(400).json({ message: 'Overlapping slots! Time slot already booked.' });
       }
     }
 
     const newApp = {
-      _id: `app_${Date.now()}`, id: `app_${Date.now()}`,
-      patientName, patientEmail, patientPhone: req.body.patientPhone || "+1 555-0198",
-      doctorId, doctorName, serviceId, serviceName, type, date, slot, fees,
+      _id: `app_${Date.now()}`, 
+      id: `app_${Date.now()}`,
+      hospitalId,
+      patientName,
+      patientEmail,
+      patientPhone: req.body.patientPhone || "+1 555-0198",
+      doctorId,
+      doctorName,
+      serviceId,
+      serviceName,
+      type,
+      date,
+      slot,
+      fees: Number(fees),
       paymentMethod,
       paymentStatus: paymentMethod === 'Stripe' ? 'Paid' : 'Pending',
       status: paymentMethod === 'Stripe' ? 'Confirmed' : 'Pending',
@@ -660,26 +711,26 @@ export const updateAppointmentStatus = async (req, res) => {
   const { id } = req.params;
   const { status } = req.body;
   const user = req.user;
+  const hospitalId = req.hospitalId;
 
   if (isDBConnected()) {
     try {
-      let app = null;
-      if (mongoose.Types.ObjectId.isValid(id)) {
-        app = await MedicareAppointment.findById(id);
-      }
+      let app = await MedicareAppointment.findById(id);
       if (!app) {
-        app = await MedicareAppointment.findOne({ $or: [{ _id: id }, { id: id }] });
+        app = await MedicareAppointment.findOne({ $or: [{ _id: id }, { id }] });
       }
 
       if (app) {
-        // Patient role check: can only cancel their own appointment
-        if (user.role === 'patient') {
+        const userRole = (user.role || '').toUpperCase();
+        if (userRole === 'PATIENT') {
           if (app.patientEmail.toLowerCase() !== user.email.toLowerCase()) {
             return res.status(403).json({ message: 'You are only authorized to manage your own appointments.' });
           }
           if (status !== 'Cancelled') {
             return res.status(400).json({ message: 'Patients can only cancel appointments.' });
           }
+        } else if (hospitalId && app.hospitalId && app.hospitalId.toString() !== hospitalId.toString()) {
+          return res.status(403).json({ message: 'Access denied: Appointment belongs to another hospital.' });
         }
 
         app.status = status;
@@ -697,7 +748,8 @@ export const updateAppointmentStatus = async (req, res) => {
   } else {
     const app = sandboxDB.appointments.find(a => a._id === id || a.id === id);
     if (app) {
-      if (user.role === 'patient') {
+      const userRole = (user.role || '').toUpperCase();
+      if (userRole === 'PATIENT') {
         if (app.patientEmail.toLowerCase() !== user.email.toLowerCase()) {
           return res.status(403).json({ message: 'You are only authorized to manage your own appointments.' });
         }
@@ -712,27 +764,30 @@ export const updateAppointmentStatus = async (req, res) => {
       }
       res.json(app);
     } else {
-      res.status(404).json({ message: 'Sandbox appointment not found' });
+      res.status(404).json({ message: 'Appointment not found' });
     }
   }
 };
 
 export const getMedicareAdminStats = async (req, res) => {
-  if (isDBConnected()) {
+  const hospitalId = req.hospitalId;
+
+  if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
     try {
-      const totalDocs = await DoctorProfile.countDocuments({});
-      const totalApps = await MedicareAppointment.countDocuments({});
-      
-      const apps = await MedicareAppointment.find({});
+      const [totalDocs, totalApps, apps] = await Promise.all([
+        DoctorProfile.countDocuments({ hospitalId }),
+        MedicareAppointment.countDocuments({ hospitalId }),
+        MedicareAppointment.find({ hospitalId })
+      ]);
+
       const combinedEarnings = apps
         .filter(a => a.status === 'Completed' || a.paymentStatus === 'Paid')
         .reduce((sum, a) => sum + a.fees, 0);
 
-      // Unique patients
       const patientEmails = new Set(apps.map(a => a.patientEmail.toLowerCase()));
       
       res.json({
-        totalRegisteredUsers: patientEmails.size + 3, // Fallback patients count
+        totalRegisteredUsers: patientEmails.size,
         totalActiveDoctors: totalDocs,
         combinedEarnings,
         platformAppointments: totalApps,
@@ -742,18 +797,20 @@ export const getMedicareAdminStats = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const totalDocs = sandboxDB.doctors.length;
-    const combinedEarnings = sandboxDB.appointments
+    const hId = hospitalId || 'hosp_default_1';
+    const totalDocs = sandboxDB.doctors.filter(d => d.hospitalId === hId).length;
+    const apps = sandboxDB.appointments.filter(a => a.hospitalId === hId);
+    const combinedEarnings = apps
       .filter(a => a.status === 'Completed' || a.paymentStatus === 'Paid')
       .reduce((sum, a) => sum + a.fees, 0);
-    const patientEmails = new Set(sandboxDB.appointments.map(a => a.patientEmail.toLowerCase()));
+    const patientEmails = new Set(apps.map(a => a.patientEmail.toLowerCase()));
 
     res.json({
-      totalRegisteredUsers: patientEmails.size + 2,
+      totalRegisteredUsers: patientEmails.size,
       totalActiveDoctors: totalDocs,
       combinedEarnings,
-      platformAppointments: sandboxDB.appointments.length,
-      appointments: sandboxDB.appointments
+      platformAppointments: apps.length,
+      appointments: apps
     });
   }
 };

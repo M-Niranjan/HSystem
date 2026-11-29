@@ -290,20 +290,31 @@ const FALLBACK_SERVICES = [
   }
 ];
 
-const getAuthHeaders = () => {
+const getAuthHeaders = (hospitalId) => {
   const token = localStorage.getItem('sh_token');
-  return {
-    headers: {
-      Authorization: `Bearer ${token}`
-    }
-  };
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (hospitalId) headers['x-hospital-id'] = hospitalId;
+  return { headers };
+};
+
+const getInitialSavedHospital = () => {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('sh_selected_hospital') : null;
+    return raw ? JSON.parse(raw) : null;
+  } catch (_e) {
+    return null;
+  }
 };
 
 const initialState = {
   // Navigation / Custom Router State
-  currentView: 'patient-home', // patient-home, doctor-profile, diagnostics, my-appointments, doctor-dashboard, admin-panel
+  currentView: 'patient-home', // patient-home, doctor-profile, diagnostics, my-appointments, doctor-dashboard, admin-panel, super-admin-dashboard, hospital-registration
   selectedDoctorId: null,
   selectedServiceId: null,
+
+  publicHospitals: [],
+  selectedHospital: getInitialSavedHospital(),
 
   doctors: [],
   services: [],
@@ -356,12 +367,50 @@ export const sanitizeDoctorImage = (doc) => {
 
 // --- ASYNC THUNKS ---
 
+export const fetchPublicHospitalsThunk = createAsyncThunk(
+  'medicare/fetchPublicHospitals',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axios.get(`${API_URL}/hospitals/public`);
+      const list = Array.isArray(response.data) 
+        ? response.data 
+        : (response.data?.hospitals || []);
+      return list.map(h => ({
+        ...h,
+        name: h.name || h.hospitalName || 'Hospital',
+        hospitalName: h.hospitalName || h.name || 'Hospital'
+      }));
+    } catch (error) {
+      console.warn('Backend server offline or unreachable. Using fallback public hospitals list:', error.message);
+      const localHospitals = localStorage.getItem('sh_public_hospitals');
+      return localHospitals ? JSON.parse(localHospitals) : [
+        {
+          _id: 'hosp_default_1',
+          name: 'MediCare+ Central Hospital',
+          hospitalName: 'MediCare+ Central Hospital',
+          slug: 'medicare-central',
+          hospitalCode: 'MED-001',
+          city: 'Metropolis',
+          state: 'State',
+          status: 'ACTIVE',
+          subscriptionPlan: 'ENTERPRISE',
+          contactEmail: 'contact@medicare.com',
+          phone: '+1 (555) 123-4567'
+        }
+      ];
+    }
+  }
+);
+
 export const fetchDoctorsThunk = createAsyncThunk(
   'medicare/fetchDoctors',
-  async () => {
+  async (targetHospitalId, { getState }) => {
+    const state = getState();
+    const hospId = targetHospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId;
     let docs;
     try {
-      const response = await axios.get(`${API_URL}/doctors`);
+      const url = hospId ? `${API_URL}/doctors?hospitalId=${hospId}` : `${API_URL}/doctors`;
+      const response = await axios.get(url, getAuthHeaders(hospId));
       docs = Array.isArray(response.data) ? [...response.data] : [...FALLBACK_DOCTORS];
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback local doctors list:', error.message);
@@ -497,9 +546,12 @@ export const updateDoctorFeesThunk = createAsyncThunk(
 
 export const fetchServicesThunk = createAsyncThunk(
   'medicare/fetchServices',
-  async (_, { rejectWithValue }) => {
+  async (targetHospitalId, { getState }) => {
+    const state = getState();
+    const hospId = targetHospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId;
     try {
-      const response = await axios.get(`${API_URL}/services`);
+      const url = hospId ? `${API_URL}/services?hospitalId=${hospId}` : `${API_URL}/services`;
+      const response = await axios.get(url, getAuthHeaders(hospId));
       return response.data;
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback local services list:', error.message);
@@ -571,9 +623,12 @@ export const fetchDoctorAppointmentsThunk = createAsyncThunk(
 
 export const bookMedicareAppointmentThunk = createAsyncThunk(
   'medicare/bookAppointment',
-  async (appData, { rejectWithValue }) => {
+  async (appData, { getState, rejectWithValue }) => {
+    const state = getState();
+    const hospId = appData.hospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId;
+    const payload = { ...appData, hospitalId: hospId };
     try {
-      const response = await axios.post(`${API_URL}/appointments/book`, appData, getAuthHeaders());
+      const response = await axios.post(`${API_URL}/appointments/book`, payload, getAuthHeaders(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error' || error.response?.status === 404) {
@@ -581,7 +636,7 @@ export const bookMedicareAppointmentThunk = createAsyncThunk(
         const newAppointment = {
           _id: `app_${Date.now()}`,
           id: `app_${Date.now()}`,
-          ...appData,
+          ...payload,
           paymentStatus: appData.paymentMethod === 'Stripe' ? 'Paid' : 'Pending',
           status: 'Confirmed'
         };
@@ -668,10 +723,27 @@ const medicareSlice = createSlice({
     },
     clearToast: (state) => {
       state.toast = null;
+    },
+    setSelectedHospital: (state, action) => {
+      state.selectedHospital = action.payload;
+      if (action.payload) {
+        localStorage.setItem('sh_selected_hospital', JSON.stringify(action.payload));
+      } else {
+        localStorage.removeItem('sh_selected_hospital');
+      }
     }
   },
   extraReducers: (builder) => {
     builder
+      .addCase(fetchPublicHospitalsThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        const list = Array.isArray(action.payload) ? action.payload : (action.payload?.hospitals || []);
+        state.publicHospitals = list;
+        if (!state.selectedHospital && list.length > 0) {
+          state.selectedHospital = list[0];
+          localStorage.setItem('sh_selected_hospital', JSON.stringify(list[0]));
+        }
+      })
       .addCase(fetchDoctorsThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.doctors = action.payload;
@@ -733,7 +805,8 @@ export const {
   clearBookingState, 
   clearMedicareError,
   setToast,
-  clearToast
+  clearToast,
+  setSelectedHospital
 } = medicareSlice.actions;
 
 export const triggerToast = (message, type = 'success') => (dispatch) => {

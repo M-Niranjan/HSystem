@@ -56,22 +56,22 @@ export default function MyAppointments() {
   const getStatusBadge = (status) => {
     switch (status) {
       case 'Confirmed':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-100';
+        return 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30';
       case 'Pending':
-        return 'bg-amber-50 text-amber-700 border-amber-100';
+        return 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30';
       case 'Completed':
-        return 'bg-slate-100 text-slate-600 border-slate-200';
+        return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
       case 'Cancelled':
-        return 'bg-rose-50 text-rose-700 border-rose-100';
+        return 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30';
       default:
-        return 'bg-slate-50 text-slate-500 border-slate-100';
+        return 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800';
     }
   };
 
   const getPaymentBadge = (status) => {
     return status === 'Paid' 
-      ? 'bg-teal-50 text-teal-700 border-teal-100'
-      : 'bg-slate-50 text-slate-500 border-slate-100';
+      ? 'bg-teal-50 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-500/30'
+      : 'bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800';
   };
 
   const handleCancel = (appId) => {
@@ -95,9 +95,9 @@ export default function MyAppointments() {
     { date: 'Jul 15', sugar: 99, systolic: 120, diastolic: 79, cholesterol: 182 },
   ];
 
-  const isLightTheme = document.body.classList.contains('light-theme');
-  const textColor = isLightTheme ? '#334155' : 'rgba(255, 255, 255, 0.8)';
-  const gridColor = isLightTheme ? 'rgba(0, 0, 0, 0.05)' : 'rgba(255, 255, 255, 0.05)';
+  const isDarkTheme = typeof document !== 'undefined' && (document.documentElement.classList.contains('dark') || document.body.classList.contains('dark') || document.body.classList.contains('black-theme'));
+  const textColor = isDarkTheme ? 'rgba(255, 255, 255, 0.85)' : '#334155';
+  const gridColor = isDarkTheme ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)';
 
   const chartData = {
     labels: mockVitalsHistory.map(h => h.date),
@@ -138,10 +138,10 @@ export default function MyAppointments() {
         }
       },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.9)',
-        titleColor: '#fff',
-        bodyColor: '#fff',
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        backgroundColor: isDarkTheme ? 'rgba(15, 23, 42, 0.95)' : 'rgba(255, 255, 255, 0.95)',
+        titleColor: isDarkTheme ? '#fff' : '#0f172a',
+        bodyColor: isDarkTheme ? '#fff' : '#0f172a',
+        borderColor: isDarkTheme ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)',
         borderWidth: 1,
         padding: 12,
         cornerRadius: 12
@@ -162,16 +162,16 @@ export default function MyAppointments() {
   if (!currentUser) {
     return (
       <div className="max-w-md mx-auto py-20 px-4 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-rose-50 border border-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+        <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
           <ShieldAlert className="w-6 h-6" />
         </div>
-        <h3 className="font-extrabold text-slate-800 text-sm">Authentication Required</h3>
-        <p className="text-xs text-slate-400">
+        <h3 className="font-extrabold text-slate-900 dark:text-white text-sm">Authentication Required</h3>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
           You must be logged in through the Clerk Patient Portal to review active appointments.
         </p>
         <button
           onClick={() => dispatch(setView('patient-home'))}
-          className="px-5 py-2.5 bg-slate-900 text-white rounded-xl text-xs font-bold shadow"
+          className="px-5 py-2.5 bg-slate-900 dark:bg-slate-800 text-white rounded-xl text-xs font-bold shadow hover:bg-emerald-600 dark:hover:bg-emerald-600 transition cursor-pointer"
         >
           Return to Portal Home
         </button>
@@ -180,285 +180,287 @@ export default function MyAppointments() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-left">
-        <div>
-          <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600">Patient Area</span>
-          <h2 className="text-3xl font-extrabold text-slate-900">My Appointments Queue</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Track schedules, check diagnostic reports, and manage active consultation bookings.
-          </p>
-        </div>
+    <div className="w-full min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 py-8 transition-colors">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         
-        {/* Dynamic Sync Notice */}
-        <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600">
-          <RefreshCw className="w-3.5 h-3.5 text-emerald-600 animate-spin-slow" />
-          <span>Real-time Live Sync Active</span>
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div className="flex gap-6 border-b border-slate-200/50 pb-1">
-        <button
-          onClick={() => setActiveTab('queue')}
-          className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition cursor-pointer ${activeTab === 'queue' ? 'border-emerald-600 text-emerald-600 font-black' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-        >
-          My Appointments & Lab Queue
-        </button>
-        <button
-          onClick={() => setActiveTab('analytics')}
-          className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition cursor-pointer ${activeTab === 'analytics' ? 'border-emerald-600 text-emerald-600 font-black' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
-        >
-          Health Vitals Analytics
-        </button>
-      </div>
-
-      {activeTab === 'queue' ? (
-        myBookings.length === 0 ? (
-          <div className="text-center py-20 border border-dashed border-emerald-500/25 rounded-3xl bg-white/70 backdrop-blur-md space-y-4 max-w-lg mx-auto">
-            <div className="w-12 h-12 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-600 flex items-center justify-center mx-auto font-bold">
-              ⚕
-            </div>
-            <div className="space-y-1">
-              <h3 className="font-bold text-slate-800 text-sm">No Appointments Scheduled Yet</h3>
-              <p className="text-xs text-slate-400">
-                You do not have any registered medical clinic appointments or lab procedures in the database.
-              </p>
-            </div>
-            <button
-              onClick={() => dispatch(setView('patient-home'))}
-              className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow"
-            >
-              Consult a Specialist
-            </button>
+        {/* Page Header */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-left">
+          <div>
+            <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">Patient Area</span>
+            <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">My Appointments Queue</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Track schedules, check diagnostic reports, and manage active consultation bookings.
+            </p>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
           
-          {/* Left Column: Doctor Consultations */}
-          <div className="space-y-4 text-left">
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-3 mb-2">
-              <Stethoscope className="w-5 h-5 text-emerald-600" />
-              <h3 className="font-black text-sm text-slate-800 uppercase tracking-wider">Clinician Visits</h3>
-              <span className="text-[10px] bg-emerald-50 border border-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold">
-                {doctorBookings.length}
-              </span>
-            </div>
-
-            {doctorBookings.length > 0 ? (
-              <div className="space-y-4">
-                {doctorBookings.map((app) => (
-                  <div 
-                    key={app._id || app.id}
-                    className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/40 shadow-sm hover:border-emerald-500/30 transition space-y-4"
-                  >
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <h4 className="font-extrabold text-slate-800 text-xs">{app.doctorName}</h4>
-                        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Specialist Consultation</p>
-                      </div>
-                      
-                      <div className="flex gap-1.5">
-                        <span className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold ${getStatusBadge(app.status)}`}>
-                          {app.status}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold ${getPaymentBadge(app.paymentStatus)}`}>
-                          {app.paymentStatus}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2.5 pt-3.5 border-t border-slate-100 text-[10px] font-medium text-slate-500">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="text-slate-700 font-semibold">{app.date}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="text-slate-700 font-semibold">{app.slot}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Landmark className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="text-slate-700 font-semibold">₹{app.fees} ({app.paymentMethod})</span>
-                      </div>
-                    </div>
-
-                    {app.notes && (
-                      <div className="bg-white/50 p-3 rounded-xl border border-white/20 text-[11px] text-slate-500 leading-relaxed">
-                        <strong className="text-slate-700 block text-[9px] uppercase tracking-wider mb-0.5">Patient Intake Case Notes:</strong>
-                        "{app.notes}"
-                      </div>
-                    )}
-
-                    {['Pending', 'Confirmed'].includes(app.status) && (
-                      <div className="pt-2 flex justify-end">
-                        <button
-                          onClick={() => handleCancel(app._id || app.id)}
-                          className="flex items-center gap-1 text-[10px] text-rose-600 font-bold hover:text-rose-800 transition"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          <span>Cancel Appointment</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400 font-bold bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 text-center">No doctor consultations scheduled.</p>
-            )}
-          </div>
-
-          {/* Right Column: Diagnostics Screenings */}
-          <div className="space-y-4 text-left">
-            <div className="flex items-center gap-2 border-b border-slate-100 pb-3 mb-2">
-              <Activity className="w-5 h-5 text-emerald-600" />
-              <h3 className="font-black text-sm text-slate-800 uppercase tracking-wider">Lab Screenings</h3>
-              <span className="text-[10px] bg-emerald-50 border border-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-bold">
-                {diagnosticsBookings.length}
-              </span>
-            </div>
-
-            {diagnosticsBookings.length > 0 ? (
-              <div className="space-y-4">
-                {diagnosticsBookings.map((app) => (
-                  <div 
-                    key={app._id || app.id}
-                    className="bg-white/70 backdrop-blur-md p-5 rounded-2xl border border-white/40 shadow-sm hover:border-emerald-500/30 transition space-y-4"
-                  >
-                    <div className="flex justify-between items-start gap-4">
-                      <div>
-                        <h4 className="font-extrabold text-slate-800 text-xs">{app.serviceName}</h4>
-                        <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Lab Diagnostic Procedure</p>
-                      </div>
-                      
-                      <div className="flex gap-1.5">
-                        <span className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold ${getStatusBadge(app.status)}`}>
-                          {app.status}
-                        </span>
-                        <span className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold ${getPaymentBadge(app.paymentStatus)}`}>
-                          {app.paymentStatus}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2.5 pt-3.5 border-t border-slate-100 text-[10px] font-medium text-slate-500">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="text-slate-700 font-semibold">{app.date}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="text-slate-700 font-semibold">{app.slot}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Landmark className="w-3.5 h-3.5 text-slate-400" />
-                        <span className="text-slate-700 font-semibold">₹{app.fees} ({app.paymentMethod})</span>
-                      </div>
-                    </div>
-
-                    {app.status === 'Completed' && app.diagnosis && (
-                      <div className="bg-emerald-50/30 p-3.5 rounded-xl border border-emerald-100/50 text-[11px] text-slate-600 leading-relaxed">
-                        <strong className="text-emerald-800 block text-[9px] uppercase tracking-wider mb-0.5">Official Diagnostic lab Report:</strong>
-                        "{app.diagnosis}"
-                      </div>
-                    )}
-
-                    {['Pending', 'Confirmed'].includes(app.status) && (
-                      <div className="pt-2 flex justify-end">
-                        <button
-                          onClick={() => handleCancel(app._id || app.id)}
-                          className="flex items-center gap-1 text-[10px] text-rose-600 font-bold hover:text-rose-800 transition"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          <span>Cancel Screening</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400 font-bold bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 text-center">No diagnostic screenings scheduled.</p>
-            )}
-          </div>
-
-        </div>
-      )) : (
-        /* Analytics View */
-        <div className="space-y-6 text-left">
-          {/* Key Vitals Indicators */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Fast Blood Sugar</span>
-                <h3 className="text-2xl font-black text-slate-800 mt-1">99 <span className="text-xs font-medium text-slate-500">mg/dL</span></h3>
-                <span className="inline-block mt-2 text-[9px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-100">Normal Range</span>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">🧪</div>
-            </div>
-            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Blood Pressure</span>
-                <h3 className="text-2xl font-black text-slate-800 mt-1">120/79 <span className="text-xs font-medium text-slate-500">mmHg</span></h3>
-                <span className="inline-block mt-2 text-[9px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-100">Optimal BP</span>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">❤️</div>
-            </div>
-            <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-sm flex items-center justify-between">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Cholesterol</span>
-                <h3 className="text-2xl font-black text-slate-800 mt-1">182 <span className="text-xs font-medium text-slate-500">mg/dL</span></h3>
-                <span className="inline-block mt-2 text-[9px] bg-emerald-50 text-emerald-700 font-bold px-2 py-0.5 rounded-full border border-emerald-100">Desirable</span>
-              </div>
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">🧬</div>
-            </div>
-          </div>
-
-          {/* Vitals Trend Chart Panel */}
-          <div className="bg-white/70 backdrop-blur-md p-6 rounded-2xl border border-white/40 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-              <div>
-                <h4 className="font-extrabold text-slate-800 text-sm">Vitals Chronological Trend Line</h4>
-                <p className="text-[10px] text-slate-400 mt-0.5">Plot and analyze clinical testing results over the last quarter.</p>
-              </div>
-
-              {/* Selector buttons */}
-              <div className="flex bg-slate-100/80 p-1 rounded-xl border border-slate-200 gap-1">
-                <button
-                  type="button"
-                  onClick={() => setActiveMetric('sugar')}
-                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'sugar' ? 'bg-white text-emerald-600 shadow-sm font-black' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  Blood Sugar
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveMetric('bp')}
-                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'bp' ? 'bg-white text-emerald-600 shadow-sm font-black' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  Blood Pressure
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveMetric('cholesterol')}
-                  className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'cholesterol' ? 'bg-white text-emerald-600 shadow-sm font-black' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  Cholesterol
-                </button>
-              </div>
-            </div>
-
-            {/* Render Line Chart */}
-            <div className="h-80 w-full pt-4">
-              <Line data={chartData} options={chartOptions} />
-            </div>
+          {/* Dynamic Sync Notice */}
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-300 shadow-sm">
+            <RefreshCw className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-spin-slow" />
+            <span>Real-time Live Sync Active</span>
           </div>
         </div>
-      )}
 
+        {/* Tabs */}
+        <div className="flex gap-6 border-b border-slate-200 dark:border-slate-800 pb-1">
+          <button
+            onClick={() => setActiveTab('queue')}
+            className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition cursor-pointer ${activeTab === 'queue' ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400 font-black' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+          >
+            My Appointments & Lab Queue
+          </button>
+          <button
+            onClick={() => setActiveTab('analytics')}
+            className={`pb-3 text-xs font-bold uppercase tracking-wider border-b-2 transition cursor-pointer ${activeTab === 'analytics' ? 'border-emerald-600 text-emerald-600 dark:text-emerald-400 font-black' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+          >
+            Health Vitals Analytics
+          </button>
+        </div>
+
+        {activeTab === 'queue' ? (
+          myBookings.length === 0 ? (
+            <div className="text-center py-20 border border-dashed border-emerald-500/30 rounded-3xl bg-white dark:bg-slate-900/80 shadow-sm space-y-4 max-w-lg mx-auto">
+              <div className="w-12 h-12 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto font-bold">
+                ⚕
+              </div>
+              <div className="space-y-1">
+                <h3 className="font-bold text-slate-900 dark:text-white text-sm">No Appointments Scheduled Yet</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  You do not have any registered medical clinic appointments or lab procedures in the database.
+                </p>
+              </div>
+              <button
+                onClick={() => dispatch(setView('patient-home'))}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow cursor-pointer transition"
+              >
+                Consult a Specialist
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            
+            {/* Left Column: Doctor Consultations */}
+            <div className="space-y-4 text-left">
+              <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 mb-2">
+                <Stethoscope className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-wider">Clinician Visits</h3>
+                <span className="text-[10px] bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
+                  {doctorBookings.length}
+                </span>
+              </div>
+
+              {doctorBookings.length > 0 ? (
+                <div className="space-y-4">
+                  {doctorBookings.map((app) => (
+                    <div 
+                      key={app._id || app.id}
+                      className="bg-white dark:bg-slate-900/80 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-500/30 transition-colors space-y-4"
+                    >
+                      <div className="flex justify-between items-start gap-4">
+                        <div>
+                          <h4 className="font-extrabold text-slate-900 dark:text-white text-xs">{app.doctorName}</h4>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">Specialist Consultation</p>
+                        </div>
+                        
+                        <div className="flex gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold ${getStatusBadge(app.status)}`}>
+                            {app.status}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold ${getPaymentBadge(app.paymentStatus)}`}>
+                            {app.paymentStatus}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2.5 pt-3.5 border-t border-slate-100 dark:border-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold">{app.date}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold">{app.slot}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Landmark className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold">₹{app.fees} ({app.paymentMethod})</span>
+                        </div>
+                      </div>
+
+                      {app.notes && (
+                        <div className="bg-slate-50 dark:bg-slate-950/60 p-3 rounded-xl border border-slate-200 dark:border-slate-800/80 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                          <strong className="text-slate-800 dark:text-slate-200 block text-[9px] uppercase tracking-wider mb-0.5">Patient Intake Case Notes:</strong>
+                          "{app.notes}"
+                        </div>
+                      )}
+
+                      {['Pending', 'Confirmed'].includes(app.status) && (
+                        <div className="pt-2 flex justify-end">
+                          <button
+                            onClick={() => handleCancel(app._id || app.id)}
+                            className="flex items-center gap-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold hover:text-rose-700 dark:hover:text-rose-300 transition cursor-pointer"
+                          >
+                            <XCircle className="w-4 h-4" />
+                            <span>Cancel Appointment</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-bold bg-white dark:bg-slate-900/60 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 text-center">No doctor consultations scheduled.</p>
+              )}
+            </div>
+
+            {/* Right Column: Diagnostics Screenings */}
+            <div className="space-y-4 text-left">
+              <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 mb-2">
+                <Activity className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                <h3 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-wider">Lab Screenings</h3>
+                <span className="text-[10px] bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
+                  {diagnosticsBookings.length}
+                </span>
+              </div>
+
+              {diagnosticsBookings.length > 0 ? (
+                <div className="space-y-4">
+                  {diagnosticsBookings.map((app) => (
+                    <div 
+                      key={app._id || app.id}
+                      className="bg-white dark:bg-slate-900/80 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:border-emerald-500/30 transition-colors space-y-4"
+                    >
+                      <div className="flex justify-between items-start gap-4">
+                        <div>
+                          <h4 className="font-extrabold text-slate-900 dark:text-white text-xs">{app.serviceName}</h4>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider mt-0.5">Lab Diagnostic Procedure</p>
+                        </div>
+                        
+                        <div className="flex gap-1.5">
+                          <span className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold ${getStatusBadge(app.status)}`}>
+                            {app.status}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded-lg border text-[9px] font-bold ${getPaymentBadge(app.paymentStatus)}`}>
+                            {app.paymentStatus}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2.5 pt-3.5 border-t border-slate-100 dark:border-slate-800 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold">{app.date}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold">{app.slot}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Landmark className="w-3.5 h-3.5 text-slate-400" />
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold">₹{app.fees} ({app.paymentMethod})</span>
+                        </div>
+                      </div>
+
+                      {app.status === 'Completed' && app.diagnosis && (
+                        <div className="bg-emerald-50/50 dark:bg-emerald-950/30 p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-500/30 text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                          <strong className="text-emerald-800 dark:text-emerald-300 block text-[9px] uppercase tracking-wider mb-0.5">Official Diagnostic Lab Report:</strong>
+                          "{app.diagnosis}"
+                        </div>
+                      )}
+
+                      {['Pending', 'Confirmed'].includes(app.status) && (
+                        <div className="pt-2 flex justify-end">
+                          <button
+                            onClick={() => handleCancel(app._id || app.id)}
+                            className="flex items-center gap-1 text-[10px] text-rose-600 dark:text-rose-400 font-bold hover:text-rose-700 dark:hover:text-rose-300 transition cursor-pointer"
+                          >
+                            <XCircle className="w-4 h-4" />
+                            <span>Cancel Screening</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 dark:text-slate-400 font-bold bg-white dark:bg-slate-900/60 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 text-center">No diagnostic screenings scheduled.</p>
+              )}
+            </div>
+
+          </div>
+        )) : (
+          /* Analytics View */
+          <div className="space-y-6 text-left">
+            {/* Key Vitals Indicators */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-white dark:bg-slate-900/80 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-colors">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">Fast Blood Sugar</span>
+                  <h3 className="text-2xl font-black text-slate-900 dark:text-white mt-1">99 <span className="text-xs font-medium text-slate-500 dark:text-slate-400">mg/dL</span></h3>
+                  <span className="inline-block mt-2 text-[9px] bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">Normal Range</span>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">🧪</div>
+              </div>
+              <div className="bg-white dark:bg-slate-900/80 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-colors">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">Blood Pressure</span>
+                  <h3 className="text-2xl font-black text-slate-900 dark:text-white mt-1">120/79 <span className="text-xs font-medium text-slate-500 dark:text-slate-400">mmHg</span></h3>
+                  <span className="inline-block mt-2 text-[9px] bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">Optimal BP</span>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">❤️</div>
+              </div>
+              <div className="bg-white dark:bg-slate-900/80 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between transition-colors">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">Total Cholesterol</span>
+                  <h3 className="text-2xl font-black text-slate-900 dark:text-white mt-1">182 <span className="text-xs font-medium text-slate-500 dark:text-slate-400">mg/dL</span></h3>
+                  <span className="inline-block mt-2 text-[9px] bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-500/30">Desirable</span>
+                </div>
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">🧬</div>
+              </div>
+            </div>
+
+            {/* Vitals Trend Chart Panel */}
+            <div className="bg-white dark:bg-slate-900/80 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 transition-colors">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                  <h4 className="font-extrabold text-slate-900 dark:text-white text-sm">Vitals Chronological Trend Line</h4>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">Plot and analyze clinical testing results over the last quarter.</p>
+                </div>
+
+                {/* Selector buttons */}
+                <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMetric('sugar')}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'sugar' ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm font-black' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                  >
+                    Blood Sugar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMetric('bp')}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'bp' ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm font-black' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                  >
+                    Blood Pressure
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMetric('cholesterol')}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition cursor-pointer ${activeMetric === 'cholesterol' ? 'bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-sm font-black' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                  >
+                    Cholesterol
+                  </button>
+                </div>
+              </div>
+
+              {/* Render Line Chart */}
+              <div className="h-80 w-full pt-4">
+                <Line data={chartData} options={chartOptions} />
+              </div>
+            </div>
+          </div>
+        )}
+
+      </div>
     </div>
   );
 }

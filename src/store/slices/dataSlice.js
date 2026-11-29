@@ -18,6 +18,11 @@ const initialState = {
   staff: [],
   doctorDashboard: { appointments: [], totalAppointments: 0, completedAppointments: 0, totalEarnings: 0 },
   patientDashboard: { appointments: [], prescriptions: [], labReports: [] },
+  unifiedDashboard: null,
+  globalProfile: null,
+  linkedHospitals: [],
+  crossHospitalRecords: null,
+  searchedPatient: null,
   receptionistStats: { occupiedBeds: 0, availableBeds: 0, totalAppointments: 0 },
   pharmacyMeds: [],
   labReports: [],
@@ -154,6 +159,164 @@ export const cancelAppointmentThunk = createAsyncThunk(
       return response.data;
     } catch (error) {
       return rejectWithValue(error.response?.data?.message || 'Cancellation request rejected');
+    }
+  }
+);
+
+// Unified Patient & Cross-Hospital Health Record Thunks
+export const fetchUnifiedPatientDashboardThunk = createAsyncThunk(
+  'data/fetchUnifiedPatientDashboard',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axios.get(`${API_URL}/patient/unified-dashboard`, getAuthHeaders());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to fetch unified health records');
+    }
+  }
+);
+
+export const fetchGlobalPatientProfileThunk = createAsyncThunk(
+  'data/fetchGlobalPatientProfile',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axios.get(`${API_URL}/patient/global-profile`, getAuthHeaders());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to fetch global patient profile');
+    }
+  }
+);
+
+export const updateGlobalPatientProfileThunk = createAsyncThunk(
+  'data/updateGlobalPatientProfile',
+  async (profileData, { rejectWithValue, dispatch }) => {
+    try {
+      const response = await axios.put(`${API_URL}/patient/global-profile`, profileData, getAuthHeaders());
+      dispatch(fetchUnifiedPatientDashboardThunk());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to update profile');
+    }
+  }
+);
+
+export const fetchLinkedHospitalsThunk = createAsyncThunk(
+  'data/fetchLinkedHospitals',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axios.get(`${API_URL}/patient/linked-hospitals`, getAuthHeaders());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to load linked hospitals');
+    }
+  }
+);
+
+export const linkHospitalThunk = createAsyncThunk(
+  'data/linkHospital',
+  async (linkData, { rejectWithValue, dispatch }) => {
+    try {
+      const response = await axios.post(`${API_URL}/patient/link-hospital`, linkData, getAuthHeaders());
+      dispatch(fetchUnifiedPatientDashboardThunk());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to link hospital');
+    }
+  }
+);
+
+export const requestCrossHospitalConsentThunk = createAsyncThunk(
+  'data/requestCrossHospitalConsent',
+  async (consentData, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/consent/request`, consentData, getAuthHeaders());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Access request failed');
+    }
+  }
+);
+
+export const respondToConsentThunk = createAsyncThunk(
+  'data/respondToConsent',
+  async ({ id, consentStatus, permittedRecordCategories, permittedRecordIds, expiresInDays, rejectionReason }, { rejectWithValue, dispatch }) => {
+    try {
+      const response = await axios.put(`${API_URL}/consent/respond/${id}`, {
+        consentStatus,
+        permittedRecordCategories,
+        permittedRecordIds,
+        expiresInDays,
+        rejectionReason
+      }, getAuthHeaders());
+      dispatch(fetchUnifiedPatientDashboardThunk());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Consent response failed');
+    }
+  }
+);
+
+export const revokeConsentThunk = createAsyncThunk(
+  'data/revokeConsent',
+  async (id, { rejectWithValue, dispatch }) => {
+    try {
+      const response = await axios.put(`${API_URL}/consent/revoke/${id}`, {}, getAuthHeaders());
+      dispatch(fetchUnifiedPatientDashboardThunk());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Revocation failed');
+    }
+  }
+);
+
+export const emergencyOverrideAccessThunk = createAsyncThunk(
+  'data/emergencyOverrideAccess',
+  async ({ globalPatientId, emergencyJustification }, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/consent/emergency-override`, {
+        globalPatientId,
+        emergencyJustification
+      }, getAuthHeaders());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Emergency override request failed');
+    }
+  }
+);
+
+export const fetchDoctorCrossHospitalRecordsThunk = createAsyncThunk(
+  'data/fetchDoctorCrossHospitalRecords',
+  async (globalPatientId, { rejectWithValue }) => {
+    try {
+      const response = await axios.get(`${API_URL}/doctor/patient-cross-records/${globalPatientId}`, getAuthHeaders());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Cross-hospital access denied');
+    }
+  }
+);
+
+export const searchGlobalPatientThunk = createAsyncThunk(
+  'data/searchGlobalPatient',
+  async (searchCriteria, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/hospital/search-patient`, searchCriteria, getAuthHeaders());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Patient not found');
+    }
+  }
+);
+
+export const hospitalLinkPatientThunk = createAsyncThunk(
+  'data/hospitalLinkPatient',
+  async ({ globalPatientId, notes }, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/hospital/link-patient`, { globalPatientId, notes }, getAuthHeaders());
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Linking patient failed');
     }
   }
 );
@@ -350,6 +513,26 @@ const dataSlice = createSlice({
       .addCase(fetchPatientDashboardThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.patientDashboard = action.payload;
+      })
+      .addCase(fetchUnifiedPatientDashboardThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.unifiedDashboard = action.payload;
+      })
+      .addCase(fetchGlobalPatientProfileThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.globalProfile = action.payload;
+      })
+      .addCase(fetchLinkedHospitalsThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.linkedHospitals = action.payload;
+      })
+      .addCase(fetchDoctorCrossHospitalRecordsThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.crossHospitalRecords = action.payload;
+      })
+      .addCase(searchGlobalPatientThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.searchedPatient = action.payload;
       })
       .addCase(bookAppointmentThunk.fulfilled, (state) => {
         state.loading = false;

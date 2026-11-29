@@ -1,7 +1,23 @@
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 
-// Protect Routes - verify JWT
+// Canonical role mapping helper
+export const normalizeRole = (role) => {
+  if (!role) return 'PATIENT';
+  const r = role.toString().toUpperCase();
+  if (r === 'SUPERADMIN' || r === 'SUPER_ADMIN' || r === 'PLATFORM_SUPER_ADMIN') return 'PLATFORM_SUPER_ADMIN';
+  if (r === 'ADMIN' || r === 'HOSPITAL_ADMIN') return 'HOSPITAL_ADMIN';
+  if (r === 'DOCTOR') return 'DOCTOR';
+  if (r === 'PATIENT') return 'PATIENT';
+  if (r === 'RECEPTIONIST') return 'RECEPTIONIST';
+  if (r === 'NURSE') return 'NURSE';
+  if (r === 'PHARMACIST') return 'PHARMACIST';
+  if (r === 'LAB_TECHNICIAN' || r === 'LAB' || r === 'LABTECH') return 'LAB_TECHNICIAN';
+  return r;
+};
+
+// Protect Routes - Strict JWT Signature Verification
 export const protect = async (req, res, next) => {
   let token;
 
@@ -9,77 +25,93 @@ export const protect = async (req, res, next) => {
     try {
       token = req.headers.authorization.split(' ')[1];
       
-      // Handle Admin Level-5 clearance token shortcut
-      if (token === 'admin_level5_clearance_token') {
-        req.user = {
-          _id: 'usr_admin',
-          id: 'usr_admin',
-          email: 'admin@medicare.com',
-          role: 'admin',
-          fullName: 'Super Administrator'
-        };
-        return next();
+      if (!token || token === 'null' || token === 'undefined') {
+        return res.status(401).json({ message: 'Not authorized, token is missing or malformed' });
       }
 
-      let decoded;
-      try {
-        decoded = jwt.verify(token, process.env.JWT_SECRET || 'jwt_super_secret_123');
-      } catch (jwtErr) {
-        // Fallback: If token was issued by Firebase Auth, decode payload
-        const unverified = jwt.decode(token);
-        if (unverified && (unverified.email || unverified.sub || unverified.user_id)) {
-          const email = (unverified.email || '').toLowerCase();
-          
-          // Determine role from token claims, baseline emails, or User model
-          let role = unverified.role || 'patient';
-          let fullName = unverified.name || unverified.fullName || (email ? email.split('@')[0] : 'User');
+      // Verify JWT signature using server secret key
+      const decoded = jwt.verify(
+        token, 
+        process.env.JWT_SECRET || 'jwt_super_secret_123'
+      );
 
-          if (email.includes('admin') || email === 'admin@medicare.com') {
-            role = 'admin';
-          } else if (email.includes('@medicare.com') && (email.includes('dr.') || email.includes('sharma') || email.includes('malhotra') || email.includes('sen') || email.includes('verma') || email.includes('patel') || email.includes('gupta'))) {
-            role = 'doctor';
-          }
+      const userId = decoded.id || decoded._id || decoded.userId;
+      if (!userId) {
+        return res.status(401).json({ message: 'Token payload missing user identifier' });
+      }
 
-          decoded = {
-            id: unverified.user_id || unverified.sub || `usr_${Date.now()}`,
-            email: email,
-            role: role,
-            fullName: fullName
-          };
+      // If MongoDB is connected, load fresh user record
+      if (mongoose.connection.readyState === 1) {
+        let user;
+        if (mongoose.Types.ObjectId.isValid(userId)) {
+          user = await User.findById(userId).select('-password');
         } else {
-          throw jwtErr;
+          user = await User.findOne({ email: decoded.email }).select('-password');
         }
-      }
 
-      // Attach decoded payload directly to req.user
-      req.user = {
-        _id: decoded.id,
-        id: decoded.id,
-        email: decoded.email,
-        role: decoded.role,
-        fullName: decoded.fullName
-      };
+        if (!user) {
+          return res.status(401).json({ message: 'User belonging to this token no longer exists' });
+        }
+
+        // Account status guard
+        if (user.status === 'suspended' || user.status === 'disabled') {
+          return res.status(403).json({ 
+            message: `Account is ${user.status}. Please contact system administration.` 
+          });
+        }
+
+        req.user = {
+          _id: user._id,
+          id: user._id.toString(),
+          email: user.email,
+          fullName: user.fullName,
+          role: normalizeRole(user.role),
+          rawRole: user.role,
+          hospitalId: user.hospitalId ? user.hospitalId.toString() : null,
+          status: user.status
+        };
+      } else {
+        // Fallback for offline dev/sandbox with decoded verified claims
+        req.user = {
+          _id: userId,
+          id: userId,
+          email: decoded.email,
+          fullName: decoded.fullName || decoded.name || 'Sandbox User',
+          role: normalizeRole(decoded.role),
+          rawRole: decoded.role,
+          hospitalId: decoded.hospitalId ? decoded.hospitalId.toString() : (decoded.role === 'PLATFORM_SUPER_ADMIN' ? null : 'hosp_default_1'),
+          status: decoded.status || 'active'
+        };
+      }
 
       return next();
     } catch (error) {
       console.error('JWT Token Verification Fail:', error.message);
-      return res.status(401).json({ message: 'Not authorized, token validation failed' });
+      return res.status(401).json({ message: 'Not authorized, invalid or expired token' });
     }
   }
 
-  if (!token) {
-    return res.status(401).json({ message: 'Not authorized, token is missing' });
-  }
+  return res.status(401).json({ message: 'Not authorized, no authorization header provided' });
 };
 
-// Role Authorization Check - check role permissions
-export const authorize = (...roles) => {
+// Role Authorization Check - Supports canonical and legacy roles
+export const authorize = (...allowedRoles) => {
+  const normalizedAllowed = allowedRoles.map(r => normalizeRole(r));
+  
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!req.user) {
+      return res.status(401).json({ message: 'Not authorized, session expired' });
+    }
+
+    const userRole = normalizeRole(req.user.role);
+    
+    // Check if role is authorized
+    if (!normalizedAllowed.includes(userRole)) {
       return res.status(403).json({ 
-        message: `Forbidden: Access restricted. Required role: [${roles.join(', ')}]. Current role: [${req.user ? req.user.role : 'Guest'}]` 
+        message: `Forbidden: Access restricted. Required role: [${allowedRoles.join(', ')}]. Current role: [${req.user.role}]` 
       });
     }
+
     next();
   };
 };

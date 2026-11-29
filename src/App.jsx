@@ -7,9 +7,12 @@ import PatientPortal from './pages/PatientPortal';
 import DoctorProfile from './pages/DoctorProfile';
 import DiagnosticsPage from './pages/DiagnosticsPage';
 import MyAppointments from './pages/MyAppointments';
+import UnifiedPatientDashboard from './pages/UnifiedPatientDashboard';
 import DoctorDashboard from './pages/DoctorDashboard';
 import StaffPortal from './pages/StaffPortal';
 import AdminPanel from './pages/AdminPanel';
+import SuperAdminDashboard from './pages/SuperAdmin/SuperAdminDashboard';
+import HospitalRegistration from './pages/HospitalRegistration';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import './App.css';
@@ -19,12 +22,18 @@ import { handleRedirectResultThunk } from './store/slices/authSlice';
 function AppContent() {
   const dispatch = useDispatch();
   const { currentView, toast } = useSelector(state => state.medicare);
-  const { isAuthenticated, role, status } = useSelector(state => state.auth);
+  const { isAuthenticated, role } = useSelector(state => state.auth);
 
-  // Synchronize browser URL on load (e.g. /admin, /doctor, /staff, /login, /register)
+  // Synchronize browser URL on load (e.g. /admin, /doctor, /staff, /login, /register, /super-admin, /hospital-registration)
   useEffect(() => {
     const path = window.location.pathname.toLowerCase();
-    if (path.includes('/admin')) {
+    if (path.includes('/super-admin')) {
+      dispatch(setView('super-admin-dashboard'));
+    } else if (path.includes('/patient-dashboard') || path.includes('/health-record')) {
+      dispatch(setView('patient-dashboard'));
+    } else if (path.includes('/hospital-registration')) {
+      dispatch(setView('hospital-registration'));
+    } else if (path.includes('/admin')) {
       dispatch(setView('admin-panel'));
     } else if (path.includes('/doctor')) {
       dispatch(setView('doctor-dashboard'));
@@ -40,21 +49,26 @@ function AppContent() {
   // Synchronize view state with authentication role on auth state changes
   useEffect(() => {
     if (isAuthenticated && role) {
-      if (role === 'doctor') {
+      const normRole = (role || '').toLowerCase();
+      if (normRole === 'platform_super_admin') {
+        if (currentView === 'login' || currentView === 'register') {
+          dispatch(setView('super-admin-dashboard'));
+        }
+      } else if (normRole === 'doctor') {
         if (currentView === 'login' || currentView === 'register') {
           dispatch(setView('doctor-dashboard'));
         }
-      } else if (role === 'admin') {
+      } else if (normRole === 'admin' || normRole === 'hospital_admin') {
         if (currentView === 'login' || currentView === 'register') {
           dispatch(setView('admin-panel'));
         }
-      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(role)) {
+      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole)) {
         if (currentView === 'login' || currentView === 'register') {
           dispatch(setView('staff-dashboard'));
         }
       } else {
         // Patient role: prevent direct access to staff or admin views
-        if (currentView === 'admin-panel' || currentView === 'staff-dashboard') {
+        if (currentView === 'admin-panel' || currentView === 'staff-dashboard' || currentView === 'super-admin-dashboard') {
           dispatch(setView('patient-home'));
         }
       }
@@ -63,7 +77,7 @@ function AppContent() {
 
   const [theme, setTheme] = useState(() => {
     const saved = localStorage.getItem('sh_theme');
-    return (saved === 'light' ? 'dark' : saved) || 'dark';
+    return saved === 'light' ? 'light' : 'dark';
   });
 
   // Handle Firebase OAuth redirect results on app load
@@ -89,9 +103,15 @@ function AppContent() {
   }, [dispatch]);
 
   useEffect(() => {
-    document.body.classList.remove('light-theme', 'black-theme');
-    if (theme === 'black') {
-      document.body.classList.add('black-theme');
+    const isDark = theme === 'dark' || theme === 'black';
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+      document.body.classList.add('dark', 'black-theme');
+      document.body.classList.remove('light-theme');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.body.classList.remove('dark', 'black-theme');
+      document.body.classList.add('light-theme');
     }
     localStorage.setItem('sh_theme', theme);
   }, [theme]);
@@ -109,8 +129,13 @@ function AppContent() {
       case 'diagnostics':
         return <DiagnosticsPage />;
 
+      case 'patient-dashboard':
+      case 'health-record':
+      case 'my-records':
+        return <UnifiedPatientDashboard initialTab="overview" />;
+
       case 'my-appointments':
-        return <MyAppointments />;
+        return <UnifiedPatientDashboard initialTab="appointments" />;
 
       case 'doctor-dashboard':
       case 'doctor-login':
@@ -125,6 +150,14 @@ function AppContent() {
       case 'admin-panel':
       case 'admin-login':
         return <AdminPanel />;
+
+      case 'super-admin-dashboard':
+      case 'super-admin':
+        return <SuperAdminDashboard />;
+
+      case 'hospital-registration':
+      case 'register-hospital':
+        return <HospitalRegistration />;
 
       case 'login':
         return <Login onSwitchToRegister={() => dispatch(setView('register'))} />;
@@ -169,7 +202,7 @@ function AppContent() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-transparent">
+    <div className={`min-h-screen flex flex-col justify-between bg-transparent ${currentView === 'doctor-dashboard' ? 'lg:h-screen lg:max-h-screen lg:overflow-hidden' : ''}`}>
       {/* Dynamic Top Navbar */}
       <Navbar 
         currentView={currentView} 
@@ -179,7 +212,7 @@ function AppContent() {
       />
 
       {/* Main Content Area */}
-      <main className="flex-grow">
+      <main className={`flex-grow ${currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''}`}>
         {renderActiveView()}
       </main>
 

@@ -2,9 +2,14 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import connectDB from './config/db.js';
+import platformRoutes from './routes/platformRoutes.js';
+import hospitalRoutes from './routes/hospitalRoutes.js';
 import medicareRoutes from './routes/medicareRoutes.js';
-import apiRoutes from './routes/apiRoutes.js'; // Fallback routes if needed
+import apiRoutes from './routes/apiRoutes.js';
+import unifiedPatientRoutes from './routes/unifiedPatientRoutes.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
+import { runMultiTenantMigration } from './migrations/migrateToMultiTenant.js';
+import { seedUnifiedPatientData } from './migrations/seedUnifiedPatientData.js';
 
 // Seed models if DB online
 import User from './models/User.js';
@@ -26,34 +31,42 @@ const dbOnline = await connectDB();
 // Proactive Database Seeding (when connected to MongoDB)
 if (dbOnline) {
   try {
-    // 1. Seed Default User credentials if empty
+    // 1. Run Multi-Tenant Data Migration & Verification FIRST to guarantee defaultHospital exists
+    const migrationResult = await runMultiTenantMigration();
+    const defaultHospitalId = migrationResult?.defaultHospitalId;
+
+    // 1b. Seed Connected Multi-Hospital Unified Patient Health Records
+    await seedUnifiedPatientData();
+
+    // 2. Seed Default User credentials if empty
     const userCount = await User.countDocuments({});
     if (userCount === 0) {
       console.log('🌱 Seeding initial user accounts to MongoDB...');
       
-      // Seed default sandbox accounts
+      // Seed default sandbox accounts with defaultHospitalId
       await User.create([
-        { email: 'admin@medicare.com', password: 'admin123', role: 'admin', fullName: 'Super Admin Staff' },
-        { email: 'shalini.sharma@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Shalini Sharma' },
-        { email: 'rajesh.malhotra@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Rajesh Malhotra' },
-        { email: 'ananya.sen@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Ananya Sen' },
-        { email: 'amit.verma@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Amit Verma' },
-        { email: 'divya.patel@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Divya Patel' },
-        { email: 'sanjay.gupta@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Sanjay Gupta' },
-        { email: 'alice@example.com', password: 'password', role: 'patient', fullName: 'Alice Miller' },
-        { email: 'recep@medicare.com', password: 'password', role: 'receptionist', fullName: 'John Receptionist' },
-        { email: 'pharm@medicare.com', password: 'password', role: 'pharmacist', fullName: 'Mary Pharmacist' },
-        { email: 'lab@medicare.com', password: 'password', role: 'lab_technician', fullName: 'David Labtech' }
+        { email: 'admin@medicare.com', password: 'admin123', role: 'HOSPITAL_ADMIN', fullName: 'Central Hospital Administrator', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'shalini.sharma@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Shalini Sharma', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'rajesh.malhotra@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Rajesh Malhotra', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'ananya.sen@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Ananya Sen', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'amit.verma@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Amit Verma', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'divya.patel@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Divya Patel', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'sanjay.gupta@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Sanjay Gupta', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'alice@example.com', password: 'password', role: 'patient', fullName: 'Alice Miller', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'recep@medicare.com', password: 'password', role: 'receptionist', fullName: 'John Receptionist', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'pharm@medicare.com', password: 'password', role: 'pharmacist', fullName: 'Mary Pharmacist', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'lab@medicare.com', password: 'password', role: 'lab_technician', fullName: 'David Labtech', hospitalId: defaultHospitalId, status: 'active' }
       ]);
       console.log('✅ Users collection seeded.');
     }
 
-    // 2. Seed default doctor profiles if empty
+    // 3. Seed default doctor profiles if empty
     const docCount = await DoctorProfile.countDocuments({});
     if (docCount === 0) {
       console.log('🌱 Seeding initial doctor profiles to MongoDB...');
       await DoctorProfile.create([
         {
+          hospitalId: defaultHospitalId,
           name: "Dr. Shalini Sharma", specialty: "Cardiology", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
           image: "/doctor_shalini_sharma.jpg",
           email: "shalini.sharma@medicare.com",
@@ -66,6 +79,7 @@ if (dbOnline) {
           ]
         },
         {
+          hospitalId: defaultHospitalId,
           name: "Dr. Rajesh Malhotra", specialty: "Neurology", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
           image: "/doctor_rajesh_malhotra.jpg",
           email: "rajesh.malhotra@medicare.com",
@@ -75,6 +89,7 @@ if (dbOnline) {
           reviews: [{ name: "Robert Chen", rating: 4.8, comment: "Professional and knowledgeable." }]
         },
         {
+          hospitalId: defaultHospitalId,
           name: "Dr. Ananya Sen", specialty: "Pediatrics", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
           image: "/doctor_ananya_sen.jpg",
           email: "ananya.sen@medicare.com",
@@ -84,6 +99,7 @@ if (dbOnline) {
           reviews: [{ name: "Emily Watson", rating: 5, comment: "My kids absolutely love Dr. Ananya." }]
         },
         {
+          hospitalId: defaultHospitalId,
           name: "Dr. Amit Verma", specialty: "General Physician", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
           image: "/doctor_amit_verma.jpg",
           email: "amit.verma@medicare.com",
@@ -93,6 +109,7 @@ if (dbOnline) {
           reviews: [{ name: "Sarah Connor", rating: 5, comment: "Very polite and explains things clearly." }]
         },
         {
+          hospitalId: defaultHospitalId,
           name: "Dr. Divya Patel", specialty: "Gynecologist", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
           image: "/doctor_divya_patel.jpg",
           email: "divya.patel@medicare.com",
@@ -102,6 +119,7 @@ if (dbOnline) {
           reviews: [{ name: "Jessica Alba", rating: 5, comment: "Attentive, empathetic, and highly professional!" }]
         },
         {
+          hospitalId: defaultHospitalId,
           name: "Dr. Sanjay Gupta", specialty: "Dermatologist", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
           image: "/doctor_sanjay_gupta.jpg",
           email: "sanjay.gupta@medicare.com",
@@ -114,13 +132,14 @@ if (dbOnline) {
       console.log('✅ DoctorProfile collection seeded.');
     }
 
-    // 3. Seed default diagnostic services if empty
+    // 4. Seed default diagnostic services if empty
     const servCount = await Service.countDocuments({});
     if (servCount === 0) {
       console.log('🌱 Seeding diagnostic services to MongoDB...');
       await Service.create([
         // 1. Basic Health Check-up
         {
+          hospitalId: defaultHospitalId,
           name: "Blood Pressure (BP) Check", category: "Basic Health Check-up", fees: 15,
           description: "Routine blood pressure measurement to evaluate heart health and screen for hypertension.",
           image: "/blood_pressure_3d.png",
@@ -376,6 +395,10 @@ if (dbOnline) {
 }
 
 // REST API routes mount
+app.use('/api/platform', platformRoutes);
+app.use('/api/hospitals', hospitalRoutes);
+app.use('/api/hospital', hospitalRoutes); // Alias
+app.use('/api', unifiedPatientRoutes); // Unified Patient Health Records & Consent Sharing
 app.use('/api', medicareRoutes);
 app.use('/api', apiRoutes); // Enable pharmacy, lab, beds, emergency, receptionist routes on /api
 app.use('/api/v1', apiRoutes); // Fallback
@@ -383,7 +406,8 @@ app.use('/api/v1', apiRoutes); // Fallback
 // Base route info
 app.get('/', (req, res) => {
   res.json({ 
-    message: 'MediCare+ Hospital Management System API Server', 
+    message: 'MediCare+ Multi-Hospital Management SaaS API Server', 
+    architecture: 'Multi-Tenant SaaS with Tenant Scoping',
     database: dbOnline ? 'MongoDB Online (Persisted)' : 'Sandbox Mode (In-Memory Database)',
     time: new Date()
   });

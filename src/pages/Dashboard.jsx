@@ -46,7 +46,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 flex transition-colors">
       {/* Role Sidebar */}
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
       

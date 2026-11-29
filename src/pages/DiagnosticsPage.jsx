@@ -116,15 +116,15 @@ export default function DiagnosticsPage() {
       
       {/* Page Header */}
       <div className="text-left space-y-2">
-        <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600">Diagnostics Wing</span>
-        <h2 className="text-3xl font-extrabold text-slate-900">Lab Testing & Screenings</h2>
-        <p className="text-xs text-slate-500 max-w-xl">
+        <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">Diagnostics Wing</span>
+        <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Lab Testing & Screenings</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">
           Browse specialized procedures, inspect patient prep checklists, and reserve slot timings. Diagnostics results are securely dispatched to patient dashboard views.
         </p>
       </div>
 
       {/* Filter and search bar */}
-      <div className="flex items-center bg-white/70 backdrop-blur-md p-4 rounded-2xl border border-white/40 shadow-sm max-w-md">
+      <div className="flex items-center bg-white/70 dark:bg-slate-900/80 backdrop-blur-md p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm max-w-md">
         <span className="text-slate-400 mr-2">
           <Search className="w-4 h-4" />
         </span>
@@ -133,7 +133,7 @@ export default function DiagnosticsPage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Filter procedures (e.g. blood panel, MRI)..."
-          className="w-full bg-slate-50 px-3 py-2 rounded-xl text-xs text-slate-800 focus:outline-none focus:bg-slate-100 transition"
+          className="w-full bg-slate-50 dark:bg-slate-800/80 px-3 py-2 rounded-xl text-xs text-slate-800 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:bg-slate-100 dark:focus:bg-slate-800 transition"
         />
       </div>
 
@@ -144,10 +144,10 @@ export default function DiagnosticsPage() {
           {filteredServices.map(serv => (
             <div 
               key={serv._id || serv.id}
-              className={`group bg-white/70 backdrop-blur-md rounded-3xl border overflow-hidden shadow-sm flex flex-col justify-between transition-all duration-300 ${activeBookingService?.id === serv.id || activeBookingService?._id === serv._id ? 'border-emerald-500 ring-1 ring-emerald-500 shadow-emerald-500/5' : 'border-white/40 hover:border-emerald-500/40 hover:shadow-md'}`}
+              className={`group bg-white/70 dark:bg-slate-900/90 backdrop-blur-md rounded-3xl border overflow-hidden shadow-sm flex flex-col justify-between transition-all duration-300 ${activeBookingService?.id === serv.id || activeBookingService?._id === serv._id ? 'border-emerald-500 ring-1 ring-emerald-500 shadow-emerald-500/10' : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-500/40 hover:shadow-md'}`}
             >
               <div>
-                <div className="h-56 relative bg-slate-100 overflow-hidden border-b border-slate-100">
+                <div className="h-56 relative bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-100 dark:border-slate-800">
                   <img 
                     src={serv.image} 
                     alt={serv.name} 
@@ -161,17 +161,17 @@ export default function DiagnosticsPage() {
 
                 <div className="p-6 text-left space-y-4">
                   <div className="space-y-1.5">
-                    <h3 className="font-extrabold text-slate-900 text-sm leading-snug">{serv.name}</h3>
-                    <p className="text-xs text-slate-400 leading-relaxed line-clamp-3">{serv.description}</p>
+                    <h3 className="font-extrabold text-slate-900 dark:text-white text-sm leading-snug">{serv.name}</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-3">{serv.description}</p>
                   </div>
 
                   {/* Checklist */}
-                  <div className="bg-white/45 p-4 rounded-2xl border border-white/20 space-y-2">
-                    <div className="flex items-center gap-1.5 text-slate-700 font-bold text-[10px] uppercase tracking-wider">
-                      <ClipboardList className="w-4 h-4 text-emerald-600" />
+                  <div className="bg-white/45 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-200/60 dark:border-slate-700/60 space-y-2">
+                    <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 font-bold text-[10px] uppercase tracking-wider">
+                      <ClipboardList className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       <span>Prep Checklist Instructions</span>
                     </div>
-                    <ul className="list-disc list-inside text-[11px] text-slate-500 space-y-1 pl-1">
+                    <ul className="list-disc list-inside text-[11px] text-slate-600 dark:text-slate-400 space-y-1 pl-1">
                       {serv.checklist && serv.checklist.map((item, idx) => (
                         <li key={idx} className="leading-tight">{item}</li>
                       ))}
@@ -180,14 +180,14 @@ export default function DiagnosticsPage() {
                 </div>
               </div>
 
-              <div className="p-6 pt-0 border-t border-slate-100 flex items-center justify-between mt-auto">
+              <div className="p-6 pt-0 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between mt-auto">
                 <div>
                   <p className="text-[10px] text-slate-400 font-bold uppercase">Total Fee</p>
-                  <p className="text-sm font-extrabold text-slate-900 mt-0.5">₹{serv.fees}.00</p>
+                  <p className="text-sm font-extrabold text-slate-900 dark:text-white mt-0.5">₹{serv.fees}.00</p>
                 </div>
                 <button
                   onClick={() => handleBookTrigger(serv)}
-                  className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold transition duration-200 shadow"
+                  className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-600 dark:hover:bg-emerald-500 text-white text-xs font-bold transition duration-200 shadow cursor-pointer"
                 >
                   Schedule Procedure
                 </button>
@@ -199,15 +199,15 @@ export default function DiagnosticsPage() {
 
         {/* Right Drawer: Active booking panel */}
         {activeBookingService && (
-          <div className="w-full lg:w-1/3 bg-white/75 backdrop-blur-md p-6 rounded-3xl border border-white/40 shadow-2xl space-y-6 text-left animate-fade-in sticky top-20">
-            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+          <div className="w-full lg:w-1/3 bg-white/80 dark:bg-slate-900/95 backdrop-blur-md p-6 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-2xl space-y-6 text-left animate-fade-in sticky top-20">
+            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="font-black text-sm text-slate-800 truncate max-w-[180px]">{activeBookingService.name}</h3>
-                <p className="text-[10px] text-emerald-600 font-extrabold uppercase mt-0.5">Lab Scheduling Form</p>
+                <h3 className="font-black text-sm text-slate-800 dark:text-white truncate max-w-[180px]">{activeBookingService.name}</h3>
+                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-extrabold uppercase mt-0.5">Lab Scheduling Form</p>
               </div>
               <button 
                 onClick={() => setActiveBookingService(null)}
-                className="text-slate-400 hover:text-slate-600 text-xs font-bold bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs font-bold bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
               >
                 Close Form
               </button>
@@ -227,7 +227,7 @@ export default function DiagnosticsPage() {
                     required
                     value={bookingDate}
                     onChange={(e) => setBookingDate(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500 transition"
+                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition"
                   />
                 </div>
               </div>
@@ -242,7 +242,7 @@ export default function DiagnosticsPage() {
                   <select
                     value={bookingSlot}
                     onChange={(e) => setBookingSlot(e.target.value)}
-                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500 transition"
+                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition"
                   >
                     <option value="09:00 AM">09:00 AM (Morning Draw)</option>
                     <option value="10:30 AM">10:30 AM</option>
@@ -254,7 +254,7 @@ export default function DiagnosticsPage() {
               </div>
 
               {/* Patient details */}
-              <div className="space-y-3 pt-3 border-t border-slate-100">
+              <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <label className="block text-[10px] font-black uppercase text-slate-400">Clinical Intake Details</label>
                 
                 <div className="relative">
@@ -267,7 +267,7 @@ export default function DiagnosticsPage() {
                     value={patName}
                     onChange={(e) => setPatName(e.target.value)}
                     placeholder="Patient Full Name *"
-                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500 transition"
+                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition"
                   />
                 </div>
 
@@ -281,7 +281,7 @@ export default function DiagnosticsPage() {
                     value={patEmail}
                     onChange={(e) => setPatEmail(e.target.value)}
                     placeholder="Patient Email *"
-                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500 transition"
+                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition"
                   />
                 </div>
 
@@ -295,26 +295,26 @@ export default function DiagnosticsPage() {
                     value={patPhone}
                     onChange={(e) => setPatPhone(e.target.value)}
                     placeholder="Contact Phone Number *"
-                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:border-emerald-500 transition"
+                    className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition"
                   />
                 </div>
               </div>
 
               {/* Settlement method */}
-              <div className="space-y-2 pt-3 border-t border-slate-100">
+              <div className="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                 <label className="block text-[10px] font-black uppercase text-slate-400">Billing Settlement</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setPayMethod('Cash')}
-                    className={`py-2 rounded-xl border text-[10px] font-bold transition ${payMethod === 'Cash' ? 'border-emerald-600 bg-emerald-50/20 text-emerald-700' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}
+                    className={`py-2 rounded-xl border text-[10px] font-bold transition cursor-pointer ${payMethod === 'Cash' ? 'border-emerald-600 bg-emerald-50/20 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
                   >
                     Pay at Desk
                   </button>
                   <button
                     type="button"
                     onClick={() => setPayMethod('Stripe')}
-                    className={`py-2 rounded-xl border text-[10px] font-bold transition ${payMethod === 'Stripe' ? 'border-emerald-600 bg-emerald-50/20 text-emerald-700' : 'border-slate-200 text-slate-500 hover:bg-slate-50'}`}
+                    className={`py-2 rounded-xl border text-[10px] font-bold transition cursor-pointer ${payMethod === 'Stripe' ? 'border-emerald-600 bg-emerald-50/20 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
                   >
                     Stripe Pay
                   </button>
@@ -323,7 +323,7 @@ export default function DiagnosticsPage() {
 
               <button
                 type="submit"
-                className="w-full bg-slate-900 hover:bg-emerald-600 text-white font-bold py-3 rounded-xl text-xs transition duration-200 shadow-lg"
+                className="w-full bg-slate-900 dark:bg-emerald-600 hover:bg-emerald-600 dark:hover:bg-emerald-500 text-white font-bold py-3 rounded-xl text-xs transition duration-200 shadow-lg cursor-pointer"
               >
                 {payMethod === 'Stripe' ? 'Open Stripe Sandbox Gateway' : 'Confirm Screening Reservation'}
               </button>

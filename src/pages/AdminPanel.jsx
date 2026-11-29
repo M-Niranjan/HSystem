@@ -48,13 +48,14 @@ import {
   Pill,
   FlaskConical,
   BedDouble,
-  LogOut
+  LogOut,
+  Building2
 } from 'lucide-react';
 
 export default function AdminPanel() {
   const dispatch = useDispatch();
   const { user, role, isAuthenticated, employees } = useSelector(state => state.auth);
-  const { doctors, services, adminStats } = useSelector(state => state.medicare);
+  const { doctors, services, adminStats, selectedHospital } = useSelector(state => state.medicare);
 
   const fileInputRef = useRef(null);
 
@@ -99,19 +100,21 @@ export default function AdminPanel() {
     dispatch(fetchEmployeesThunk());
   }, [dispatch]);
 
+  const isAdmin = ['admin', 'hospital_admin', 'platform_super_admin'].includes((role || '').toLowerCase());
+
   // Load admin statistics if authenticated as admin
   useEffect(() => {
-    if (isAuthenticated && role === 'admin') {
+    if (isAuthenticated && isAdmin) {
       dispatch(fetchMedicareAdminStatsThunk());
     }
-  }, [dispatch, isAuthenticated, role]);
+  }, [dispatch, isAuthenticated, isAdmin]);
 
   const handleSignOut = () => {
     dispatch(logout());
     dispatch(triggerToast('Logged out of Admin Panel', 'info'));
   };
 
-  if (!isAuthenticated || role !== 'admin') {
+  if (!isAuthenticated || !isAdmin) {
     return <AdminLoginTerminal />;
   }
 
@@ -314,23 +317,30 @@ export default function AdminPanel() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-6 lg:p-8 space-y-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-8 space-y-8 transition-colors">
       
       {/* Top Admin Header Bar */}
-      <div className="max-w-7xl mx-auto bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm dark:shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-4 text-left">
-          <div className="w-14 h-14 rounded-2xl bg-blue-500/20 border border-blue-500/30 text-blue-400 flex items-center justify-center font-black text-xl">
+          <div className="w-14 h-14 rounded-2xl bg-blue-500/10 dark:bg-blue-500/20 border border-blue-500/20 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black text-xl shrink-0">
             <Shield className="w-7 h-7" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-white tracking-tight">Hospital Administration Panel</h1>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                Level-5 Master Access
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                {user?.hospitalName || selectedHospital?.name || 'MediCare+ Central Hospital'}
+              </h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/20 dark:border-blue-500/30">
+                {user?.hospitalCode || selectedHospital?.hospitalCode || 'MED-001'}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-500/30">
+                {user?.subscriptionPlan || selectedHospital?.subscriptionPlan || 'PROFESSIONAL'} Plan
               </span>
             </div>
-            <p className="text-xs text-slate-400 mt-1">
-              Logged in as <strong className="text-slate-200">{user?.email || 'admin@medicare.com'}</strong> • Real-time Firebase Authentication & Cloud Firestore RBAC Security
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
+              <span>Tenant Admin: <strong className="text-slate-700 dark:text-slate-200">{user?.email || 'admin@medicare.com'}</strong></span>
+              <span>•</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Isolated SaaS Workspace</span>
             </p>
           </div>
         </div>
@@ -338,13 +348,13 @@ export default function AdminPanel() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => dispatch(setView('patient-home'))}
-            className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold text-xs transition cursor-pointer"
+            className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs transition cursor-pointer"
           >
             Patient View
           </button>
           <button
             onClick={handleSignOut}
-            className="px-4 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-300 rounded-xl font-bold text-xs flex items-center gap-2 transition cursor-pointer"
+            className="px-4 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 rounded-xl font-bold text-xs flex items-center gap-2 transition cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>
@@ -354,73 +364,73 @@ export default function AdminPanel() {
 
       {/* KPI Metrics Strip */}
       <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl text-left space-y-1">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Total Employees & Doctors</p>
-          <p className="text-2xl font-black text-white">{totalEmployeesCount}</p>
-          <p className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md">
+          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">Total Employees & Doctors</p>
+          <p className="text-2xl font-black text-slate-900 dark:text-white">{totalEmployeesCount}</p>
+          <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3" /> Firestore Authenticated
           </p>
         </div>
 
-        <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl text-left space-y-1">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Registered Patients</p>
-          <p className="text-2xl font-black text-white">{totalRegisteredPatients}</p>
-          <p className="text-[10px] text-blue-400 font-semibold flex items-center gap-1">
+        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md">
+          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">Registered Patients</p>
+          <p className="text-2xl font-black text-slate-900 dark:text-white">{totalRegisteredPatients}</p>
+          <p className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1">
             <Users className="w-3 h-3" /> Active Health Portfolios
           </p>
         </div>
 
-        <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl text-left space-y-1">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Bookings Handled</p>
-          <p className="text-2xl font-black text-white">{appointments.length}</p>
-          <p className="text-[10px] text-teal-400 font-semibold flex items-center gap-1">
+        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md">
+          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">Bookings Handled</p>
+          <p className="text-2xl font-black text-slate-900 dark:text-white">{appointments.length}</p>
+          <p className="text-[10px] text-teal-600 dark:text-teal-400 font-semibold flex items-center gap-1">
             <CalendarCheck className="w-3 h-3" /> Clinical Appointments
           </p>
         </div>
 
-        <div className="p-5 bg-slate-900 border border-slate-800 rounded-2xl text-left space-y-1">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Gross Hospital Inflow</p>
-          <p className="text-2xl font-black text-emerald-400">${combinedEarnings || 3820}</p>
-          <p className="text-[10px] text-slate-400 font-semibold">Stripe / Cash Cleared</p>
+        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md">
+          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">Gross Hospital Inflow</p>
+          <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">${combinedEarnings || 3820}</p>
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Stripe / Cash Cleared</p>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-3 border-b border-slate-800 pb-3">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
         <button
           onClick={() => setAdminTab('employees')}
           className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
             adminTab === 'employees'
-              ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/40'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
           }`}
         >
           <Users className="w-4 h-4" />
-          <span>Hospital Staff & Employee Directory</span>
+          <span>Hospital Staff &amp; Employee Directory</span>
         </button>
 
         <button
           onClick={() => setAdminTab('services')}
           className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
             adminTab === 'services'
-              ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/40'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
           }`}
         >
           <FlaskConical className="w-4 h-4" />
-          <span>Diagnostic Procedures & Services Catalog</span>
+          <span>Diagnostic Procedures &amp; Services Catalog</span>
         </button>
 
         <button
           onClick={() => setAdminTab('appointments')}
           className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
             adminTab === 'appointments'
-              ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/40'
-              : 'bg-slate-900 text-slate-400 hover:text-white border border-slate-800'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
           }`}
         >
           <CalendarCheck className="w-4 h-4" />
-          <span>Master Appointments & Queue Filter</span>
+          <span>Master Appointments &amp; Queue Filter</span>
         </button>
       </div>
 
@@ -429,13 +439,13 @@ export default function AdminPanel() {
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 text-left">
           
           {/* Onboard Employee Form (5 Columns) */}
-          <div className="lg:col-span-5 bg-slate-900 border border-slate-800 p-6 rounded-3xl space-y-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
-                <Plus className="w-5 h-5 text-blue-400" />
-                <h3 className="font-bold text-base text-white">Register / Onboard Staff & Doctors</h3>
+                <Plus className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">Register / Onboard Staff &amp; Doctors</h3>
               </div>
-              <span className="text-[10px] bg-blue-500/20 text-blue-300 px-2 py-0.5 rounded-full font-bold uppercase">
+              <span className="text-[10px] bg-blue-500/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/20 dark:border-blue-500/30 px-2 py-0.5 rounded-full font-bold uppercase">
                 Admin Exclusive
               </span>
             </div>
@@ -444,7 +454,7 @@ export default function AdminPanel() {
               
               {/* Role Selection */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Employee Role *</label>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Employee Role *</label>
                 <select
                   value={empRole}
                   onChange={(e) => {
@@ -466,7 +476,7 @@ export default function AdminPanel() {
                       setEmpSpecialty('Senior Lab Technologist');
                     }
                   }}
-                  className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                 >
                   <option value="doctor">🩺 Medical Doctor / Physician</option>
                   <option value="nurse">🩺 Nurse (RN / ICU)</option>
@@ -479,26 +489,26 @@ export default function AdminPanel() {
               {/* Name & Email */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Full Name *</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Full Name *</label>
                   <input
                     type="text"
                     required
                     value={empName}
                     onChange={(e) => setEmpName(e.target.value)}
                     placeholder={empRole === 'doctor' ? "Dr. Shalini Sharma" : "Sarah Jenkins"}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Email ID *</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Email ID *</label>
                   <input
                     type="email"
                     required
                     value={empEmail}
                     onChange={(e) => setEmpEmail(e.target.value)}
                     placeholder="doctor@medicare.com"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
               </div>
@@ -506,24 +516,24 @@ export default function AdminPanel() {
               {/* Department & Specialization */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Department</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Department</label>
                   <input
                     type="text"
                     value={empDepartment}
                     onChange={(e) => setEmpDepartment(e.target.value)}
                     placeholder="Cardiology / Pharmacy"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Specialization / Title</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Specialization / Title</label>
                   <input
                     type="text"
                     value={empSpecialty}
                     onChange={(e) => setEmpSpecialty(e.target.value)}
                     placeholder="Cardiologist / RN"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
               </div>
@@ -531,22 +541,22 @@ export default function AdminPanel() {
               {/* Employee ID & Initial Status */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Employee ID</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Employee ID</label>
                   <input
                     type="text"
                     value={empEmployeeId}
                     onChange={(e) => setEmpEmployeeId(e.target.value)}
                     placeholder="DOC-882"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Account Status *</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Account Status *</label>
                   <select
                     value={empStatus}
                     onChange={(e) => setEmpStatus(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   >
                     <option value="active">🟢 Active (Immediate Access)</option>
                     <option value="approved">🟢 Approved</option>
@@ -559,32 +569,32 @@ export default function AdminPanel() {
               {/* Temp Password & Phone */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Temporary Password</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Temporary Password</label>
                   <input
                     type="text"
                     value={empPassword}
                     onChange={(e) => setEmpPassword(e.target.value)}
                     placeholder="password123"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white font-mono placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white font-mono placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Phone Number</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Phone Number</label>
                   <input
                     type="tel"
                     value={empPhone}
                     onChange={(e) => setEmpPhone(e.target.value)}
                     placeholder="+1 (555) 019-2831"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   />
                 </div>
               </div>
 
               {/* Gender & Photo Controls */}
-              <div className="p-4 bg-slate-800/60 rounded-2xl border border-slate-700/60 space-y-3">
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700/60 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-300 uppercase">Gender & Photo Profile</span>
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase">Gender &amp; Photo Profile</span>
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -593,7 +603,7 @@ export default function AdminPanel() {
                         if (photoSourceType === 'default') setDocImage('');
                       }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        empGender === 'Male' ? 'bg-blue-600 text-white' : 'bg-slate-700 text-slate-300'
+                        empGender === 'Male' ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       👨 Male
@@ -605,7 +615,7 @@ export default function AdminPanel() {
                         if (photoSourceType === 'default') setDocImage('');
                       }}
                       className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                        empGender === 'Female' ? 'bg-rose-600 text-white' : 'bg-slate-700 text-slate-300'
+                        empGender === 'Female' ? 'bg-rose-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       👩 Female
@@ -617,7 +627,7 @@ export default function AdminPanel() {
                   <img
                     src={empImage || (empGender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg')}
                     alt="Preview"
-                    className="w-12 h-12 rounded-xl object-cover border border-slate-600"
+                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-600 shadow-sm"
                   />
                   <div className="flex flex-wrap gap-2">
                     <input
@@ -630,7 +640,7 @@ export default function AdminPanel() {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold rounded-lg flex items-center gap-1.5 transition cursor-pointer"
+                      className="px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-600 text-xs font-bold rounded-lg flex items-center gap-1.5 transition cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload</span>
@@ -647,7 +657,7 @@ export default function AdminPanel() {
                       <button
                         type="button"
                         onClick={handleResetPhoto}
-                        className="px-2.5 py-1.5 bg-slate-700 text-slate-400 hover:text-white rounded-lg text-xs"
+                        className="px-2.5 py-1.5 bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white rounded-lg text-xs cursor-pointer"
                         title="Reset photo"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
@@ -660,94 +670,93 @@ export default function AdminPanel() {
               {/* Consultation Fees (for Doctors) */}
               {empRole === 'doctor' && (
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Consultation Fees ($)</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Consultation Fees ($)</label>
                   <input
                     type="number"
                     value={empFees}
                     onChange={(e) => setEmpFees(e.target.value)}
                     placeholder="150"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
               )}
 
               <button
                 type="submit"
-                className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xs shadow-lg shadow-blue-900/30 transition cursor-pointer"
+                className="w-full py-3 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xs shadow-md shadow-blue-600/30 transition cursor-pointer"
               >
-                Onboard & Authorize in Firebase Firestore
+                Onboard &amp; Authorize in Firebase Firestore
               </button>
             </form>
           </div>
 
           {/* Staff & Doctor Directory Table (7 Columns) */}
-          <div className="lg:col-span-7 bg-slate-900 border border-slate-800 p-6 rounded-3xl space-y-6 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
-                <h3 className="font-bold text-base text-white">Staff & Doctor Security Directory</h3>
-                <p className="text-xs text-slate-400">Live Firebase authorization, role verification, and access controls</p>
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">Staff &amp; Doctor Security Directory</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Live Firebase authorization, role verification, and access controls</p>
               </div>
-              <span className="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-3 py-1 rounded-full font-bold">
+              <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 px-3 py-1 rounded-full font-bold">
                 {employees.length || doctors.length} Active Records
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
               <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-800 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                    <th className="pb-3">Employee</th>
-                    <th className="pb-3">Role / Dept</th>
-                    <th className="pb-3 text-center">Status</th>
-                    <th className="pb-3 text-right">Access Controls</th>
+                  <tr className="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                    <th className="py-3 px-3">Employee</th>
+                    <th className="py-3 px-3">Role / Dept</th>
+                    <th className="py-3 px-3 text-center">Status</th>
+                    <th className="py-3 px-3 text-right">Access Controls</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/60">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                   {employees.map(emp => {
                     const empStatusVal = (emp.status || 'active').toLowerCase();
-                    const isDoctor = emp.role === 'doctor';
                     return (
-                      <tr key={emp.id || emp.uid || emp.email} className="hover:bg-slate-800/40 transition">
-                        <td className="py-3.5 flex items-center gap-3">
+                      <tr key={emp.id || emp.uid || emp.email} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                        <td className="py-3.5 px-3 flex items-center gap-3">
                           <img
                             src={emp.image || (emp.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg')}
                             alt={emp.fullName || emp.name}
                             onError={(e) => {
                               e.currentTarget.src = emp.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
                             }}
-                            className="w-10 h-10 rounded-xl object-cover border border-slate-700"
+                            className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                           />
                           <div>
-                            <p className="font-bold text-white text-sm">{emp.fullName || emp.name}</p>
-                            <p className="text-[11px] text-slate-400">{emp.email}</p>
-                            <p className="text-[10px] text-slate-500">ID: {emp.employeeId || 'STF-001'}</p>
+                            <p className="font-bold text-slate-900 dark:text-white text-sm">{emp.fullName || emp.name}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">{emp.email}</p>
+                            <p className="text-[10px] text-slate-400 dark:text-slate-500">ID: {emp.employeeId || 'STF-001'}</p>
                           </div>
                         </td>
 
-                        <td className="py-3.5">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-800 text-slate-200 border border-slate-700 mb-1">
+                        <td className="py-3.5 px-3">
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 mb-1">
                             {emp.role || 'Staff'}
                           </span>
-                          <p className="text-[11px] text-slate-400 font-medium">{emp.department || emp.specialization || 'Clinical Operations'}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{emp.department || emp.specialization || 'Clinical Operations'}</p>
                         </td>
 
-                        <td className="py-3.5 text-center">
+                        <td className="py-3.5 px-3 text-center">
                           {empStatusVal === 'active' || empStatusVal === 'approved' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-500/30">
                               Active Access
                             </span>
                           ) : empStatusVal === 'pending' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-500/30">
                               Pending Approval
                             </span>
                           ) : (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-500/30">
                               Deactivated
                             </span>
                           )}
                         </td>
 
-                        <td className="py-3.5 text-right space-x-1">
+                        <td className="py-3.5 px-3 text-right space-x-1">
                           {empStatusVal === 'pending' || empStatusVal === 'disabled' ? (
                             <button
                               onClick={() => handleToggleStatus(emp, 'active')}
@@ -768,7 +777,7 @@ export default function AdminPanel() {
 
                           <button
                             onClick={() => handleDeleteEmployee(emp)}
-                            className="p-1 text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition cursor-pointer"
+                            className="p-1 text-rose-500 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition cursor-pointer"
                             title="Delete record"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -789,57 +798,57 @@ export default function AdminPanel() {
       {/* TAB 2: DIAGNOSTIC PROCEDURES & SERVICES */}
       {adminTab === 'services' && (
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 text-left">
-          <div className="lg:col-span-5 bg-slate-900 border border-slate-800 p-6 rounded-3xl space-y-6 shadow-xl">
-            <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
-              <FlaskConical className="w-5 h-5 text-teal-400" />
-              <h3 className="font-bold text-base text-white">Setup Diagnostic Procedure</h3>
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl">
+            <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <FlaskConical className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">Setup Diagnostic Procedure</h3>
             </div>
 
             <form onSubmit={handleAddDiagnostics} className="space-y-4">
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Procedure Name *</label>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Procedure Name *</label>
                 <input
                   type="text"
                   required
                   value={diagName}
                   onChange={(e) => setDiagName(e.target.value)}
                   placeholder="CT Abdomen / Lipid Profile"
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-teal-500"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Category *</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Category *</label>
                   <input
                     type="text"
                     required
                     value={diagCategory}
                     onChange={(e) => setDiagCategory(e.target.value)}
                     placeholder="Laboratory Tests"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-teal-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Fee ($) *</label>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Fee ($) *</label>
                   <input
                     type="number"
                     required
                     value={diagFees}
                     onChange={(e) => setDiagFees(e.target.value)}
                     placeholder="55"
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-teal-500"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Illustration Icon</label>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Illustration Icon</label>
                 <select
                   value={diagImage}
                   onChange={(e) => setDiagImage(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-teal-500"
                 >
                   <option value="/blood_pressure_3d.png">Blood Pressure Monitor (3D)</option>
                   <option value="/weight_scale_3d.png">Weighing Scale / BMI (3D)</option>
@@ -857,35 +866,35 @@ export default function AdminPanel() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-300 uppercase mb-1">Description</label>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Description</label>
                 <textarea
                   rows="2"
                   value={diagDesc}
                   onChange={(e) => setDiagDesc(e.target.value)}
                   placeholder="Clinical evaluation and blood analysis..."
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-xl text-xs text-white resize-none"
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 resize-none focus:outline-none focus:border-teal-500"
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl text-xs transition cursor-pointer"
+                className="w-full py-3 bg-teal-600 hover:bg-teal-500 text-white font-bold rounded-xl text-xs shadow-md shadow-teal-600/30 transition cursor-pointer"
               >
                 Register Diagnostic Service
               </button>
             </form>
           </div>
 
-          <div className="lg:col-span-7 bg-slate-900 border border-slate-800 p-6 rounded-3xl space-y-6 shadow-xl">
-            <h3 className="font-bold text-base text-white">Active Diagnostic Catalog</h3>
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl">
+            <h3 className="font-bold text-base text-slate-900 dark:text-white">Active Diagnostic Catalog</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {services.slice(0, 8).map(serv => (
-                <div key={serv._id || serv.id} className="p-4 bg-slate-800/60 border border-slate-700 rounded-2xl flex items-center gap-3">
+                <div key={serv._id || serv.id} className="p-4 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-2xl flex items-center gap-3 shadow-sm">
                   <img src={serv.image || '/blood_pressure_3d.png'} alt={serv.name} className="w-12 h-12 object-contain" />
                   <div>
-                    <h4 className="font-bold text-white text-xs">{serv.name}</h4>
-                    <p className="text-[10px] text-slate-400">{serv.category}</p>
-                    <p className="text-xs font-black text-emerald-400 mt-1">${serv.fees}</p>
+                    <h4 className="font-bold text-slate-900 dark:text-white text-xs">{serv.name}</h4>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">{serv.category}</p>
+                    <p className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-1">${serv.fees}</p>
                   </div>
                 </div>
               ))}
@@ -896,18 +905,18 @@ export default function AdminPanel() {
 
       {/* TAB 3: MASTER APPOINTMENTS QUEUE */}
       {adminTab === 'appointments' && (
-        <div className="max-w-7xl mx-auto bg-slate-900 border border-slate-800 p-6 rounded-3xl space-y-6 shadow-xl text-left">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="max-w-7xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl text-left">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
             <div>
-              <h3 className="font-bold text-base text-white">Hospital-wide Appointments Matrix</h3>
-              <p className="text-xs text-slate-400">View real-time bookings across doctors, clinics, and diagnostic wings</p>
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">Hospital-wide Appointments Matrix</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">View real-time bookings across doctors, clinics, and diagnostic wings</p>
             </div>
 
             <div className="flex flex-wrap gap-2">
               <select
                 value={filterCategory}
                 onChange={(e) => setFilterCategory(e.target.value)}
-                className="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs font-bold text-white"
+                className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
               >
                 <option value="All">All Categories</option>
                 <option value="Doctor">Doctor Consultations</option>
@@ -917,7 +926,7 @@ export default function AdminPanel() {
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className="px-3 py-1.5 bg-slate-800 border border-slate-700 rounded-lg text-xs font-bold text-white"
+                className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
               >
                 <option value="All">All Statuses</option>
                 <option value="Pending">Pending</option>
@@ -928,30 +937,30 @@ export default function AdminPanel() {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-800 text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                  <th className="pb-3">Patient</th>
-                  <th className="pb-3">Procedure / Doctor</th>
-                  <th className="pb-3">Date & Slot</th>
-                  <th className="pb-3 text-right">Fees</th>
-                  <th className="pb-3 text-center">Status</th>
+                <tr className="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                  <th className="py-3 px-3">Patient</th>
+                  <th className="py-3 px-3">Procedure / Doctor</th>
+                  <th className="py-3 px-3">Date &amp; Slot</th>
+                  <th className="py-3 px-3 text-right">Fees</th>
+                  <th className="py-3 px-3 text-center">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                 {filteredAppointments.map(app => (
-                  <tr key={app._id || app.id} className="hover:bg-slate-800/40 transition">
-                    <td className="py-3 font-bold text-white">{app.patientName}</td>
-                    <td className="py-3 text-slate-300">{app.doctorName || app.serviceName || 'Consultation'}</td>
-                    <td className="py-3 text-slate-400">{app.date} • {app.slot}</td>
-                    <td className="py-3 text-right font-black text-emerald-400">${app.fees}</td>
-                    <td className="py-3 text-center">
+                  <tr key={app._id || app.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+                    <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">{app.patientName}</td>
+                    <td className="py-3 px-3 text-slate-600 dark:text-slate-300">{app.doctorName || app.serviceName || 'Consultation'}</td>
+                    <td className="py-3 px-3 text-slate-500 dark:text-slate-400">{app.date} • {app.slot}</td>
+                    <td className="py-3 px-3 text-right font-black text-emerald-600 dark:text-emerald-400">${app.fees}</td>
+                    <td className="py-3 px-3 text-center">
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                        app.status === 'Confirmed' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                        app.status === 'Completed' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' :
-                        app.status === 'Cancelled' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30' :
-                        'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                        app.status === 'Confirmed' ? 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-500/30' :
+                        app.status === 'Completed' ? 'bg-blue-500/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/20 dark:border-blue-500/30' :
+                        app.status === 'Cancelled' ? 'bg-rose-500/10 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-500/30' :
+                        'bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-500/30'
                       }`}>
                         {app.status}
                       </span>

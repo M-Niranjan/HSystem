@@ -29,8 +29,16 @@ import {
 const API_URL = getApiUrl();
 
 // Retrieve initial state from LocalStorage if exists
-const initialUser = localStorage.getItem('sh_user') ? JSON.parse(localStorage.getItem('sh_user')) : null;
-const initialToken = localStorage.getItem('sh_token') || null;
+const getInitialUser = () => {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('sh_user') : null;
+    return raw ? JSON.parse(raw) : null;
+  } catch (_e) {
+    return null;
+  }
+};
+const initialUser = getInitialUser();
+const initialToken = typeof localStorage !== 'undefined' ? (localStorage.getItem('sh_token') || null) : null;
 
 const initialState = {
   user: initialUser,
@@ -97,36 +105,67 @@ const syncFirestoreUser = async (uid, email, defaultData = {}) => {
 // ASYNC THUNKS
 // ==========================================
 
+// 0. Super Admin Login Thunk (Platform Owner)
+export const superAdminLoginThunk = createAsyncThunk(
+  'auth/superAdminLogin',
+  async ({ email, password }, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/platform/auth/login`, { email, password });
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Super Admin authentication failed');
+    }
+  }
+);
+
+// 0.1 Public Hospital Registration Thunk
+export const registerHospitalThunk = createAsyncThunk(
+  'auth/registerHospital',
+  async (formData, { rejectWithValue }) => {
+    try {
+      const response = await axios.post(`${API_URL}/hospitals/register`, formData);
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Hospital registration failed');
+    }
+  }
+);
+
 // 1. Unified Login Thunk with strict Role & Status Verification
 export const loginUserThunk = createAsyncThunk(
   'auth/login',
   async (credentials, { rejectWithValue }) => {
-    const { email, password, targetPortal = 'patient', adminSecurityKey, bypass } = credentials;
+    const { email, password, targetPortal = 'patient', bypass } = credentials;
     const cleanEmail = (email || '').trim().toLowerCase();
-    const validAdminKeys = ['ADMIN-9988-SECURE', '998877', 'ADM-KEY-2026'];
-    const hasValidAdminKey = adminSecurityKey && validAdminKeys.includes(adminSecurityKey.trim());
 
-    // Super Admin security key bypass
-    if (targetPortal === 'admin' && hasValidAdminKey) {
-      const adminUser = {
-        id: `usr_admin_${Date.now()}`,
-        uid: `usr_admin_${Date.now()}`,
-        email: cleanEmail,
-        role: 'admin',
-        status: 'active',
-        fullName: 'Super Administrator',
-        department: 'Executive Administration',
-        employeeId: 'ADM-LEVEL5-CHIEF',
-        token: 'admin_level5_clearance_token'
-      };
-      return adminUser;
+    // 1. Attempt Backend API Authentication (Strict Verification, Hospital Status Check, JWT)
+    try {
+      const apiRes = await axios.post(`${API_URL}/auth/login`, { email: cleanEmail, password });
+      if (apiRes.data && apiRes.data.token) {
+        return {
+          id: apiRes.data.id,
+          uid: apiRes.data.id,
+          email: apiRes.data.email,
+          role: apiRes.data.role,
+          fullName: apiRes.data.fullName,
+          hospitalId: apiRes.data.hospitalId,
+          status: apiRes.data.status,
+          token: apiRes.data.token
+        };
+      }
+    } catch (apiErr) {
+      if (apiErr.response?.data?.message) {
+        if (apiErr.response.status === 401 || apiErr.response.status === 403) {
+          return rejectWithValue(apiErr.response.data.message);
+        }
+      }
     }
 
     try {
       let firebaseUser = null;
       let userToken = 'mock_token_active';
 
-      // 1. Attempt Firebase Authentication
+      // 2. Attempt Firebase Authentication (Fallback)
       try {
         const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, password);
         firebaseUser = userCredential.user;
@@ -220,7 +259,7 @@ export const loginUserThunk = createAsyncThunk(
       const staffRoles = ['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'];
 
       if (targetPortal === 'admin') {
-        if (userRole !== 'admin') {
+        if (userRole !== 'admin' && userRole !== 'hospital_admin' && userRole !== 'platform_super_admin') {
           return rejectWithValue('ACCESS DENIED: This portal is restricted to Hospital Administrators only. Please use the appropriate portal.');
         }
       } else if (targetPortal === 'doctor') {
@@ -228,7 +267,7 @@ export const loginUserThunk = createAsyncThunk(
           return rejectWithValue('ACCESS DENIED: Doctor Dashboard is restricted to authorized Physicians. If you are a patient or staff member, please sign in via your designated portal.');
         }
       } else if (targetPortal === 'staff') {
-        if (!staffRoles.includes(userRole) && userRole !== 'admin') {
+        if (!staffRoles.includes(userRole) && userRole !== 'admin' && userRole !== 'hospital_admin') {
           return rejectWithValue('ACCESS DENIED: This portal is restricted to authorized hospital staff (Nurses, Receptionists, Pharmacists, Lab Technicians).');
         }
       }
@@ -709,6 +748,26 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      // Super Admin Login
+      .addCase(superAdminLoginThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(superAdminLoginThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.isAuthenticated = true;
+        state.token = action.payload.token;
+        state.role = 'PLATFORM_SUPER_ADMIN';
+        state.status = 'active';
+        state.user = action.payload.user;
+        localStorage.setItem('sh_user', JSON.stringify(state.user));
+        localStorage.setItem('sh_token', action.payload.token);
+      })
+      .addCase(superAdminLoginThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
       // Login
       .addCase(loginUserThunk.pending, (state) => {
         state.loading = true;
@@ -726,6 +785,7 @@ const authSlice = createSlice({
           email: action.payload.email,
           fullName: action.payload.fullName,
           role: action.payload.role,
+          hospitalId: action.payload.hospitalId,
           status: action.payload.status,
           department: action.payload.department,
           specialization: action.payload.specialization,

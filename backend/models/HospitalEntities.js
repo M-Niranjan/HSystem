@@ -2,13 +2,28 @@ import mongoose from 'mongoose';
 
 // 1. Department Schema
 const departmentSchema = new mongoose.Schema({
-  name: { type: String, required: true, unique: true },
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: true, 
+    index: true 
+  },
+  name: { type: String, required: true },
   description: { type: String },
   head: { type: String } // e.g. "Dr. Sarah Jenkins"
 }, { timestamps: true });
 
+// Department name is unique per hospital
+departmentSchema.index({ hospitalId: 1, name: 1 }, { unique: true });
+
 // 2. Appointment Schema
 const appointmentSchema = new mongoose.Schema({
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: true, 
+    index: true 
+  },
   patient: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   patientName: { type: String, required: true },
   doctor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -23,8 +38,19 @@ const appointmentSchema = new mongoose.Schema({
   notes: { type: String }
 }, { timestamps: true });
 
+appointmentSchema.index({ hospitalId: 1, doctor: 1, date: 1 });
+appointmentSchema.index({ hospitalId: 1, patient: 1 });
+
 // 3. Prescription Schema
 const prescriptionSchema = new mongoose.Schema({
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: true, 
+    index: true 
+  },
+  hospitalName: { type: String },
+  globalPatientId: { type: String, index: true },
   appointment: { type: mongoose.Schema.Types.ObjectId, ref: 'Appointment' },
   patient: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   doctor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
@@ -35,27 +61,52 @@ const prescriptionSchema = new mongoose.Schema({
     name: { type: String, required: true },
     dosage: { type: String, required: true }, // e.g., "500mg"
     frequency: { type: String, required: true }, // e.g., "Twice a day"
-    duration: { type: String, required: true } // e.g., "5 days"
+    duration: { type: String, required: true }, // e.g., "5 days"
+    instructions: { type: String } // e.g., "Take after meals"
   }],
   notes: { type: String }
 }, { timestamps: true });
 
+prescriptionSchema.index({ hospitalId: 1, patient: 1 });
+prescriptionSchema.index({ globalPatientId: 1 });
+
 // 4. LabReport Schema
 const labReportSchema = new mongoose.Schema({
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: true, 
+    index: true 
+  },
+  hospitalName: { type: String },
+  globalPatientId: { type: String, index: true },
   patient: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   patientName: { type: String, required: true },
   doctor: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   doctorName: { type: String },
   testName: { type: String, required: true },
+  category: { type: String, default: 'General' },
   date: { type: String, required: true },
   results: { type: String }, // e.g., "Normal count: 14.5 g/dL"
-  status: { type: String, enum: ['Pending', 'Completed'], default: 'Pending' },
+  referenceRange: { type: String, default: 'Normal' },
+  isAbnormal: { type: Boolean, default: false },
+  status: { type: String, enum: ['Pending', 'Completed', 'Verified'], default: 'Completed' },
+  verifiedStatus: { type: String, enum: ['Pending', 'Verified'], default: 'Verified' },
   reportFileUrl: { type: String }
 }, { timestamps: true });
 
+labReportSchema.index({ hospitalId: 1, patient: 1 });
+labReportSchema.index({ globalPatientId: 1 });
+
 // 5. Medicine Schema
 const medicineSchema = new mongoose.Schema({
-  name: { type: String, required: true, unique: true },
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: true, 
+    index: true 
+  },
+  name: { type: String, required: true },
   manufacturer: { type: String },
   expiryDate: { type: String, required: true },
   price: { type: Number, required: true },
@@ -63,8 +114,17 @@ const medicineSchema = new mongoose.Schema({
   lowStockLimit: { type: Number, default: 10 }
 }, { timestamps: true });
 
+// Medicine name unique per hospital
+medicineSchema.index({ hospitalId: 1, name: 1 }, { unique: true });
+
 // 6. BedRoom Schema (Room Allocation & Beds tracking)
 const bedRoomSchema = new mongoose.Schema({
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: true, 
+    index: true 
+  },
   roomNumber: { type: String, required: true },
   wardName: { type: String, enum: ['General', 'ICU', 'Emergency', 'Pediatric'], required: true },
   bedNumber: { type: String, required: true },
@@ -73,8 +133,16 @@ const bedRoomSchema = new mongoose.Schema({
   patientName: { type: String, default: null }
 }, { timestamps: true });
 
+bedRoomSchema.index({ hospitalId: 1, roomNumber: 1, bedNumber: 1 }, { unique: true });
+
 // 7. EmergencyCase Schema (ICU Bed trackers and ambulances)
 const emergencyCaseSchema = new mongoose.Schema({
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: true, 
+    index: true 
+  },
   patientName: { type: String, required: true },
   severity: { type: String, enum: ['Critical', 'Moderate', 'Minor'], default: 'Moderate' },
   bedAllocated: { type: String }, // e.g. "ICU-Bed-04"
@@ -83,21 +151,38 @@ const emergencyCaseSchema = new mongoose.Schema({
   notes: { type: String }
 }, { timestamps: true });
 
+emergencyCaseSchema.index({ hospitalId: 1, status: 1 });
+
 // 8. Ambulance Schema
 const ambulanceSchema = new mongoose.Schema({
-  vehicleNumber: { type: String, required: true, unique: true },
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    required: true, 
+    index: true 
+  },
+  vehicleNumber: { type: String, required: true },
   driverName: { type: String, required: true },
   driverPhone: { type: String, required: true },
   status: { type: String, enum: ['Available', 'On Duty', 'Maintenance'], default: 'Available' }
 }, { timestamps: true });
 
+ambulanceSchema.index({ hospitalId: 1, vehicleNumber: 1 }, { unique: true });
+
 // 9. Notification Schema
 const notificationSchema = new mongoose.Schema({
-  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // Specific user (null if platform-wide)
+  hospitalId: { 
+    type: mongoose.Schema.Types.ObjectId, 
+    ref: 'Hospital', 
+    index: true 
+  },
+  user: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // Specific user (null if hospital-wide)
   title: { type: String, required: true },
   message: { type: String, required: true },
   isRead: { type: Boolean, default: false }
 }, { timestamps: true });
+
+notificationSchema.index({ hospitalId: 1, user: 1 });
 
 // Export Models
 export const Department = mongoose.models.Department || mongoose.model('Department', departmentSchema);

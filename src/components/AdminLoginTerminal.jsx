@@ -56,12 +56,13 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
     }))
       .unwrap()
       .then((res) => {
-        if (res.role !== 'admin') {
+        const resRole = (res.role || '').toLowerCase();
+        if (resRole !== 'admin' && resRole !== 'hospital_admin' && resRole !== 'platform_super_admin') {
           setFailedAttempts(prev => prev + 1);
           dispatch(triggerToast('Security clearance level restricted. Admin access only.', 'error'));
           dispatch(logout());
         } else {
-          dispatch(triggerToast('Super Admin Clearance Granted. Welcome Administrator.', 'success'));
+          dispatch(triggerToast('Administrator Clearance Granted. Welcome.', 'success'));
           if (onLoginSuccess) onLoginSuccess();
         }
       })

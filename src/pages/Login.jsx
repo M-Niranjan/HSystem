@@ -23,11 +23,14 @@ export default function Login({ onSwitchToRegister }) {
   // Redirect if logged in successfully
   useEffect(() => {
     if (isAuthenticated) {
-      if (role === 'doctor') {
+      const normRole = (role || '').toLowerCase();
+      if (normRole === 'platform_super_admin') {
+        dispatch(setView('super-admin-dashboard'));
+      } else if (normRole === 'doctor') {
         dispatch(setView('doctor-dashboard'));
-      } else if (role === 'admin') {
+      } else if (normRole === 'admin' || normRole === 'hospital_admin') {
         dispatch(setView('admin-panel'));
-      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(role)) {
+      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole)) {
         dispatch(setView('staff-dashboard'));
       } else {
         dispatch(setView('patient-home'));
