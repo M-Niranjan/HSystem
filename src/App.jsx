@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import store from './store/store';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 
 import PatientPortal from './pages/PatientPortal';
 import DoctorProfile from './pages/DoctorProfile';
@@ -21,7 +22,7 @@ import { handleRedirectResultThunk } from './store/slices/authSlice';
 
 function AppContent() {
   const dispatch = useDispatch();
-  const { currentView, toast } = useSelector(state => state.medicare);
+  const { currentView, toast, patientDashboardTab } = useSelector(state => state.medicare);
   const { isAuthenticated, role } = useSelector(state => state.auth);
 
   // Synchronize browser URL on load (e.g. /admin, /doctor, /staff, /login, /register, /super-admin, /hospital-registration)
@@ -132,10 +133,10 @@ function AppContent() {
       case 'patient-dashboard':
       case 'health-record':
       case 'my-records':
-        return <UnifiedPatientDashboard initialTab="overview" />;
+        return <UnifiedPatientDashboard initialTab={patientDashboardTab || 'overview'} />;
 
       case 'my-appointments':
-        return <UnifiedPatientDashboard initialTab="appointments" />;
+        return <UnifiedPatientDashboard initialTab={patientDashboardTab || 'appointments'} />;
 
       case 'doctor-dashboard':
       case 'doctor-login':
@@ -212,8 +213,17 @@ function AppContent() {
       />
 
       {/* Main Content Area */}
-      <main className={`flex-grow ${currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''}`}>
-        {renderActiveView()}
+      <main className={`flex-grow flex flex-col justify-between ${currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''}`}>
+        <div className="flex-grow">
+          {renderActiveView()}
+        </div>
+
+        {/* Professional Global Footer */}
+        {currentView !== 'doctor-dashboard' ? (
+          <Footer theme={theme} setTheme={setTheme} />
+        ) : (
+          <Footer theme={theme} setTheme={setTheme} className="block lg:hidden" />
+        )}
       </main>
 
       {/* Global Toast Alerts */}

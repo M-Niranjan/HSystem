@@ -178,7 +178,7 @@ export default function DoctorDashboard({ activeTab }) {
               </button>
             </div>
 
-            <div className="p-6 overflow-y-auto space-y-4">
+            <div className="p-4 sm:p-6 overflow-y-auto hide-scrollbar space-y-4">
               <div>
                 <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">Diagnosis / Clinical Findings *</label>
                 <input

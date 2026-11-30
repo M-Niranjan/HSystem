@@ -96,7 +96,7 @@ export default function AdminDashboard({ activeTab }) {
     <div className="space-y-6 text-left">
       <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
         <div>
-          <h3 className="text-base font-black text-slate-800 dark:text-white uppercase tracking-wider">Staff Directory</h3>
+          <h3 className="text-base font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">Staff Directory</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">Add, view, and prune medical practitioners and operations staff.</p>
         </div>
         <button
@@ -200,7 +200,7 @@ export default function AdminDashboard({ activeTab }) {
 
       {/* Directory Table */}
       <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto hide-scrollbar">
           <table className="w-full text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
             <thead>
               <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 uppercase text-[9px] font-black tracking-wider bg-slate-50/50 dark:bg-slate-800/40">

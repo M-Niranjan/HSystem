@@ -186,8 +186,8 @@ export default function MyAppointments() {
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-left">
           <div>
-            <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">Patient Area</span>
-            <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">My Appointments Queue</h2>
+            <span className="apple-eyebrow text-emerald-600 dark:text-emerald-400">Patient Area</span>
+            <h2 className="text-3xl font-heading font-black tracking-tight text-slate-900 dark:text-white">My Appointments Queue</h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               Track schedules, check diagnostic reports, and manage active consultation bookings.
             </p>
@@ -242,8 +242,8 @@ export default function MyAppointments() {
             <div className="space-y-4 text-left">
               <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 mb-2">
                 <Stethoscope className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-wider">Clinician Visits</h3>
-                <span className="text-[10px] bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
+                <h3 className="font-heading font-black text-sm text-slate-900 dark:text-white uppercase tracking-wider">Clinician Visits</h3>
+                <span className="text-[10px] bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold tabular-nums">
                   {doctorBookings.length}
                 </span>
               </div>
@@ -316,8 +316,8 @@ export default function MyAppointments() {
             <div className="space-y-4 text-left">
               <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 mb-2">
                 <Activity className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="font-black text-sm text-slate-900 dark:text-white uppercase tracking-wider">Lab Screenings</h3>
-                <span className="text-[10px] bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
+                <h3 className="font-heading font-black text-sm text-slate-900 dark:text-white uppercase tracking-wider">Lab Screenings</h3>
+                <span className="text-[10px] bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold tabular-nums">
                   {diagnosticsBookings.length}
                 </span>
               </div>

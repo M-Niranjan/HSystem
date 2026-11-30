@@ -101,7 +101,7 @@ export default function PharmacyDashboard({ activeTab }) {
         <div className="lg:col-span-2 space-y-4">
           <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
-              <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">Pharmacy Inventory Directory</h3>
+              <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">Pharmacy Inventory Directory</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">Track and adjust stock levels. Low stock items are flagged.</p>
             </div>
             <button
@@ -115,7 +115,7 @@ export default function PharmacyDashboard({ activeTab }) {
 
           {/* Table */}
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden animate-fade-in">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto hide-scrollbar">
               <table className="w-full text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 uppercase text-[9px] font-black tracking-wider bg-slate-50/50 dark:bg-slate-800/40">

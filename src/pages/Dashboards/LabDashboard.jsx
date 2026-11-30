@@ -70,7 +70,7 @@ export default function LabDashboard({ activeTab }) {
           
           {/* Pending queue */}
           <div className="space-y-4">
-            <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 pb-3">
+            <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 pb-3">
               Awaiting Results Processing ({pendingReports.length})
             </h3>
             
@@ -104,12 +104,12 @@ export default function LabDashboard({ activeTab }) {
 
           {/* Completed history */}
           <div className="space-y-4 pt-4">
-            <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 pb-3">
+            <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 pb-3">
               Completed Records Log ({completedReports.length})
             </h3>
 
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto hide-scrollbar">
                 <table className="w-full text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 uppercase text-[9px] font-black tracking-wider bg-slate-50/50 dark:bg-slate-800/40">

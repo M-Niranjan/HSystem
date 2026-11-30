@@ -154,7 +154,7 @@ export default function SuperAdminDashboard() {
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">MediCare+ SaaS Root Console</h1>
+                <h1 className="text-xl font-black font-heading tracking-tight text-slate-900 dark:text-white">MediCare+ SaaS Root Console</h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wide bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
                   Super Admin
                 </span>
@@ -195,12 +195,12 @@ export default function SuperAdminDashboard() {
           {/* Card 1: Total Hospitals */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-md relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Hospitals</span>
+              <span className="apple-eyebrow text-slate-500 dark:text-slate-400">Total Hospitals</span>
               <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                 <Building2 className="w-4.5 h-4.5" />
               </div>
             </div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-3">
+            <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-3">
               {dashboardStats?.totalHospitals ?? hospitals?.length ?? 0}
             </div>
             <div className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 font-semibold">
@@ -216,12 +216,12 @@ export default function SuperAdminDashboard() {
               : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
           }`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Pending Approvals</span>
+              <span className="apple-eyebrow text-amber-600 dark:text-amber-400">Pending Approvals</span>
               <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
                 <Clock className="w-4.5 h-4.5" />
               </div>
             </div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-3">
+            <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-3">
               {pendingCount}
             </div>
             <div className="text-[11px] text-amber-600 dark:text-amber-400/80 mt-1 font-semibold">
@@ -232,12 +232,12 @@ export default function SuperAdminDashboard() {
           {/* Card 3: Active Platform Users */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Doctors &amp; Patients</span>
+              <span className="apple-eyebrow text-slate-500 dark:text-slate-400">Doctors &amp; Patients</span>
               <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
                 <Users className="w-4.5 h-4.5" />
               </div>
             </div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-3">
+            <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-3">
               {(dashboardStats?.totalDoctors || 0) + (dashboardStats?.totalPatients || 0) || '142+'}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
@@ -248,12 +248,12 @@ export default function SuperAdminDashboard() {
           {/* Card 4: Platform Subscriptions */}
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm dark:shadow-md">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Estimated MRR</span>
+              <span className="apple-eyebrow text-slate-500 dark:text-slate-400">Estimated MRR</span>
               <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
                 <DollarSign className="w-4.5 h-4.5" />
               </div>
             </div>
-            <div className="text-2xl font-black text-slate-900 dark:text-white mt-3">
+            <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-3">
               ${dashboardStats?.estimatedMRR || '1,840'}
               <span className="text-xs text-slate-500 dark:text-slate-400 font-normal">/mo</span>
             </div>
@@ -316,7 +316,7 @@ export default function SuperAdminDashboard() {
           </div>
 
           {/* Hospitals Table */}
-          <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
+          <div className="overflow-x-auto hide-scrollbar rounded-2xl border border-slate-200 dark:border-slate-800">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-950/70 text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider text-[10px] border-b border-slate-200 dark:border-slate-800">
                 <tr>

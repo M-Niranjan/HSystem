@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
   Building2, 
@@ -20,11 +21,28 @@ import {
   setView 
 } from '../store/slices/medicareSlice';
 
-export default function HospitalSelector({ compact = false }) {
+export default function HospitalSelector({ 
+  compact = false,
+  isOpen: externalIsOpen,
+  onClose: externalOnClose,
+  hideTrigger = false
+}) {
   const dispatch = useDispatch();
   const { publicHospitals, selectedHospital } = useSelector(state => state.medicare);
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState('All Campuses');
+
+  const isControlled = externalIsOpen !== undefined;
+  const isModalOpen = isControlled ? Boolean(externalIsOpen) : internalOpen;
+
+  const handleClose = () => {
+    if (isControlled) {
+      if (externalOnClose) externalOnClose();
+    } else {
+      setInternalOpen(false);
+    }
+  };
 
   useEffect(() => {
     if (!publicHospitals || publicHospitals.length === 0) {
@@ -32,13 +50,38 @@ export default function HospitalSelector({ compact = false }) {
     }
   }, [dispatch]);
 
+  // Handle Escape key to close modal
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && isModalOpen) {
+        handleClose();
+      }
+    };
+    if (isModalOpen) {
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isModalOpen]);
+
   const hospitalList = Array.isArray(publicHospitals) 
     ? publicHospitals 
     : (publicHospitals?.hospitals || []);
 
   const filteredHospitals = hospitalList.filter(hosp => {
     if (!hosp) return false;
+
+    // Filter chip filtering
+    if (activeFilter === 'Metro Hub') {
+      const city = (hosp.city || '').toLowerCase();
+      const name = (hosp.name || hosp.hospitalName || '').toLowerCase();
+      if (!city.includes('metro') && !name.includes('central') && !city.includes('central')) {
+        return false;
+      }
+    }
+
     const q = (searchQuery || '').toLowerCase();
+    if (!q) return true;
+
     const name = (hosp.name || hosp.hospitalName || '').toLowerCase();
     const city = (hosp.city || '').toLowerCase();
     const state = (hosp.state || '').toLowerCase();
@@ -55,11 +98,11 @@ export default function HospitalSelector({ compact = false }) {
     dispatch(setSelectedHospital(hospital));
     dispatch(fetchDoctorsThunk(hospital._id));
     dispatch(fetchServicesThunk(hospital._id));
-    setIsOpen(false);
+    handleClose();
   };
 
   const handleRegisterClick = () => {
-    setIsOpen(false);
+    handleClose();
     dispatch(setView('hospital-registration'));
     try {
       window.history.pushState(null, '', '/hospital-registration');
@@ -68,159 +111,224 @@ export default function HospitalSelector({ compact = false }) {
     }
   };
 
-  return (
-    <>
-      {/* Selector Trigger Button */}
-      <button
-        type="button"
-        onClick={() => setIsOpen(true)}
-        className="h-9 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 transition text-left cursor-pointer group shrink-0 whitespace-nowrap"
-        title="Switch Hospital Branch"
+  const modalContent = isModalOpen && typeof document !== 'undefined' ? (
+    <div 
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-2xl p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+      onClick={handleClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Select Hospital Branch"
+    >
+      <div 
+        className="w-full max-w-xl rounded-3xl bg-white/95 dark:bg-[#0c101d]/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white shadow-2xl overflow-hidden max-h-[88vh] flex flex-col my-auto transition-all animate-in zoom-in-95 duration-200"
+        onClick={e => e.stopPropagation()}
       >
-        <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-emerald-600 text-white font-bold group-hover:scale-105 transition shrink-0">
-          <Building2 className="w-3.5 h-3.5" />
-        </div>
-        <div className="leading-tight max-w-[85px] xs:max-w-[105px] sm:max-w-[130px] md:max-w-[155px] truncate">
-          <div className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
-            {selectedHospital?.name || selectedHospital?.hospitalName || 'MediCare+ Central'}
+        {/* Header with Glowing Squircle Icon & VisionOS Styling */}
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 py-4 shrink-0 bg-slate-50/50 dark:bg-white/[0.02]">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shrink-0 shadow-lg shadow-emerald-500/25 border border-emerald-400/30">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="font-heading font-black tracking-tight text-slate-900 dark:text-white text-base sm:text-lg leading-tight">
+                  Select Hospital Branch
+                </h3>
+                <span className="text-[9px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full shrink-0">
+                  Verified
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Choose a verified healthcare facility or campus
+              </p>
+            </div>
           </div>
-          <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium hidden sm:flex items-center gap-0.5 truncate mt-0.5">
-            <MapPin className="w-2.5 h-2.5 shrink-0" />
-            <span className="truncate">{selectedHospital?.city || 'Central Campus'}</span>
-          </div>
-        </div>
-        <ChevronDown className="w-3 h-3 text-slate-400 shrink-0 group-hover:translate-y-0.5 transition" />
-      </button>
-
-      {/* Modal Dialog */}
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div 
-            className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-            onClick={e => e.stopPropagation()}
+          <button 
+            type="button"
+            onClick={handleClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
+            aria-label="Close dialog"
           >
-            {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">Select Hospital Branch</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Choose a verified healthcare facility in the network</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+            <X className="w-4 h-4" />
+          </button>
+        </div>
 
-            {/* Search Bar */}
-            <div className="p-4 border-b border-slate-100 dark:border-slate-800">
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search by hospital name, city, or code..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  autoFocus
-                />
-              </div>
-            </div>
-
-            {/* Hospital List */}
-            <div className="max-h-72 overflow-y-auto p-4 space-y-2">
-              {filteredHospitals.length === 0 ? (
-                <div className="text-center py-8">
-                  <Activity className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2 animate-pulse" />
-                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">No active hospitals matching your search</p>
-                </div>
-              ) : (
-                filteredHospitals.map((hospital) => {
-                  const isSelected = (selectedHospital?._id === hospital._id) || (selectedHospital?.hospitalCode === hospital.hospitalCode);
-                  return (
-                    <div
-                      key={hospital._id || hospital.hospitalCode}
-                      onClick={() => handleSelectHospital(hospital)}
-                      className={`flex items-center justify-between p-3.5 rounded-xl border transition cursor-pointer ${
-                        isSelected 
-                          ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/30' 
-                          : 'border-slate-200/80 dark:border-slate-800 hover:border-emerald-400 dark:hover:border-emerald-600 hover:bg-slate-50 dark:hover:bg-slate-800/40'
-                      }`}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg ${
-                          isSelected ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                        }`}>
-                          <Building2 className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-900 dark:text-white text-xs">
-                              {hospital.name || hospital.hospitalName}
-                            </span>
-                            <span className="text-[10px] px-1.5 py-0.5 font-bold uppercase rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-                              {hospital.hospitalCode}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-3 mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="w-3 h-3 text-slate-400" />
-                              {hospital.city}, {hospital.state || 'IN'}
-                            </span>
-                            {hospital.phone && (
-                              <span className="flex items-center gap-1">
-                                <Phone className="w-3 h-3 text-slate-400" />
-                                {hospital.phone}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {isSelected ? (
-                          <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-white shadow-sm">
-                            <Check className="w-3.5 h-3.5" />
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
-                          >
-                            Select
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            {/* Footer Banner - Register Hospital Option */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                <span>Are you a hospital administrator?</span>
-              </div>
+        {/* Search Bar & Quick Filter Chips */}
+        <div className="p-3.5 sm:p-4 border-b border-slate-100 dark:border-white/10 shrink-0 bg-slate-50/60 dark:bg-black/25 space-y-2.5">
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-emerald-600 dark:text-emerald-400 pointer-events-none" />
+            <input
+              type="text"
+              placeholder="Search by hospital name, city, or branch code..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-9 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900/90 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition shadow-inner font-medium"
+              autoFocus
+            />
+            {searchQuery && (
               <button
                 type="button"
-                onClick={handleRegisterClick}
-                className="flex items-center gap-1 text-xs font-bold text-emerald-600 hover:text-emerald-700 dark:text-emerald-400 transition"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white p-1 rounded-lg transition cursor-pointer"
+                aria-label="Clear search"
               >
-                <PlusCircle className="w-3.5 h-3.5" />
-                Register Hospital
+                <X className="w-3.5 h-3.5" />
               </button>
-            </div>
+            )}
+          </div>
+
+          {/* Quick Filter Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            {['All Campuses', 'Metro Hub', '24/7 Emergency'].map((filter) => {
+              const isActive = activeFilter === filter;
+              return (
+                <button
+                  key={filter}
+                  type="button"
+                  onClick={() => setActiveFilter(filter)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold transition cursor-pointer shrink-0 whitespace-nowrap ${
+                    isActive
+                      ? 'bg-emerald-600 text-white shadow-xs shadow-emerald-600/30'
+                      : 'bg-white/60 dark:bg-white/[0.05] hover:bg-slate-200 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-white/10'
+                  }`}
+                >
+                  {filter}
+                </button>
+              );
+            })}
           </div>
         </div>
+
+        {/* Floating Bento Hospital Cards List */}
+        <div 
+          className="overflow-y-auto hide-scrollbar p-3.5 sm:p-4 space-y-3 flex-1"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          {filteredHospitals.length === 0 ? (
+            <div className="text-center py-12 px-4">
+              <Activity className="w-9 h-9 text-slate-400 dark:text-slate-600 mx-auto mb-2.5 animate-pulse" />
+              <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                No branches matching "{searchQuery}"
+              </p>
+              <p className="text-xs text-slate-400 mt-1">
+                Check for spelling or try selecting "All Campuses"
+              </p>
+            </div>
+          ) : (
+            filteredHospitals.map((hospital) => {
+              const isSelected = (selectedHospital?._id && selectedHospital._id === hospital._id) || 
+                                 (selectedHospital?.hospitalCode && selectedHospital.hospitalCode === hospital.hospitalCode);
+              return (
+                <div
+                  key={hospital._id || hospital.hospitalCode}
+                  onClick={() => handleSelectHospital(hospital)}
+                  className={`group relative flex items-center justify-between p-3.5 sm:p-4 rounded-2xl border transition-all duration-300 cursor-pointer gap-3.5 ${
+                    isSelected 
+                      ? 'border-emerald-500 bg-emerald-50/80 dark:bg-emerald-500/[0.12] ring-1 ring-emerald-500/30 shadow-md shadow-emerald-500/10' 
+                      : 'border-slate-200/80 dark:border-white/10 bg-slate-50/50 dark:bg-white/[0.02] hover:border-emerald-500/50 hover:bg-white dark:hover:bg-white/[0.05] hover:shadow-sm'
+                  }`}
+                >
+                  <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                    {/* Left Hospital Squircle Icon */}
+                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl shrink-0 transition-transform group-hover:scale-105 ${
+                      isSelected 
+                        ? 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-600/30' 
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}>
+                      <Building2 className="w-5 h-5" />
+                    </div>
+
+                    {/* Center: Hospital Name + Unique ID Badge + Location */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h4 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base leading-tight truncate">
+                          {hospital.name || hospital.hospitalName}
+                        </h4>
+                        {hospital.hospitalCode && (
+                          <span className="apple-mono text-[9px] px-2 py-0.5 font-bold uppercase rounded-md bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/10 shrink-0">
+                            {hospital.hospitalCode}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        <MapPin className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                        <span className="truncate">{hospital.city || 'Central City'}{hospital.state ? `, ${hospital.state}` : ''}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: Selected Status Badge */}
+                  <div className="shrink-0 self-center">
+                    {isSelected ? (
+                      <span className="inline-flex items-center gap-1.5 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-500/30 px-3 py-1 rounded-full text-[11px] font-bold shadow-xs">
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <span>Selected</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-slate-500 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 transition border border-transparent group-hover:border-emerald-500/20">
+                        Select Campus
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Footer Banner - Register Hospital Option */}
+        <div className="p-4 bg-slate-50/80 dark:bg-white/[0.02] border-t border-slate-100 dark:border-white/10 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+            <span className="truncate">Hospital Administrator?</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRegisterClick}
+            className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 hover:text-emerald-500 dark:text-emerald-400 hover:underline transition cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Register Hospital</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <>
+      {!hideTrigger && (
+        <button
+          type="button"
+          onClick={() => {
+            if (isControlled && externalOnClose) {
+              // controlled toggle
+            } else {
+              setInternalOpen(true);
+            }
+          }}
+          className="h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 sm:px-2.5 transition text-left cursor-pointer group shrink-0 whitespace-nowrap"
+          title={`Selected: ${selectedHospital?.name || selectedHospital?.hospitalName || 'MediCare+ Central'}`}
+        >
+          <div className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-lg bg-emerald-600 text-white font-bold group-hover:scale-105 transition shrink-0 relative">
+            <Building2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+            <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-slate-900 animate-pulse" />
+          </div>
+          <div className="leading-tight hidden xs:block max-w-[90px] sm:max-w-[130px] md:max-w-[160px] truncate">
+            <div className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
+              {selectedHospital?.name || selectedHospital?.hospitalName || 'MediCare+ Central'}
+            </div>
+            <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-medium hidden sm:flex items-center gap-0.5 truncate mt-0.5">
+              <MapPin className="w-2.5 h-2.5 shrink-0" />
+              <span className="truncate">{selectedHospital?.city || 'Central Campus'}</span>
+            </div>
+          </div>
+          <ChevronDown className="w-3 h-3 text-slate-400 shrink-0 group-hover:translate-y-0.5 transition" />
+        </button>
       )}
+
+      {modalContent && createPortal(modalContent, document.body)}
     </>
   );
 }

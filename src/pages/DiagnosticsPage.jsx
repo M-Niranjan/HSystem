@@ -116,8 +116,8 @@ export default function DiagnosticsPage() {
       
       {/* Page Header */}
       <div className="text-left space-y-2">
-        <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">Diagnostics Wing</span>
-        <h2 className="text-3xl font-extrabold text-slate-900 dark:text-white">Lab Testing & Screenings</h2>
+        <span className="apple-eyebrow text-emerald-600 dark:text-emerald-400">Diagnostics Wing</span>
+        <h2 className="text-3xl font-extrabold font-heading tracking-tight text-slate-900 dark:text-white">Lab Testing &amp; Screenings</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl">
           Browse specialized procedures, inspect patient prep checklists, and reserve slot timings. Diagnostics results are securely dispatched to patient dashboard views.
         </p>

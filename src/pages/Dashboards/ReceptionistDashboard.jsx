@@ -183,12 +183,12 @@ export default function ReceptionistDashboard({ activeTab }) {
         {/* Beds Table */}
         <div className="lg:col-span-2 space-y-4">
           <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
-            <h3 className="text-sm font-black text-slate-800 dark:text-white uppercase tracking-wider">Rooms & Beds Directory</h3>
+            <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">Rooms & Beds Directory</h3>
             <span className="text-[9px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-extrabold text-slate-500 dark:text-slate-400">Staff Tracker</span>
           </div>
 
           <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto hide-scrollbar">
               <table className="w-full text-left text-xs divide-y divide-slate-100 dark:divide-slate-800">
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-400 dark:text-slate-500 uppercase text-[9px] font-black tracking-wider bg-slate-50/50 dark:bg-slate-800/40">

@@ -45,12 +45,20 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
   const dispatch = useDispatch();
   const { unifiedDashboard, loading } = useSelector(state => state.data);
   const { user } = useSelector(state => state.auth);
+  const { patientDashboardTab } = useSelector(state => state.medicare);
 
-  const [activeTab, setActiveTab] = useState(initialTab);
+  const [activeTab, setActiveTab] = useState(patientDashboardTab || initialTab);
   const [selectedHospitalFilter, setSelectedHospitalFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeModal, setActiveModal] = useState(null); // 'prescription' | 'labReport' | 'emergencyCard' | 'linkHospital' | 'consentModal'
   const [selectedDoc, setSelectedDoc] = useState(null);
+
+  // Sync activeTab whenever patientDashboardTab changes in Redux (e.g. from Footer or Drawer links)
+  useEffect(() => {
+    if (patientDashboardTab) {
+      setActiveTab(patientDashboardTab);
+    }
+  }, [patientDashboardTab]);
 
   // Link Hospital Form State
   const [linkForm, setLinkForm] = useState({
@@ -188,32 +196,32 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
   ];
 
   return (
-    <div className="w-full min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 py-6 px-4 sm:px-6 lg:px-8 text-left select-none transition-colors">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="w-full min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 py-4 sm:py-6 px-3.5 sm:px-6 lg:px-8 text-left select-none transition-colors overflow-x-hidden">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
 
         {/* 1. TOP GLOBAL PATIENT HEADER BANNER */}
-        <div className="bg-white dark:bg-gradient-to-r dark:from-slate-900/95 dark:via-slate-900/90 dark:to-emerald-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-sm dark:shadow-2xl relative overflow-hidden backdrop-blur-xl transition-colors">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative z-10">
+        <div className="bg-white dark:bg-gradient-to-r dark:from-slate-900/95 dark:via-slate-900/90 dark:to-emerald-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm dark:shadow-2xl relative overflow-hidden backdrop-blur-xl transition-colors">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5 relative z-10">
             
             {/* Identity & Avatar */}
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-2xl font-black shadow-lg shadow-emerald-500/20 shrink-0">
+            <div className="flex items-center gap-3.5 sm:gap-4">
+              <div className="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-xl sm:text-2xl font-black shadow-lg shadow-emerald-500/20 shrink-0">
                 {overview.fullName ? overview.fullName[0].toUpperCase() : 'P'}
               </div>
 
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">{overview.fullName}</h1>
-                  <span className="px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold flex items-center gap-1.5">
+              <div className="space-y-1 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                  <h1 className="text-lg sm:text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white truncate">{overview.fullName}</h1>
+                  <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 apple-mono text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>{overview.globalPatientId}</span>
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[11px] font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 apple-mono text-[10px] sm:text-[11px] font-bold shrink-0">
                     ABHA: {overview.identification?.number || '91-4521-8890-1234'} ✓
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-3">
+                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2 sm:gap-3">
                   <span>Age: <strong className="text-slate-800 dark:text-slate-200">{overview.age || 36} Yrs</strong> ({overview.gender})</span>
                   <span>•</span>
                   <span>Blood Group: <strong className="text-rose-600 dark:text-rose-400 font-bold">{overview.bloodGroup}</strong></span>
@@ -224,32 +232,32 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
             </div>
 
             {/* Quick Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-2 lg:pt-0">
               <button
                 type="button"
                 onClick={() => setActiveModal('emergencyCard')}
-                className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-sm"
+                className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-sm"
               >
-                <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
+                <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500 dark:text-rose-400" />
                 <span>Emergency Card</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveModal('linkHospital')}
-                className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-sm"
+                className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-sm"
               >
-                <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Link Another Hospital</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleRefresh}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+                className="p-1.5 sm:p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
                 title="Synchronize Records"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
             </div>
 
@@ -257,7 +265,7 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
           {/* Pending Consent Warning Banner if any */}
           {pendingConsents.length > 0 && (
-            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 p-2.5 rounded-xl border border-amber-200 dark:border-amber-500/20">
+            <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5 text-xs text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10 p-2.5 rounded-xl border border-amber-200 dark:border-amber-500/20">
               <div className="flex items-center gap-2">
                 <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>
@@ -267,7 +275,7 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('consents')}
-                className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition cursor-pointer shrink-0"
+                className="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition cursor-pointer shrink-0 self-end sm:self-auto"
               >
                 Review & Respond →
               </button>
@@ -276,10 +284,13 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
         </div>
 
         {/* 2. NAVIGATION BAR & HOSPITAL SCOPE FILTER */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
           
-          {/* Scrollable Nav Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 max-w-full">
+          {/* Scrollable Nav Tabs with Bulletproof Hidden Scrollbar */}
+          <div 
+            className="flex items-center gap-1.5 overflow-x-auto hide-scrollbar no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1 max-w-full -mx-3.5 px-3.5 sm:mx-0 sm:px-0"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          >
             {navTabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -288,7 +299,7 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-2 cursor-pointer ${
+                  className={`px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 sm:gap-2 cursor-pointer shrink-0 ${
                     isActive 
                       ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20' 
                       : tab.highlight
@@ -313,12 +324,12 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
           </div>
 
           {/* Hospital Filter Selector */}
-          <div className="flex items-center gap-2 shrink-0">
-            <Filter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+            <Filter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
             <select
               value={selectedHospitalFilter}
               onChange={(e) => setSelectedHospitalFilter(e.target.value)}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-500 cursor-pointer"
+              className="w-full sm:w-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="ALL">All Linked Hospitals ({linkedHospitals.length || 3})</option>
               {linkedHospitals.map(h => (
@@ -341,38 +352,38 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               
               <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm dark:shadow-lg space-y-2 transition-colors">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 apple-eyebrow">
                   <span>Linked Hospitals</span>
                   <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white">{linkedHospitals.length || 3} Network Centers</div>
+                <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">{linkedHospitals.length || 3} Network Centers</div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">All medical history connected</p>
               </div>
 
               <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm dark:shadow-lg space-y-2 transition-colors">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 apple-eyebrow">
                   <span>Active Medications</span>
                   <Pill className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                 </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white">{activeMedications.length} Active Prescriptions</div>
+                <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">{activeMedications.length} Active Prescriptions</div>
                 <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">Synchronized across doctors</p>
               </div>
 
               <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm dark:shadow-lg space-y-2 transition-colors">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 apple-eyebrow">
                   <span>Recent Consultations</span>
                   <History className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                 </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white">{medicalRecords.length} Consultations</div>
+                <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">{medicalRecords.length} Consultations</div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Last visit: {overview.lastConsultationDate}</p>
               </div>
 
               <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm dark:shadow-lg space-y-2 transition-colors">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
+                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 apple-eyebrow">
                   <span>Privacy & Sharing</span>
                   <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 </div>
-                <div className="text-2xl font-black text-slate-900 dark:text-white">{activeConsents.length} Active Consents</div>
+                <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">{activeConsents.length} Active Consents</div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Under your full control</p>
               </div>
 
@@ -421,7 +432,7 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
                   <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-200 dark:border-transparent">Current</span>
                 </div>
                 
-                <div className="space-y-2.5 max-h-60 overflow-y-auto custom-scrollbar pr-1">
+                <div className="space-y-2.5 max-h-60 overflow-y-auto hide-scrollbar pr-1">
                   {activeMedications.map((med, idx) => (
                     <div key={idx} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 space-y-1">
                       <div className="flex items-center justify-between">
@@ -602,7 +613,7 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
                     {/* Vitals row */}
                     {rec.vitals && (
-                      <div className="grid grid-cols-4 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800/80 text-xs">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 dark:bg-slate-950/60 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800/80 text-xs">
                         <div><span className="text-slate-500 dark:text-slate-400 text-[10px] block">Blood Pressure:</span> <strong className="text-slate-900 dark:text-white">{rec.vitals.bp}</strong></div>
                         <div><span className="text-slate-500 dark:text-slate-400 text-[10px] block">Heart Rate:</span> <strong className="text-emerald-600 dark:text-emerald-400">{rec.vitals.hr}</strong></div>
                         <div><span className="text-slate-500 dark:text-slate-400 text-[10px] block">SpO2:</span> <strong className="text-teal-600 dark:text-teal-400">{rec.vitals.spo2}</strong></div>
@@ -1180,8 +1191,8 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
       {/* 1. LINK ANOTHER HOSPITAL MODAL */}
       {activeModal === 'linkHospital' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#090e1a] border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-2xl text-left text-slate-900 dark:text-slate-100 transition-colors">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto hide-scrollbar rounded-3xl bg-white dark:bg-[#090e1a] border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-2xl text-left text-slate-900 dark:text-slate-100 transition-colors">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <Building2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -1249,8 +1260,8 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
       {/* 2. CONSENT APPROVAL MODAL */}
       {activeModal === 'consentModal' && selectedConsent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#090e1a] border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-2xl text-left text-slate-900 dark:text-slate-100 transition-colors">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto hide-scrollbar rounded-3xl bg-white dark:bg-[#090e1a] border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-2xl text-left text-slate-900 dark:text-slate-100 transition-colors">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <Share2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -1328,14 +1339,14 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
       {/* 3. DOWNLOADABLE PRESCRIPTION VIEWER */}
       {activeModal === 'prescription' && selectedDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-6 space-y-4 shadow-2xl text-left border border-slate-200 dark:border-slate-800 transition-colors">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto hide-scrollbar rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-5 sm:p-6 space-y-4 shadow-2xl text-left border border-slate-200 dark:border-slate-800 transition-colors">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="font-black text-lg text-emerald-800 dark:text-emerald-400">MediCare+ Official E-Prescription</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">{selectedDoc.hospitalName}</p>
               </div>
-              <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><XCircle className="w-5 h-5" /></button>
+              <button onClick={() => setActiveModal(null)} className="text-slate-400 hover:text-slate-700 dark:hover:white cursor-pointer"><XCircle className="w-5 h-5" /></button>
             </div>
 
             <div className="text-xs space-y-1 bg-slate-50 dark:bg-slate-950/80 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
@@ -1347,7 +1358,10 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
             <div className="space-y-2">
               <strong className="text-xs uppercase tracking-wider text-slate-600 dark:text-slate-400 block">Medications:</strong>
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <div 
+                className="overflow-x-auto hide-scrollbar no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden rounded-xl border border-slate-200 dark:border-slate-800"
+                style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              >
                 <table className="w-full text-xs text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-950/80 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
@@ -1391,8 +1405,8 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
       {/* 4. DOWNLOADABLE LAB REPORT VIEWER */}
       {activeModal === 'labReport' && selectedDoc && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-6 space-y-4 shadow-2xl text-left border border-slate-200 dark:border-slate-800 transition-colors">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto hide-scrollbar rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-5 sm:p-6 space-y-4 shadow-2xl text-left border border-slate-200 dark:border-slate-800 transition-colors">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="font-black text-lg text-teal-800 dark:text-teal-400">Certified Diagnostic Laboratory Report</h3>
@@ -1439,8 +1453,8 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
       {/* 5. EMERGENCY CARD MODAL */}
       {activeModal === 'emergencyCard' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-[#090e1a] border-2 border-rose-400 dark:border-rose-500/50 p-6 space-y-4 shadow-2xl text-left text-slate-900 dark:text-slate-100 transition-colors">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-3 sm:p-4">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto hide-scrollbar rounded-3xl bg-white dark:bg-[#090e1a] border-2 border-rose-400 dark:border-rose-500/50 p-5 sm:p-6 space-y-4 shadow-2xl text-left text-slate-900 dark:text-slate-100 transition-colors">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-rose-500 dark:text-rose-400" />

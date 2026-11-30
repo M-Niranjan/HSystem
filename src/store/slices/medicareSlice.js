@@ -310,6 +310,7 @@ const getInitialSavedHospital = () => {
 const initialState = {
   // Navigation / Custom Router State
   currentView: 'patient-home', // patient-home, doctor-profile, diagnostics, my-appointments, doctor-dashboard, admin-panel, super-admin-dashboard, hospital-registration
+  patientDashboardTab: 'overview',
   selectedDoctorId: null,
   selectedServiceId: null,
 
@@ -704,6 +705,10 @@ const medicareSlice = createSlice({
     setView: (state, action) => {
       state.currentView = action.payload;
     },
+    setPatientDashboardTab: (state, action) => {
+      state.patientDashboardTab = action.payload;
+      state.currentView = 'patient-dashboard';
+    },
     viewDoctorProfile: (state, action) => {
       state.selectedDoctorId = action.payload;
       state.currentView = 'doctor-profile';
@@ -800,6 +805,7 @@ const medicareSlice = createSlice({
 
 export const { 
   setView, 
+  setPatientDashboardTab,
   viewDoctorProfile, 
   viewServiceDetails, 
   clearBookingState, 

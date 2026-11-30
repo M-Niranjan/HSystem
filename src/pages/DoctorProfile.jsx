@@ -221,18 +221,18 @@ export default function DoctorProfile() {
                 </span>
               </div>
 
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">{doctor.name}</h2>
+              <h2 className="text-2xl sm:text-3xl font-black font-heading text-slate-900 dark:text-white tracking-tight">{doctor.name}</h2>
               
               <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs font-bold">
                 <Star className="w-4 h-4 text-amber-500 fill-current" />
-                <span className="text-slate-900 dark:text-white font-extrabold">{doctor.rating}</span>
-                <span className="text-slate-500 dark:text-slate-400 font-semibold">({doctor.reviewsCount || doctor.reviews?.length || 0} verified reviews)</span>
+                <span className="text-slate-900 dark:text-white font-extrabold tabular-nums">{doctor.rating}</span>
+                <span className="text-slate-500 dark:text-slate-400 font-semibold tabular-nums">({doctor.reviewsCount || doctor.reviews?.length || 0} verified reviews)</span>
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-4 text-xs">
                 <div>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Consulting Fee</p>
-                  <p className="text-base font-black text-teal-600 dark:text-teal-400 mt-0.5">₹{doctor.fees}.00</p>
+                  <p className="apple-eyebrow text-slate-400">Consulting Fee</p>
+                  <p className="text-base font-black font-heading tabular-nums text-teal-600 dark:text-teal-400 mt-0.5">₹{doctor.fees}.00</p>
                 </div>
                 <div>
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Clinic Location</p>
