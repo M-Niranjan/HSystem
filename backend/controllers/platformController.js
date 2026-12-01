@@ -6,6 +6,7 @@ import SubscriptionPlan from '../models/SubscriptionPlan.js';
 import User from '../models/User.js';
 import { DoctorProfile, MedicareAppointment } from '../models/MedicareEntities.js';
 import { Appointment } from '../models/HospitalEntities.js';
+import { sandboxDB } from './apiController.js';
 
 // --- Token Generator Helper ---
 const generatePlatformToken = (user) => {
@@ -158,35 +159,36 @@ export const getPlatformDashboard = async (req, res) => {
         activityLogs: platformActivityLogs.slice(0, 15)
       });
     } else {
-      // Sandbox fallback metrics
+      // Sandbox fallback metrics computed from shared sandboxDB
+      const all = sandboxDB.hospitals;
+      const activeHospitals = all.filter((h) => h.status === 'ACTIVE').length;
+      const pendingHospitals = all.filter((h) => h.status === 'PENDING').length;
+      const suspendedHospitals = all.filter((h) => h.status === 'SUSPENDED').length;
+      const rejectedHospitals = all.filter((h) => h.status === 'REJECTED').length;
+      const planRevenueMap = { BASIC: 99, PROFESSIONAL: 249, ENTERPRISE: 599 };
+      const monthlyRevenue = all
+        .filter((h) => h.status === 'ACTIVE')
+        .reduce((sum, h) => sum + (planRevenueMap[h.subscriptionPlan] || 99), 0);
+
       return res.json({
         kpis: {
-          totalHospitals: 2,
-          activeHospitals: 1,
-          pendingHospitals: 1,
-          suspendedHospitals: 0,
-          rejectedHospitals: 0,
-          totalUsers: 12,
-          totalDoctors: 6,
-          totalPatients: 3,
-          monthlyRevenue: 599,
-          annualProjectedRevenue: 7188
+          totalHospitals: all.length,
+          activeHospitals,
+          pendingHospitals,
+          suspendedHospitals,
+          rejectedHospitals,
+          totalUsers: sandboxDB.users.length,
+          totalDoctors: sandboxDB.users.filter((u) => u.role === 'doctor').length,
+          totalPatients: sandboxDB.users.filter((u) => u.role === 'patient').length,
+          monthlyRevenue,
+          annualProjectedRevenue: monthlyRevenue * 12
         },
-        subscriptionStats: [{ _id: 'ENTERPRISE', count: 1 }],
-        recentRegistrations: [
-          {
-            _id: 'hosp_default_1',
-            hospitalName: 'MediCare+ Central Hospital',
-            hospitalCode: 'MED-001',
-            slug: 'medicare-central',
-            city: 'Metro City',
-            status: 'ACTIVE',
-            subscriptionPlan: 'ENTERPRISE',
-            createdAt: new Date().toISOString(),
-            adminInfo: { fullName: 'Central Administrator', email: 'admin@medicare.com' }
-          }
-        ],
-        activityLogs: platformActivityLogs
+        subscriptionStats: ['BASIC', 'PROFESSIONAL', 'ENTERPRISE'].map((code) => ({
+          _id: code,
+          count: all.filter((h) => h.status === 'ACTIVE' && h.subscriptionPlan === code).length
+        })),
+        recentRegistrations: all.slice(0, 10),
+        activityLogs: platformActivityLogs.slice(0, 15)
       });
     }
   } catch (error) {
@@ -227,31 +229,21 @@ export const getHospitals = async (req, res) => {
         pages: Math.ceil(total / Number(limit))
       });
     } else {
-      // Sandbox fallback
-      const sample = [
-        {
-          _id: 'hosp_default_1',
-          hospitalName: 'MediCare+ Central Hospital',
-          hospitalCode: 'MED-001',
-          slug: 'medicare-central',
-          email: 'contact@medicare.com',
-          phone: '+1-555-MEDICARE',
-          address: '100 Medical Center Blvd',
-          city: 'Metro City',
-          state: 'Central',
-          country: 'India',
-          postalCode: '110001',
-          registrationNumber: 'MED-REG-2026-001',
-          hospitalType: 'Multispecialty Hospital',
-          logo: '/hospital_default.png',
-          status: 'ACTIVE',
-          subscriptionPlan: 'ENTERPRISE',
-          subscriptionStatus: 'ACTIVE',
-          createdAt: new Date().toISOString(),
-          adminInfo: { fullName: 'Central Administrator', email: 'admin@medicare.com' }
+      // Sandbox fallback from shared sandboxDB
+      const filtered = sandboxDB.hospitals.filter((h) => {
+        if (status && status !== 'ALL' && h.status !== status.toUpperCase()) return false;
+        if (search) {
+          const s = search.toLowerCase();
+          return (
+            (h.hospitalName || '').toLowerCase().includes(s) ||
+            (h.hospitalCode || '').toLowerCase().includes(s) ||
+            (h.city || '').toLowerCase().includes(s) ||
+            (h.email || '').toLowerCase().includes(s)
+          );
         }
-      ];
-      return res.json({ hospitals: sample, total: 1, page: 1, pages: 1 });
+        return true;
+      });
+      return res.json({ hospitals: filtered, total: filtered.length, page: 1, pages: 1 });
     }
   } catch (error) {
     console.error('Get Hospitals Error:', error);
@@ -286,16 +278,9 @@ export const getHospitalById = async (req, res) => {
         }
       });
     } else {
+      const hosp = sandboxDB.hospitals.find((h) => h._id === id) || sandboxDB.hospitals[0];
       return res.json({
-        hospital: {
-          _id: id,
-          hospitalName: 'MediCare+ Central Hospital',
-          hospitalCode: 'MED-001',
-          slug: 'medicare-central',
-          city: 'Metro City',
-          status: 'ACTIVE',
-          subscriptionPlan: 'ENTERPRISE'
-        },
+        hospital: hosp,
         stats: { doctorsCount: 6, staffCount: 4, appointmentsCount: 15 }
       });
     }
@@ -336,7 +321,21 @@ export const approveHospital = async (req, res) => {
         hospital 
       });
     } else {
-      return res.json({ message: 'Hospital approved successfully (sandbox mode)' });
+      const hosp = sandboxDB.hospitals.find((h) => h._id === id);
+      if (!hosp) return res.status(404).json({ message: 'Hospital not found' });
+      hosp.status = 'ACTIVE';
+      hosp.statusReason = 'Approved by Platform Super Administrator';
+      hosp.subscriptionStatus = 'ACTIVE';
+      if (hosp.adminInfo?.email) {
+        sandboxDB.users.forEach((u) => {
+          if (u.email?.toLowerCase() === hosp.adminInfo.email.toLowerCase()) {
+            u.status = 'active';
+            u.hospitalId = hosp._id;
+          }
+        });
+      }
+      logPlatformActivity('Hospital Approved', `${hosp.hospitalName} (${hosp.hospitalCode})`, req.user?.fullName);
+      return res.json({ message: `Hospital '${hosp.hospitalName}' approved and activated successfully.`, hospital: hosp });
     }
   } catch (error) {
     console.error('Approve Hospital Error:', error);
@@ -375,7 +374,19 @@ export const rejectHospital = async (req, res) => {
         hospital 
       });
     } else {
-      return res.json({ message: 'Hospital application rejected (sandbox mode)' });
+      const hosp = sandboxDB.hospitals.find((h) => h._id === id);
+      if (!hosp) return res.status(404).json({ message: 'Hospital not found' });
+      hosp.status = 'REJECTED';
+      hosp.statusReason = reason || 'Application did not meet accreditation criteria.';
+      if (hosp.adminInfo?.email) {
+        sandboxDB.users.forEach((u) => {
+          if (u.email?.toLowerCase() === hosp.adminInfo.email.toLowerCase()) {
+            u.status = 'disabled';
+          }
+        });
+      }
+      logPlatformActivity('Hospital Rejected', `${hosp.hospitalName}`, req.user?.fullName);
+      return res.json({ message: `Hospital '${hosp.hospitalName}' rejected.`, hospital: hosp });
     }
   } catch (error) {
     console.error('Reject Hospital Error:', error);
@@ -423,7 +434,19 @@ export const updateHospitalStatus = async (req, res) => {
         hospital 
       });
     } else {
-      return res.json({ message: `Hospital status updated to ${status} (sandbox mode)` });
+      const hosp = sandboxDB.hospitals.find((h) => h._id === id);
+      if (!hosp) return res.status(404).json({ message: 'Hospital not found' });
+      hosp.status = status;
+      hosp.statusReason = reason || `Status set to ${status} by Platform Super Administrator`;
+      if (hosp.adminInfo?.email) {
+        sandboxDB.users.forEach((u) => {
+          if (u.email?.toLowerCase() === hosp.adminInfo.email.toLowerCase()) {
+            u.status = status === 'ACTIVE' ? 'active' : status === 'SUSPENDED' ? 'suspended' : 'pending';
+          }
+        });
+      }
+      logPlatformActivity(`Hospital ${status}`, `${hosp.hospitalName} (${hosp.hospitalCode})`, req.user?.fullName);
+      return res.json({ message: `Hospital '${hosp.hospitalName}' status updated to ${status}.`, hospital: hosp });
     }
   } catch (error) {
     console.error('Update Hospital Status Error:', error);
@@ -480,7 +503,12 @@ export const updateHospitalSubscription = async (req, res) => {
         hospital 
       });
     } else {
-      return res.json({ message: 'Hospital subscription updated (sandbox mode)' });
+      const hosp = sandboxDB.hospitals.find((h) => h._id === id);
+      if (!hosp) return res.status(404).json({ message: 'Hospital not found' });
+      if (subscriptionPlan) hosp.subscriptionPlan = subscriptionPlan;
+      if (subscriptionStatus) hosp.subscriptionStatus = subscriptionStatus;
+      logPlatformActivity('Subscription Updated', `${hosp.hospitalName} -> Plan: ${hosp.subscriptionPlan}`, req.user?.fullName);
+      return res.json({ message: `Subscription for '${hosp.hospitalName}' updated to ${hosp.subscriptionPlan}.`, hospital: hosp });
     }
   } catch (error) {
     console.error('Update Hospital Subscription Error:', error);

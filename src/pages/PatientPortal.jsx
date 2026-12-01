@@ -1,14 +1,90 @@
 import React, { useEffect, useState, useRef, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import axios from 'axios';
 import { 
   fetchDoctorsThunk, 
   fetchServicesThunk, 
   viewDoctorProfile, 
   setView, 
-  viewServiceDetails 
+  viewServiceDetails,
+  triggerToast
 } from '../store/slices/medicareSlice';
 import InfiniteMarquee from '../components/InfiniteMarquee';
-import { Search, Stethoscope, PhoneCall, CalendarCheck, Calendar, Star, Send, ShieldCheck, Heart, User, CheckCircle2, Building2, MapPin, X, ChevronDown, Check, Filter } from 'lucide-react';
+import { Search, Stethoscope, PhoneCall, CalendarCheck, Calendar, Star, Send, ShieldCheck, Heart, User, CheckCircle2, Building2, MapPin, X, ChevronDown, Check, Filter, Mail, MessageCircle, Inbox, Copy, ExternalLink, AlertCircle, Share2, Loader2 } from 'lucide-react';
+import { addNotification } from '../utils/notifications';
+import { getApiUrl } from '../utils/api';
+
+const API_URL = getApiUrl();
+
+const HERO_DOCTORS = [
+  {
+    src: "/doctor_shalini_sharma.jpg",
+    name: "Dr. Shalini Sharma",
+    specialty: "Cardiology"
+  },
+  {
+    src: "/doctor_rajesh_malhotra.jpg",
+    name: "Dr. Rajesh Malhotra",
+    specialty: "Neurology"
+  },
+  {
+    src: "/doctor_ananya_sen.jpg",
+    name: "Dr. Ananya Sen",
+    specialty: "Pediatrics"
+  },
+  {
+    src: "/doctor_amit_verma.jpg",
+    name: "Dr. Amit Verma",
+    specialty: "General Physician"
+  },
+  {
+    src: "/doctor_divya_patel.jpg",
+    name: "Dr. Divya Patel",
+    specialty: "Gynecology"
+  },
+  {
+    src: "/doctor_sanjay_gupta.jpg",
+    name: "Dr. Sanjay Gupta",
+    specialty: "Dermatology"
+  }
+];
+
+const BASE_SPECIALTIES = [
+  'Cardiology',
+  'Neurology',
+  'Pediatrics',
+  'General Physician',
+  'Gynecology',
+  'Dermatology',
+  'Orthopedics'
+];
+
+// Helper function to resolve real-life doctor photo
+const getDoctorPhoto = (doc) => {
+  if (!doc) return '/doctor_male_default.jpg';
+  const name = (doc.name || '').toLowerCase();
+
+  // Support data URLs, blob URLs, or valid local assets
+  if (doc.image && (doc.image.startsWith('data:image/') || doc.image.startsWith('blob:') || (!doc.image.includes('unsplash.com') && !doc.image.startsWith('http')))) {
+    if (doc.image === '/doctor_default.jpg') {
+      return doc.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+    }
+    return doc.image;
+  }
+
+  if (name.includes('shalini') || name.includes('sharma')) return '/doctor_shalini_sharma.jpg';
+  if (name.includes('rajesh') || name.includes('malhotra')) return '/doctor_rajesh_malhotra.jpg';
+  if (name.includes('ananya') || name.includes('sen')) return '/doctor_ananya_sen.jpg';
+  if (name.includes('amit') || name.includes('verma')) return '/doctor_amit_verma.jpg';
+  if (name.includes('divya') || name.includes('patel')) return '/doctor_divya_patel.jpg';
+  if (name.includes('sanjay') || name.includes('gupta')) return '/doctor_sanjay_gupta.jpg';
+
+  if (doc.gender === 'Female') return '/doctor_female_default.jpg';
+  if (doc.gender === 'Male') return '/doctor_male_default.jpg';
+
+  const femaleHints = ['mrs', 'ms', 'miss', 'dr. shalini', 'dr. ananya', 'dr. divya', 'priya', 'pooja', 'sneha', 'neha', 'anita', 'sunita', 'kavita', 'deepa', 'swati', 'sarah', 'emily', 'jessica', 'maria', 'elizabeth', 'rachel', 'lisa', 'laura', 'anna'];
+  return femaleHints.some(h => name.includes(h)) ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+};
 
 export default function PatientPortal() {
   const dispatch = useDispatch();
@@ -25,98 +101,93 @@ export default function PatientPortal() {
   // Contact Form State
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
+  const [contactRecipientEmail, setContactRecipientEmail] = useState('');
   const [contactMsg, setContactMsg] = useState('');
   const [contactDoctor, setContactDoctor] = useState('');
-
-  // Hero Image Carousel Setup
-  const heroDoctors = [
-    {
-      src: "/doctor_shalini_sharma.jpg",
-      name: "Dr. Shalini Sharma",
-      specialty: "Cardiology"
-    },
-    {
-      src: "/doctor_rajesh_malhotra.jpg",
-      name: "Dr. Rajesh Malhotra",
-      specialty: "Neurology"
-    },
-    {
-      src: "/doctor_ananya_sen.jpg",
-      name: "Dr. Ananya Sen",
-      specialty: "Pediatrics"
-    },
-    {
-      src: "/doctor_amit_verma.jpg",
-      name: "Dr. Amit Verma",
-      specialty: "General Physician"
-    },
-    {
-      src: "/doctor_divya_patel.jpg",
-      name: "Dr. Divya Patel",
-      specialty: "Gynecology"
-    },
-    {
-      src: "/doctor_sanjay_gupta.jpg",
-      name: "Dr. Sanjay Gupta",
-      specialty: "Dermatology"
-    }
-  ];
+  const [contactChannel, setContactChannel] = useState('whatsapp'); // 'whatsapp' | 'email' | 'query'
+  const [contactError, setContactError] = useState('');
+  const [sendingContact, setSendingContact] = useState(false);
+  const [lastSentInquiry, setLastSentInquiry] = useState(null);
+  const [isPractitionerOpen, setIsPractitionerOpen] = useState(false);
+  const [practitionerSearch, setPractitionerSearch] = useState('');
+  const practitionerRef = useRef(null);
 
   const [heroIndex, setHeroIndex] = useState(0);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setHeroIndex((prev) => (prev + 1) % heroDoctors.length);
-    }, 1500); // Transitions every 1.5s
-    return () => clearInterval(timer);
-  }, []);
+  const [isHeroTransitioning, setIsHeroTransitioning] = useState(true);
 
   useEffect(() => {
     dispatch(fetchDoctorsThunk(selectedHospital?._id));
     dispatch(fetchServicesThunk(selectedHospital?._id));
   }, [dispatch, selectedHospital]);
 
-  // Helper function to resolve real-life doctor photo
-  const getDoctorPhoto = (doc) => {
-    if (!doc) return '/doctor_male_default.jpg';
-    const name = (doc.name || '').toLowerCase();
-    
-    // Support data URLs, blob URLs, or valid local assets
-    if (doc.image && (doc.image.startsWith('data:image/') || doc.image.startsWith('blob:') || (!doc.image.includes('unsplash.com') && !doc.image.startsWith('http')))) {
-      if (doc.image === '/doctor_default.jpg') {
-        return doc.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
-      }
-      return doc.image;
+  // Build Hero Carousel dynamically from all active doctors (including admin-added photos), falling back to HERO_DOCTORS
+  const heroDoctors = useMemo(() => {
+    if (Array.isArray(doctors) && doctors.length > 0) {
+      return doctors.map((doc) => ({
+        id: doc._id || doc.id || doc.email || doc.name,
+        src: getDoctorPhoto(doc),
+        name: doc.name || 'Medical Specialist',
+        specialty: doc.specialty || doc.specialization || 'Specialist',
+        gender: doc.gender
+      }));
     }
+    return HERO_DOCTORS;
+  }, [doctors]);
 
-    if (name.includes('shalini') || name.includes('sharma')) return '/doctor_shalini_sharma.jpg';
-    if (name.includes('rajesh') || name.includes('malhotra')) return '/doctor_rajesh_malhotra.jpg';
-    if (name.includes('ananya') || name.includes('sen')) return '/doctor_ananya_sen.jpg';
-    if (name.includes('amit') || name.includes('verma')) return '/doctor_amit_verma.jpg';
-    if (name.includes('divya') || name.includes('patel')) return '/doctor_divya_patel.jpg';
-    if (name.includes('sanjay') || name.includes('gupta')) return '/doctor_sanjay_gupta.jpg';
+  // Append a clone of the first slide at the end so sliding moves continuously forward without rewinding backward
+  const heroSlides = useMemo(() => {
+    if (heroDoctors.length <= 1) return heroDoctors;
+    return [...heroDoctors, heroDoctors[0]];
+  }, [heroDoctors]);
 
-    if (doc.gender === 'Female') return '/doctor_female_default.jpg';
-    if (doc.gender === 'Male') return '/doctor_male_default.jpg';
+  useEffect(() => {
+    if (heroDoctors.length <= 1) return undefined;
+    let resetTimerId = null;
+    const intervalId = setInterval(() => {
+      setIsHeroTransitioning(true);
+      setHeroIndex((prev) => {
+        const next = prev >= heroDoctors.length ? 0 : prev + 1;
+        if (next === heroDoctors.length) {
+          if (resetTimerId) clearTimeout(resetTimerId);
+          resetTimerId = setTimeout(() => {
+            setIsHeroTransitioning(false);
+            setHeroIndex(0);
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                setIsHeroTransitioning(true);
+              });
+            });
+          }, 730);
+        }
+        return next;
+      });
+    }, 2200);
+    return () => {
+      clearInterval(intervalId);
+      if (resetTimerId) clearTimeout(resetTimerId);
+    };
+  }, [heroDoctors.length]);
 
-    const femaleHints = ['mrs', 'ms', 'miss', 'dr. shalini', 'dr. ananya', 'dr. divya', 'priya', 'pooja', 'sneha', 'neha', 'anita', 'sunita', 'kavita', 'deepa', 'swati', 'sarah', 'emily', 'jessica', 'maria', 'elizabeth', 'rachel', 'lisa', 'laura', 'anna'];
-    return femaleHints.some(h => name.includes(h)) ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+  const handleHeroTransitionEnd = () => {
+    if (heroDoctors.length > 1 && heroIndex >= heroDoctors.length) {
+      setIsHeroTransitioning(false);
+      setHeroIndex(0);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setIsHeroTransitioning(true);
+        });
+      });
+    }
   };
 
-  // Base supported medical specialties in MediCare+ Hospital System
-  const baseSpecialties = [
-    'Cardiology',
-    'Neurology',
-    'Pediatrics',
-    'General Physician',
-    'Gynecology',
-    'Dermatology',
-    'Orthopedics'
-  ];
+  const maxSlideIndex = heroSlides.length > 1 ? heroSlides.length - 1 : 0;
+  const safeSlideIndex = Math.min(heroIndex, maxSlideIndex);
+  const activeHeroIndex = heroDoctors.length > 0 ? safeSlideIndex % heroDoctors.length : 0;
+  const activeHeroDoctor = heroDoctors[activeHeroIndex] || HERO_DOCTORS[0];
 
   // Dynamically merge all specialties from live doctor records and registered facilities
   const availableSpecialties = useMemo(() => {
-    const set = new Set(baseSpecialties);
+    const set = new Set(BASE_SPECIALTIES);
     (doctors || []).forEach(doc => {
       const spec = doc?.specialty || doc?.specialization;
       if (spec) {
@@ -178,6 +249,42 @@ export default function PatientPortal() {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isDropdownOpen]);
+
+  // Close practitioner dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isPractitionerOpen) return;
+    const handleOutside = (e) => {
+      if (practitionerRef.current && !practitionerRef.current.contains(e.target)) {
+        setIsPractitionerOpen(false);
+      }
+    };
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setIsPractitionerOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('touchstart', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('touchstart', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isPractitionerOpen]);
+
+  const selectedPractitionerObj = useMemo(
+    () => (doctors || []).find((d) => d?.name === contactDoctor) || null,
+    [doctors, contactDoctor]
+  );
+
+  const filteredPractitioners = useMemo(() => {
+    const q = practitionerSearch.trim().toLowerCase();
+    if (!q) return doctors || [];
+    return (doctors || []).filter((d) => {
+      const name = (d?.name || '').toLowerCase();
+      const spec = (d?.specialty || d?.specialization || '').toLowerCase();
+      return name.includes(q) || spec.includes(q);
+    });
+  }, [doctors, practitionerSearch]);
 
   const handleSelectSpecialty = (spec) => {
     setSelectedSpecialty(spec);
@@ -250,26 +357,195 @@ export default function PatientPortal() {
     }, 50);
   };
 
-  const handleContactSubmit = (e) => {
+  const handleContactSubmit = async (e) => {
     e.preventDefault();
-    if (!contactName || !contactMsg) {
-      alert('Please fill out your Name and Message.');
+    const trimmedName = contactName.trim();
+    const trimmedEmail = contactEmail.trim();
+    const trimmedMsg = contactMsg.trim();
+
+    if (!trimmedName || !trimmedMsg) {
+      setContactError('Please fill out both your Name and Message.');
+      dispatch(triggerToast('Please fill out your Name and Message.', 'warning'));
       return;
     }
 
-    // Generate Pre-filled Web WhatsApp URL
-    const supportPhone = '15550198000'; // Demo WhatsApp Business number
-    const baseText = `*MediCare+ Patient Inquiry*\n--------------------\n👤 *Patient:* ${contactName}\n📧 *Email:* ${contactEmail || 'N/A'}\n👨‍⚕️ *Target Doctor:* ${contactDoctor || 'General Support'}\n💬 *Inquiry:* ${contactMsg}`;
-    const waUrl = `https://wa.me/${supportPhone}?text=${encodeURIComponent(baseText)}`;
-    
-    // Open in new tab
-    window.open(waUrl, '_blank');
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setContactError('Please enter a valid reply email address or leave it blank.');
+      return;
+    }
 
-    // Reset Form
+    const hospitalName = selectedHospital?.name || 'MediCare+ Central Hospital';
+    const targetDoctorName = selectedPractitionerObj?.name || contactDoctor || 'General Support Desk';
+    const defaultRecipient =
+      selectedPractitionerObj?.email ||
+      selectedHospital?.email ||
+      selectedHospital?.contactEmail ||
+      'support@medicareplus.health';
+    const targetEmail = contactRecipientEmail.trim() || defaultRecipient;
+
+    if (contactChannel === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(targetEmail)) {
+      setContactError('Please enter a valid recipient (To) email address.');
+      return;
+    }
+
+    setContactError('');
+
+    const rawPhone = String(selectedPractitionerObj?.phone || selectedHospital?.phone || '918004529000').replace(/\D/g, '');
+    const supportPhone = rawPhone.length >= 10 ? rawPhone : '918004529000';
+    const inquiryId = `INQ-${Date.now().toString().slice(-6)}`;
+
+    const plainText = [
+      `MediCare+ Patient Inquiry (${inquiryId})`,
+      `Hospital: ${hospitalName}`,
+      `From: ${trimmedName}`,
+      `Reply Email: ${trimmedEmail || 'Not provided'}`,
+      `To: ${targetDoctorName} (${targetEmail})`,
+      `Message: ${trimmedMsg}`
+    ].join('\n');
+
+    const waText = `*MediCare+ Patient Inquiry (${inquiryId})*\n--------------------\n🏥 *Hospital:* ${hospitalName}\n👤 *From:* ${trimmedName}\n📧 *Email:* ${trimmedEmail || 'N/A'}\n👨‍⚕️ *To:* ${targetDoctorName}\n💬 *Inquiry:* ${trimmedMsg}`;
+    const waUrl = `https://wa.me/${supportPhone}?text=${encodeURIComponent(waText)}`;
+    const mailSubject = `MediCare+ Message [${inquiryId}] - ${targetDoctorName}`;
+    const mailtoUrl = `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(plainText)}`;
+    const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetEmail)}&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(plainText)}`;
+
+    // Open WhatsApp synchronously in user-gesture handler to avoid pop-up blocking
+    let waOpened = false;
+    if (contactChannel === 'whatsapp') {
+      waOpened = Boolean(window.open(waUrl, '_blank', 'noopener,noreferrer'));
+    }
+
+    let emailDelivered = false;
+    let deliveryNote;
+    setSendingContact(true);
+
+    try {
+      const token = localStorage.getItem('sh_token');
+      const res = await axios.post(
+        `${API_URL}/messages/send`,
+        {
+          inquiryCode: inquiryId,
+          senderName: trimmedName,
+          senderEmail: trimmedEmail,
+          recipientName: targetDoctorName,
+          recipientEmail: targetEmail,
+          subject: mailSubject,
+          message: trimmedMsg,
+          channel: contactChannel,
+          hospitalId: selectedHospital?._id || null,
+          hospitalName
+        },
+        {
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(selectedHospital?._id ? { 'x-hospital-id': selectedHospital._id } : {})
+          }
+        }
+      );
+      emailDelivered = Boolean(res.data?.emailDelivered);
+      deliveryNote = res.data?.deliveryNote || '';
+    } catch {
+      deliveryNote =
+        contactChannel === 'email'
+          ? 'Saved locally & prepared draft. Tap Send via Gmail Web or Mail App below to send externally.'
+          : 'Saved locally & logged in Notifications.';
+    } finally {
+      setSendingContact(false);
+    }
+
+    const record = {
+      id: inquiryId,
+      channel: contactChannel,
+      name: trimmedName,
+      email: trimmedEmail,
+      doctor: targetDoctorName,
+      hospital: hospitalName,
+      targetEmail,
+      supportPhone,
+      message: trimmedMsg,
+      plainText,
+      waUrl,
+      mailtoUrl,
+      gmailComposeUrl,
+      emailDelivered,
+      deliveryNote,
+      createdAt: new Date().toISOString()
+    };
+
+    try {
+      const existing = JSON.parse(localStorage.getItem('medicare_inquiries') || '[]');
+      const next = [record, ...(Array.isArray(existing) ? existing : [])].slice(0, 50);
+      localStorage.setItem('medicare_inquiries', JSON.stringify(next));
+    } catch {
+      // Ignore storage quota issues
+    }
+
+    const channelLabel =
+      contactChannel === 'email' ? 'Email Desk' : contactChannel === 'query' ? 'Direct In-App Query' : 'WhatsApp';
+
+    addNotification({
+      title: emailDelivered ? `Email Delivered (${inquiryId})` : `Message Logged (${inquiryId})`,
+      message: emailDelivered
+        ? `Real email sent to ${targetEmail}.`
+        : `Saved for ${targetDoctorName} (${targetEmail}) via ${channelLabel}.`,
+      type: 'success',
+      channel: channelLabel
+    });
+
+    if (contactChannel === 'whatsapp') {
+      dispatch(
+        triggerToast(
+          waOpened
+            ? `WhatsApp inquiry (${inquiryId}) opened and saved.`
+            : `Inquiry (${inquiryId}) saved! Tap Open WhatsApp below.`,
+          'success'
+        )
+      );
+    } else if (contactChannel === 'email') {
+      dispatch(
+        triggerToast(
+          emailDelivered
+            ? `Email delivered directly to ${targetEmail}!`
+            : `Message saved! Tap Send via Gmail Web or Mail App below to email ${targetEmail}.`,
+          'success'
+        )
+      );
+    } else {
+      dispatch(triggerToast(`Direct query (${inquiryId}) delivered to ${hospitalName} inbox.`, 'success'));
+    }
+
+    setLastSentInquiry(record);
     setContactName('');
     setContactEmail('');
+    setContactRecipientEmail('');
     setContactMsg('');
     setContactDoctor('');
+  };
+
+  const handleCopyLastInquiry = async () => {
+    if (!lastSentInquiry?.plainText) return;
+    try {
+      await navigator.clipboard.writeText(lastSentInquiry.plainText);
+      dispatch(triggerToast('Inquiry details copied to clipboard.', 'success'));
+    } catch {
+      dispatch(triggerToast('Unable to copy automatically — please copy from Gmail or WhatsApp.', 'info'));
+    }
+  };
+
+  const handleShareLastInquiry = async () => {
+    if (!lastSentInquiry?.plainText) return;
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: `MediCare+ Message (${lastSentInquiry.id})`,
+          text: lastSentInquiry.plainText
+        });
+        return;
+      } catch {
+        // User cancelled share sheet
+      }
+    }
+    handleCopyLastInquiry();
   };
 
   return (
@@ -312,11 +588,11 @@ export default function PatientPortal() {
               </button>
               
               <a
-                href="tel:+15550198"
+                href={`tel:${String(selectedHospital?.phone || '18004529000').replace(/[^\d+]/g, '')}`}
                 className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/40 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold py-3.5 px-6 text-xs transition cursor-pointer shadow-xs"
               >
                 <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>Emergency Call: 911</span>
+                <span>Helpline: {selectedHospital?.phone || '1800-452-9000'}</span>
               </a>
             </div>
 
@@ -341,27 +617,35 @@ export default function PatientPortal() {
             <div className="absolute inset-0 bg-emerald-500/10 rounded-full blur-3xl filter -z-10 w-72 h-72 m-auto"></div>
             
             <div className="w-full max-w-sm h-[320px] md:h-[400px] overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700/60 shadow-xl dark:shadow-2xl relative">
-              {/* Sliding Container */}
+              {/* Continuous Forward Sliding Container (infinite loop without rewinding back) */}
               <div 
-                className="flex h-full w-full transition-transform duration-700 ease-out" 
-                style={{ transform: `translateX(-${heroIndex * 100}%)` }}
+                onTransitionEnd={handleHeroTransitionEnd}
+                className={`flex h-full w-full ${
+                  isHeroTransitioning ? 'transition-transform duration-700 ease-out' : ''
+                }`}
+                style={{ transform: `translateX(-${safeSlideIndex * 100}%)` }}
               >
-                {heroDoctors.map((doc, idx) => (
+                {heroSlides.map((doc, idx) => (
                   <img
-                    key={idx}
+                    key={`${doc.id || doc.name}-${idx}`}
                     src={doc.src}
                     alt={doc.name}
                     onError={(e) => {
-                      e.currentTarget.src = '/doctor_default.jpg';
+                      e.currentTarget.src = doc.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
                     }}
-                    className="w-full h-full object-cover shrink-0 hover:scale-105 transition duration-500"
+                    className="w-full h-full object-cover object-top shrink-0 hover:scale-105 transition duration-500"
                   />
                 ))}
               </div>
 
+              {/* Active Doctor Name Pill */}
+              <div className="hidden sm:block max-w-[46%] truncate absolute top-4 left-4 z-10 bg-white/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-bold text-slate-800 dark:text-slate-100 shadow-sm">
+                {activeHeroDoctor.name}
+              </div>
+
               {/* Doctor Specialty Pill */}
-              <div className="absolute top-4 right-4 z-10 bg-white/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[9px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest shadow-sm">
-                {heroDoctors[heroIndex].specialty}
+              <div className="max-w-[46%] truncate absolute top-4 right-4 z-10 bg-white/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[9px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest shadow-sm">
+                {activeHeroDoctor.specialty}
               </div>
 
               {/* 10K+ Recovered Badge - Repositioned inside bottom-left of the container */}
@@ -703,7 +987,7 @@ export default function PatientPortal() {
       </section>
 
       {/* 4. DIAGNOSTICS SERVICES PREVIEW */}
-      <section className="bg-white/30 dark:bg-slate-900/40 backdrop-blur-md border-y border-slate-200/50 dark:border-slate-800 py-16">
+      <section id="home-services-preview" className="bg-white/30 dark:bg-slate-900/40 backdrop-blur-md border-y border-slate-200/50 dark:border-slate-800 py-16 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div className="text-left space-y-2">
@@ -823,28 +1107,65 @@ export default function PatientPortal() {
             </div>
             <h3 className="text-2xl font-bold text-slate-900 dark:text-white">Have Inquiries?</h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-              Fill out this quick form, and we will package your input to construct a Web WhatsApp message shortcut. Click send to establish immediate contact with our support desk.
+              Send your query directly to a specialist or the hospital help desk via WhatsApp, your Mail app, or an in-app query receipt tracked in Notifications.
             </p>
             <div className="space-y-2 pt-2 text-xs text-slate-600 dark:text-slate-400">
               <p className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                Instant WhatsApp API message assembly.
+                Instant WhatsApp, Email, or In-App Query routing.
               </p>
               <p className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                Auto-form reset on dispatch.
+                Saved locally with one-tap fallback links &amp; notification alerts.
               </p>
             </div>
           </div>
 
           <div className="md:w-1/2 w-full">
             <form onSubmit={handleContactSubmit} className="space-y-3.5 text-left">
+              {/* Delivery Channel Selector */}
+              <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#F8FAFC] dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                {[
+                  { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+                  { id: 'email', label: 'Email Desk', icon: Mail },
+                  { id: 'query', label: 'In-App Query', icon: Inbox }
+                ].map((opt) => {
+                  const Icon = opt.icon;
+                  const active = contactChannel === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setContactChannel(opt.id)}
+                      className={`py-2 px-2 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                        active
+                          ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/20'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {contactError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center gap-2 text-[11px] font-semibold text-rose-600 dark:text-rose-300">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{contactError}</span>
+                </div>
+              )}
+
               <div>
                 <input
                   type="text"
                   required
                   value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
+                  onChange={(e) => {
+                    setContactName(e.target.value);
+                    if (contactError) setContactError('');
+                  }}
                   placeholder="Your Name *"
                   className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
                 />
@@ -860,18 +1181,203 @@ export default function PatientPortal() {
                 />
               </div>
 
-              <div>
-                <select
-                  value={contactDoctor}
-                  onChange={(e) => setContactDoctor(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition cursor-pointer"
+              {/* Unique Apple Glassmorphism Practitioner Picker */}
+              <div className="relative" ref={practitionerRef}>
+                <button
+                  type="button"
+                  onClick={() => setIsPractitionerOpen((prev) => !prev)}
+                  className={`w-full px-3.5 py-2.5 rounded-2xl border backdrop-blur-xl flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer ${
+                    isPractitionerOpen
+                      ? 'bg-white dark:bg-[#0e1526] border-emerald-500/60 ring-2 ring-emerald-500/20 shadow-lg shadow-emerald-500/10'
+                      : 'bg-[#F8FAFC] dark:bg-slate-900/90 border-slate-200 dark:border-white/10 hover:border-emerald-500/40'
+                  }`}
+                  aria-expanded={isPractitionerOpen}
+                  aria-haspopup="listbox"
                 >
-                  <option value="">Choose Practitioner (Optional)</option>
-                  {doctors.map(d => (
-                    <option key={d._id || d.id} value={d.name}>{d.name} ({d.specialty})</option>
-                  ))}
-                </select>
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    {selectedPractitionerObj ? (
+                      <>
+                        <img
+                          src={getDoctorPhoto(selectedPractitionerObj)}
+                          alt={selectedPractitionerObj.name}
+                          onError={(e) => {
+                            e.currentTarget.src = '/doctor_male_default.jpg';
+                          }}
+                          className="w-7 h-7 rounded-full object-cover ring-1 ring-emerald-500/40 shrink-0"
+                        />
+                        <div className="min-w-0 flex items-center gap-2">
+                          <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {selectedPractitionerObj.name}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 text-[10px] font-bold truncate shrink-0">
+                            {selectedPractitionerObj.specialty || selectedPractitionerObj.specialization}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="w-7 h-7 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <Stethoscope className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
+                          Choose Practitioner (Optional)
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {contactDoctor && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setContactDoctor('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.stopPropagation();
+                            setContactDoctor('');
+                          }
+                        }}
+                        className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-white/10 text-slate-400 hover:text-slate-700 dark:hover:text-white transition"
+                        aria-label="Clear practitioner selection"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
+                        isPractitionerOpen ? 'rotate-180 text-emerald-500' : ''
+                      }`}
+                    />
+                  </div>
+                </button>
+
+                {isPractitionerOpen && (
+                  <div
+                    role="listbox"
+                    className="absolute left-0 right-0 mt-2 z-50 rounded-2xl bg-white/95 dark:bg-[#0c1222]/95 backdrop-blur-2xl border border-slate-200/90 dark:border-white/15 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+                  >
+                    {/* Quick Search */}
+                    <div className="p-2.5 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]">
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={practitionerSearch}
+                          onChange={(e) => setPractitionerSearch(e.target.value)}
+                          placeholder="Search doctor or specialty..."
+                          className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:border-emerald-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Practitioner Options */}
+                    <div
+                      className="max-h-60 overflow-y-auto hide-scrollbar p-1.5 space-y-1"
+                      style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setContactDoctor('');
+                          setPractitionerSearch('');
+                          setIsPractitionerOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition cursor-pointer ${
+                          !contactDoctor
+                            ? 'bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                            : 'hover:bg-slate-100 dark:hover:bg-white/[0.06] text-slate-600 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-white/10 flex items-center justify-center shrink-0">
+                            <User className="w-4 h-4 text-slate-500 dark:text-slate-300" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold truncate">General Inquiry Desk</p>
+                            <p className="text-[10px] text-slate-400 truncate">Any available practitioner</p>
+                          </div>
+                        </div>
+                        {!contactDoctor && <Check className="w-4 h-4 text-emerald-500 shrink-0" />}
+                      </button>
+
+                      {filteredPractitioners.length === 0 ? (
+                        <p className="py-4 text-center text-xs text-slate-400">
+                          No practitioners match your search.
+                        </p>
+                      ) : (
+                        filteredPractitioners.map((d) => {
+                          const isChosen = contactDoctor === d.name;
+                          return (
+                            <button
+                              key={d._id || d.id || d.name}
+                              type="button"
+                              onClick={() => {
+                                setContactDoctor(d.name);
+                                if (d.email) setContactRecipientEmail(d.email);
+                                setPractitionerSearch('');
+                                setIsPractitionerOpen(false);
+                              }}
+                              className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-left transition cursor-pointer ${
+                                isChosen
+                                  ? 'bg-emerald-500/12 border border-emerald-500/30'
+                                  : 'hover:bg-slate-100 dark:hover:bg-white/[0.06] border border-transparent'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                                <img
+                                  src={getDoctorPhoto(d)}
+                                  alt={d.name}
+                                  onError={(e) => {
+                                    e.currentTarget.src = '/doctor_male_default.jpg';
+                                  }}
+                                  className="w-8 h-8 rounded-full object-cover ring-1 ring-slate-200 dark:ring-white/15 shrink-0"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                    {d.name}
+                                  </p>
+                                  <div className="flex items-center gap-1.5 mt-0.5">
+                                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 truncate">
+                                      {d.specialty || d.specialization || 'Specialist'}
+                                    </span>
+                                    {d.rating && (
+                                      <span className="text-[10px] font-bold text-amber-500 inline-flex items-center gap-0.5 shrink-0">
+                                        ★ {d.rating}
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              {isChosen && <Check className="w-4 h-4 text-emerald-500 shrink-0" />}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {contactChannel === 'email' && (
+                <div>
+                  <input
+                    type="email"
+                    value={contactRecipientEmail}
+                    onChange={(e) => {
+                      setContactRecipientEmail(e.target.value);
+                      if (contactError) setContactError('');
+                    }}
+                    placeholder={`Recipient Email (To) — defaults to ${
+                      selectedPractitionerObj?.email || selectedHospital?.email || 'support@medicareplus.health'
+                    }`}
+                    className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
+                  />
+                </div>
+              )}
 
               <div>
                 <textarea
@@ -886,11 +1392,102 @@ export default function PatientPortal() {
 
               <button
                 type="submit"
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/15 text-xs transition duration-200 flex items-center justify-center gap-2 cursor-pointer"
+                disabled={sendingContact}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/15 text-xs transition duration-200 flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Send className="w-4 h-4" />
-                Assemble WhatsApp Message
+                {sendingContact ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Sending Message...</span>
+                  </>
+                ) : contactChannel === 'email' ? (
+                  <>
+                    <Mail className="w-4 h-4" />
+                    <span>Send Message via Email</span>
+                  </>
+                ) : contactChannel === 'query' ? (
+                  <>
+                    <Inbox className="w-4 h-4" />
+                    <span>Submit Direct Query</span>
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    <span>Send Message via WhatsApp</span>
+                  </>
+                )}
               </button>
+
+              {lastSentInquiry && (
+                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2 text-[11px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      {lastSentInquiry.emailDelivered
+                        ? `Email Delivered (${lastSentInquiry.id}) to ${lastSentInquiry.targetEmail}`
+                        : `Saved ${lastSentInquiry.id} for ${lastSentInquiry.doctor}`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setLastSentInquiry(null)}
+                      className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-0.5 cursor-pointer"
+                      aria-label="Dismiss inquiry receipt"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  {lastSentInquiry.deliveryNote && (
+                    <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      {lastSentInquiry.deliveryNote}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <a
+                      href={lastSentInquiry.gmailComposeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-[10px] hover:bg-blue-700 transition"
+                    >
+                      <Mail className="w-3 h-3" />
+                      <span>Send via Gmail Web</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                    <a
+                      href={lastSentInquiry.waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[10px] hover:bg-emerald-700 transition"
+                    >
+                      <MessageCircle className="w-3 h-3" />
+                      <span>WhatsApp</span>
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                    <a
+                      href={lastSentInquiry.mailtoUrl}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-bold text-[10px] hover:border-emerald-500 transition"
+                    >
+                      <Mail className="w-3 h-3" />
+                      <span>Mail App</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleShareLastInquiry}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] hover:border-emerald-500 transition cursor-pointer"
+                    >
+                      <Share2 className="w-3 h-3" />
+                      <span>Share</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyLastInquiry}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] hover:border-emerald-500 transition cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </form>
           </div>
 

@@ -184,6 +184,32 @@ const notificationSchema = new mongoose.Schema({
 
 notificationSchema.index({ hospitalId: 1, user: 1 });
 
+// 10. Inquiry & Inter-User Email/Message Log Schema
+const hospitalMessageSchema = new mongoose.Schema({
+  hospitalId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Hospital',
+    required: false,
+    default: null,
+    index: true
+  },
+  hospitalName: { type: String, default: 'MediCare+ Central Hospital' },
+  senderName: { type: String, required: true, trim: true },
+  senderEmail: { type: String, default: '', lowercase: true, trim: true },
+  recipientName: { type: String, default: 'Support Desk', trim: true },
+  recipientEmail: { type: String, default: '', lowercase: true, trim: true },
+  subject: { type: String, default: 'MediCare+ Inquiry', trim: true },
+  message: { type: String, required: true, trim: true },
+  channel: { type: String, enum: ['email', 'whatsapp', 'query'], default: 'email' },
+  emailDelivered: { type: Boolean, default: false },
+  emailProvider: { type: String, default: '' },
+  deliveryNote: { type: String, default: '' },
+  status: { type: String, enum: ['Unread', 'Read', 'Replied'], default: 'Unread' }
+}, { timestamps: true });
+
+hospitalMessageSchema.index({ hospitalId: 1, createdAt: -1 });
+hospitalMessageSchema.index({ recipientEmail: 1, createdAt: -1 });
+
 // Export Models
 export const Department = mongoose.models.Department || mongoose.model('Department', departmentSchema);
 export const Appointment = mongoose.models.Appointment || mongoose.model('Appointment', appointmentSchema);
@@ -194,3 +220,4 @@ export const BedRoom = mongoose.models.BedRoom || mongoose.model('BedRoom', bedR
 export const EmergencyCase = mongoose.models.EmergencyCase || mongoose.model('EmergencyCase', emergencyCaseSchema);
 export const Ambulance = mongoose.models.Ambulance || mongoose.model('Ambulance', ambulanceSchema);
 export const Notification = mongoose.models.Notification || mongoose.model('Notification', notificationSchema);
+export const HospitalMessage = mongoose.models.HospitalMessage || mongoose.model('HospitalMessage', hospitalMessageSchema);

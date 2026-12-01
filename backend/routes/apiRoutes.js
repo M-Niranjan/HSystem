@@ -26,6 +26,11 @@ import {
   updateAmbulanceStatus,
   getRoomsBeds
 } from '../controllers/apiController.js';
+import {
+  sendHospitalMessage,
+  getHospitalMessages,
+  markHospitalMessageRead
+} from '../controllers/messageController.js';
 
 const router = express.Router();
 
@@ -69,5 +74,10 @@ router.put('/emergency/ambulance/:id', protect, authorize('RECEPTIONIST', 'recep
 
 // --- Beds and Rooms Management Routes ---
 router.get('/beds', protect, tenantScope, getRoomsBeds);
+
+// --- Inquiry & Email Messaging Routes ---
+router.post('/messages/send', sendHospitalMessage);
+router.get('/messages', protect, authorize('HOSPITAL_ADMIN', 'admin', 'PLATFORM_SUPER_ADMIN', 'platform_super_admin', 'DOCTOR', 'doctor', 'RECEPTIONIST', 'receptionist'), tenantScope, getHospitalMessages);
+router.put('/messages/:id/read', protect, authorize('HOSPITAL_ADMIN', 'admin', 'PLATFORM_SUPER_ADMIN', 'platform_super_admin', 'DOCTOR', 'doctor', 'RECEPTIONIST', 'receptionist'), tenantScope, markHospitalMessageRead);
 
 export default router;

@@ -18,8 +18,8 @@ router.get('/public', getPublicHospitals);
 router.get('/slug/:slug', getHospitalBySlug);
 
 // --- Authenticated Hospital Admin Endpoints ---
-router.get('/profile', protect, authorize('HOSPITAL_ADMIN', 'admin'), tenantScope, getHospitalProfile);
-router.put('/profile', protect, authorize('HOSPITAL_ADMIN', 'admin'), tenantScope, updateHospitalProfile);
-router.get('/dashboard', protect, authorize('HOSPITAL_ADMIN', 'admin'), tenantScope, getHospitalDashboardStats);
+router.get('/profile', protect, authorize('HOSPITAL_ADMIN', 'admin', 'PLATFORM_SUPER_ADMIN', 'platform_super_admin'), tenantScope, getHospitalProfile);
+router.put('/profile', protect, authorize('HOSPITAL_ADMIN', 'admin', 'PLATFORM_SUPER_ADMIN', 'platform_super_admin'), tenantScope, updateHospitalProfile);
+router.get('/dashboard', protect, authorize('HOSPITAL_ADMIN', 'admin', 'PLATFORM_SUPER_ADMIN', 'platform_super_admin'), tenantScope, getHospitalDashboardStats);
 
 export default router;

@@ -2,10 +2,26 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout, loginUserThunk } from '../store/slices/authSlice';
-import { setPatientDashboardTab } from '../store/slices/medicareSlice';
+import { setPatientDashboardTab, triggerToast } from '../store/slices/medicareSlice';
+import {
+  isBiometricsEnabled,
+  isWebAuthnSupported,
+  registerBiometricCredential,
+  verifyBiometricCredential,
+  disableBiometrics
+} from '../utils/biometrics';
+import {
+  getNotifications,
+  getUnreadNotificationCount,
+  markAllNotificationsRead,
+  clearAllNotifications,
+  requestNotificationPermission,
+  formatNotificationTime
+} from '../utils/notifications';
 import ClerkModal from './ClerkModal';
 import HospitalSelector from './HospitalSelector';
 import HospitalSettingsModal from './HospitalSettingsModal';
+import EditProfileModal from './EditProfileModal';
 import { 
   Menu, 
   X, 
@@ -46,77 +62,127 @@ import {
   Mail
 } from 'lucide-react';
 
+const HEADER_NAV_ITEMS = [
+  { id: 'home', label: 'Home' },
+  { id: 'doctors', label: 'Doctors' },
+  { id: 'services', label: 'Services' },
+  { id: 'appointments', label: 'Appointments' }
+];
+
 export default function Navbar({ currentView, setCurrentView, theme, setTheme }) {
   const dispatch = useDispatch();
   const { user, role, isAuthenticated } = useSelector(state => state.auth);
-  const { selectedHospital } = useSelector(state => state.medicare || {});
+  const { patientDashboardTab } = useSelector(state => state.medicare || {});
 
   const [isClerkOpen, setIsClerkOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isBranchSelectorOpen, setIsBranchSelectorOpen] = useState(false);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [activeInfoModal, setActiveInfoModal] = useState(null); // 'about' | 'support' | 'contact' | 'settings' | 'notifications' | null
   const [mobileTab, setMobileTab] = useState(isAuthenticated ? 'my-role' : 'patients'); // 'my-role' | 'patients' | 'portals'
+  const [homeSection, setHomeSection] = useState('home'); // 'home' | 'doctors'
+  const [appointmentsTargetView, setAppointmentsTargetView] = useState(null);
+  const isProgrammaticScrollRef = useRef(false);
+  const scrollTimerRef = useRef(null);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isPortalsOpen, setIsPortalsOpen] = useState(false);
   const [isMobilePortalsOpen, setIsMobilePortalsOpen] = useState(false);
 
-  // Biometric / Fingerprint Access State for Menu Bar
-  const isBiometricSupported = typeof window !== 'undefined' && 
-    (window.PublicKeyCredential !== undefined || 'credentials' in navigator);
-
-  const [isBiometricEnabled, setIsBiometricEnabled] = useState(() => {
-    try {
-      return localStorage.getItem('medicare_biometrics_enabled') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // Biometric / Android WebAuthn Fingerprint Access State
+  const isBiometricSupported = isWebAuthnSupported();
+  const [isBiometricEnabled, setIsBiometricEnabled] = useState(() => isBiometricsEnabled());
   const [isBiometricScanning, setIsBiometricScanning] = useState(false);
   const [biometricStatus, setBiometricStatus] = useState('');
 
-  const handleToggleBiometrics = (e) => {
+  // Live Notifications State synced with local store & actions
+  const [notificationsList, setNotificationsList] = useState(() => getNotifications());
+  const [unreadCount, setUnreadCount] = useState(() => getUnreadNotificationCount());
+  const [notifPermission, setNotifPermission] = useState(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+
+  useEffect(() => {
+    const syncBiometric = () => setIsBiometricEnabled(isBiometricsEnabled());
+    const syncNotifications = () => {
+      setNotificationsList(getNotifications());
+      setUnreadCount(getUnreadNotificationCount());
+    };
+    window.addEventListener('medicare-biometrics-updated', syncBiometric);
+    window.addEventListener('medicare-notifications-updated', syncNotifications);
+    return () => {
+      window.removeEventListener('medicare-biometrics-updated', syncBiometric);
+      window.removeEventListener('medicare-notifications-updated', syncNotifications);
+    };
+  }, []);
+
+  const handleToggleBiometrics = async (e) => {
     if (e && e.stopPropagation) e.stopPropagation();
     if (!isBiometricSupported) {
-      setBiometricStatus('Biometrics unsupported on this device/browser');
+      const msg = 'Biometric authentication is unsupported on this browser.';
+      setBiometricStatus(msg);
+      dispatch(triggerToast(msg, 'warning'));
       return;
     }
-    const nextState = !isBiometricEnabled;
-    setIsBiometricEnabled(nextState);
-    try {
-      localStorage.setItem('medicare_biometrics_enabled', nextState ? 'true' : 'false');
-    } catch {}
-    if (nextState) {
-      setBiometricStatus('Fingerprint access enabled on this device.');
+
+    if (isBiometricEnabled) {
+      disableBiometrics();
+      setIsBiometricEnabled(false);
+      setBiometricStatus('Fingerprint lock disabled.');
+      dispatch(triggerToast('App Lock / Fingerprint disabled.', 'info'));
+      return;
+    }
+
+    setIsBiometricScanning(true);
+    setBiometricStatus('Touch your Android / device fingerprint sensor...');
+    const res = await registerBiometricCredential(user);
+    setIsBiometricScanning(false);
+
+    if (res.ok) {
+      setIsBiometricEnabled(true);
+      setBiometricStatus(res.message);
+      dispatch(triggerToast(res.message, 'success'));
     } else {
-      setBiometricStatus('');
+      setBiometricStatus(res.message);
+      dispatch(triggerToast(res.message, 'warning'));
     }
   };
 
-  const handleFingerprintScan = (e) => {
+  const handleFingerprintScan = async (e) => {
     if (e && e.stopPropagation) e.stopPropagation();
     if (!isBiometricSupported) {
-      setBiometricStatus('Biometrics unsupported on this device/browser');
+      const msg = 'Biometrics unsupported on this device/browser';
+      setBiometricStatus(msg);
+      dispatch(triggerToast(msg, 'warning'));
       return;
     }
     setIsBiometricScanning(true);
-    setBiometricStatus('Sensor active: Touch fingerprint sensor...');
+    setBiometricStatus('Sensor active: Verify fingerprint or screen lock...');
 
-    setTimeout(() => {
-      setIsBiometricScanning(false);
-      setBiometricStatus('Fingerprint verified ✓');
-      if (!isAuthenticated) {
-        dispatch(loginUserThunk({ email: 'patient@example.com', password: 'patient123', targetPortal: 'patient' }))
-          .unwrap()
-          .then(() => {
-            handleNavClick('patient-dashboard');
-          })
-          .catch(() => {
-            handleNavClick('patient-dashboard');
-          });
-      } else {
-        handleNavClick('patient-dashboard');
-      }
-    }, 1100);
+    const res = await verifyBiometricCredential(user);
+    setIsBiometricScanning(false);
+    setBiometricStatus(res.message);
+
+    if (!res.ok) {
+      dispatch(triggerToast(res.message, 'warning'));
+      return;
+    }
+
+    dispatch(triggerToast('Biometric identity verified ✓', 'success'));
+    if (!isAuthenticated) {
+      dispatch(loginUserThunk({ email: 'alice@example.com', password: 'password', targetPortal: 'patient' }))
+        .unwrap()
+        .then(() => {
+          handleNavClick('patient-dashboard');
+        })
+        .catch(() => {
+          handleNavClick('patient-dashboard');
+        });
+    } else {
+      const roleLower = (role || '').toLowerCase();
+      if (roleLower === 'doctor') handleNavClick('doctor-dashboard');
+      else if (roleLower === 'admin' || roleLower === 'hospital_admin') handleNavClick('admin-panel');
+      else handleNavClick('patient-dashboard');
+    }
   };
 
   // Automatically default mobileTab to user's console when signed in
@@ -173,12 +239,60 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     }
   }, [isMobileMenuOpen]);
 
-  const handleNavClick = (view, elementId = null) => {
+  // Sync active header section ('home' | 'doctors' | 'services') while scrolling on the home page
+  useEffect(() => {
+    const onHomePage = currentView === 'patient-home' || currentView === 'patient-portal' || !currentView;
+    if (!onHomePage) return;
+
+    const handleScroll = () => {
+      if (isProgrammaticScrollRef.current) return;
+      const servicesEl = document.getElementById('home-services-preview');
+      const expertsEl = document.getElementById('experts-grid');
+
+      if (servicesEl) {
+        const sRect = servicesEl.getBoundingClientRect();
+        if (sRect.top <= 240 && sRect.bottom >= 140) {
+          setHomeSection('services');
+          return;
+        }
+      }
+
+      if (expertsEl) {
+        const eRect = expertsEl.getBoundingClientRect();
+        if (eRect.top <= 240 && eRect.bottom >= 140) {
+          setHomeSection('doctors');
+          return;
+        }
+        if (window.scrollY < expertsEl.offsetTop - 220) {
+          setHomeSection('home');
+        }
+      } else {
+        setHomeSection('home');
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [currentView]);
+
+  const handleNavClick = (view, elementId = null, keepAppointmentsHighlight = false) => {
     setCurrentView(view);
+    if (!keepAppointmentsHighlight) {
+      setAppointmentsTargetView(null);
+    }
     setIsMobileMenuOpen(false);
     setIsPortalsOpen(false);
     setIsMobilePortalsOpen(false);
     setIsProfileDropdownOpen(false);
+
+    if (view === 'patient-home' || view === 'patient-portal') {
+      isProgrammaticScrollRef.current = true;
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
+      scrollTimerRef.current = setTimeout(() => {
+        isProgrammaticScrollRef.current = false;
+      }, 750);
+      setHomeSection(elementId === 'experts-grid' ? 'doctors' : 'home');
+    }
 
     try {
       const path = view === 'patient-home' ? '/' : `/${view}`;
@@ -192,6 +306,8 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
         const el = document.getElementById(elementId);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }, 100);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
@@ -209,30 +325,70 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
 
   const handleAppointmentsClick = () => {
     setIsMobileMenuOpen(false);
+    setIsPortalsOpen(false);
     const normRole = (role || '').toLowerCase();
-    if (isAuthenticated && normRole === 'patient') {
-      setCurrentView('my-appointments');
+    let targetView;
+    if (!isAuthenticated) {
+      targetView = 'login';
+    } else if (normRole === 'doctor') {
+      targetView = 'doctor-dashboard';
+    } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole)) {
+      targetView = 'staff-dashboard';
+    } else if (['admin', 'hospital_admin'].includes(normRole)) {
+      targetView = 'admin-panel';
+    } else if (normRole === 'platform_super_admin') {
+      targetView = 'super-admin-dashboard';
     } else {
-      setCurrentView('login');
+      dispatch(setPatientDashboardTab('appointments'));
+      targetView = 'my-appointments';
     }
+    setAppointmentsTargetView(targetView);
+    handleNavClick(targetView, null, true);
   };
 
   const handleSignOut = () => {
     dispatch(logout());
+    setAppointmentsTargetView(null);
     setIsProfileDropdownOpen(false);
     setCurrentView('patient-home');
   };
 
   const normRole = (role || '').toLowerCase();
+  const isHomeRoute = !currentView || currentView === 'patient-home' || currentView === 'patient-portal';
+  const activeHeaderTab =
+    currentView === 'my-appointments' ||
+    (appointmentsTargetView && currentView === appointmentsTargetView) ||
+    ((currentView === 'doctor-dashboard' ||
+      currentView === 'doctor-portal' ||
+      currentView === 'staff-dashboard' ||
+      currentView === 'staff-portal') &&
+      isAuthenticated) ||
+    ((currentView === 'patient-dashboard' || currentView === 'health-record' || currentView === 'my-records') &&
+      patientDashboardTab === 'appointments')
+      ? 'appointments'
+      : currentView === 'diagnostics' || (isHomeRoute && homeSection === 'services')
+        ? 'services'
+        : currentView === 'doctor-profile' || (isHomeRoute && homeSection === 'doctors')
+          ? 'doctors'
+          : isHomeRoute
+            ? 'home'
+            : null;
+
+  const handleHeaderTabSelect = (tabId) => {
+    if (tabId === 'home') handleNavClick('patient-home');
+    else if (tabId === 'doctors') handleNavClick('patient-home', 'experts-grid');
+    else if (tabId === 'services') handleNavClick('diagnostics');
+    else if (tabId === 'appointments') handleAppointmentsClick();
+  };
 
   return (
     <>
       <nav className="sticky top-0 z-40 w-full border-b border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#070b14]/95 backdrop-blur-md transition-colors">
-        <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-          <div className="flex h-14 sm:h-16 items-center justify-between gap-2 sm:gap-3 lg:gap-4">
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-5 xl:px-6">
+          <div className="flex h-14 sm:h-16 items-center justify-between gap-2 xl:gap-3 min-w-0">
             
             {/* 1. Brand Logo & Hospital Selector */}
-            <div className="flex items-center gap-1.5 xs:gap-2.5 sm:gap-3 shrink-0 min-w-0">
+            <div className="flex items-center gap-1.5 xs:gap-2 sm:gap-2.5 shrink-0 min-w-0">
               <div 
                 onClick={() => handleNavClick('patient-home')}
                 className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group shrink-0"
@@ -240,7 +396,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                 <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-emerald-600 text-white font-black text-sm sm:text-base shadow-sm group-hover:scale-105 transition duration-200">
                   M+
                 </div>
-                <span className="text-xs xs:text-sm sm:text-lg font-black tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+                <span className="text-xs xs:text-sm sm:text-base xl:text-lg font-black tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
                   MediCare<span className="text-emerald-500 font-extrabold">+</span>
                 </span>
               </div>
@@ -251,84 +407,50 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
               <HospitalSelector compact />
             </div>
 
-            {/* 2. Primary Navigation Links (Dead Centered on Desktop) */}
-            <div className="hidden lg:flex items-center justify-center gap-1 xl:gap-2 flex-1 mx-2">
-              <button
-                type="button"
-                onClick={() => handleNavClick('patient-home')}
-                className={`h-9 px-3.5 flex items-center rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition cursor-pointer ${
-                  currentView === 'patient-home' 
-                    ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-black' 
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-                }`}
-              >
-                Home
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavClick('patient-home', 'experts-grid')}
-                className="h-9 px-3.5 flex items-center rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer"
-              >
-                Doctors
-              </button>
-              <button
-                type="button"
-                onClick={() => handleNavClick('diagnostics')}
-                className={`h-9 px-3.5 flex items-center rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition cursor-pointer ${
-                  currentView === 'diagnostics' 
-                    ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-black' 
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-                }`}
-              >
-                Services
-              </button>
-              <button
-                type="button"
-                onClick={handleAppointmentsClick}
-                className={`h-9 px-3.5 flex items-center rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition cursor-pointer ${
-                  currentView === 'my-appointments' 
-                    ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-black' 
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-                }`}
-              >
-                Appointments
-              </button>
-              {isAuthenticated && normRole === 'patient' && (
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('patient-dashboard')}
-                  className={`h-9 px-3.5 flex items-center gap-1.5 rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition cursor-pointer ${
-                    currentView === 'patient-dashboard' 
-                      ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-black' 
-                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-                  }`}
-                >
-                  <Activity className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>Health Record</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => handleNavClick('hospital-registration')}
-                className={`h-9 px-3.5 flex items-center rounded-xl text-xs font-bold uppercase tracking-wider whitespace-nowrap transition cursor-pointer ${
-                  currentView === 'hospital-registration' 
-                    ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-black' 
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5'
-                }`}
-              >
-                Join SaaS
-              </button>
+            {/* 2. Primary Navigation Links (4 Essential Links — Theme-Colored Underline) */}
+            <div className="hidden lg:flex items-center justify-center gap-1 xl:gap-2 shrink-0">
+              {HEADER_NAV_ITEMS.map((navItem) => {
+                const isActive = activeHeaderTab === navItem.id;
+                return (
+                  <button
+                    key={navItem.id}
+                    type="button"
+                    onClick={() => handleHeaderTabSelect(navItem.id)}
+                    style={isActive ? { color: 'var(--accent-500, #10b981)' } : undefined}
+                    className={`group relative h-10 px-2.5 xl:px-3.5 flex items-center rounded-xl text-xs uppercase tracking-wide whitespace-nowrap transition-colors duration-200 cursor-pointer ${
+                      isActive
+                        ? 'font-black'
+                        : 'font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <span>{navItem.label}</span>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        height: '3px',
+                        backgroundColor: 'var(--accent-500, #10b981)',
+                        boxShadow: isActive ? '0 0 12px var(--accent-glow-strong, rgba(16, 185, 129, 0.55))' : 'none',
+                        transform: isActive ? 'scaleX(1)' : undefined,
+                        opacity: isActive ? 1 : undefined
+                      }}
+                      className={`pointer-events-none absolute left-2 right-2 xl:left-3 xl:right-3 bottom-0.5 rounded-full transition-all duration-300 origin-center ${
+                        isActive ? '' : 'scale-x-0 opacity-0 group-hover:scale-x-75 group-hover:opacity-45'
+                      }`}
+                    />
+                  </button>
+                );
+              })}
             </div>
 
-            {/* 3. Action Controls & Portals */}
-            <div className="hidden lg:flex items-center justify-end gap-2 shrink-0">
+            {/* 3. Action Controls, Portals & Desktop Menu Bar */}
+            <div className="hidden lg:flex items-center justify-end gap-1.5 xl:gap-2 shrink-0">
               
               {/* Unified Portals Dropdown */}
               <div className="relative" ref={portalsRef}>
                 <button
                   type="button"
                   onClick={() => setIsPortalsOpen(!isPortalsOpen)}
-                  className={`flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1.5 h-8.5 xl:h-9 px-2.5 xl:px-3 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${
                     isPortalsOpen
                       ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                       : 'border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -404,6 +526,27 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
 
                       <div className="border-t border-slate-100 dark:border-slate-800/80 my-1"></div>
 
+                      {/* Register Hospital SaaS */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsPortalsOpen(false);
+                          handleNavClick('hospital-registration');
+                        }}
+                        className="flex items-center gap-3 w-full p-2.5 rounded-xl hover:bg-amber-50/60 dark:hover:bg-amber-950/30 transition text-left cursor-pointer group"
+                      >
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 group-hover:scale-105 transition shrink-0">
+                          <Building2 className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
+                            <span>Register Hospital (SaaS)</span>
+                            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-amber-500" />
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate">Onboard a new hospital branch</div>
+                        </div>
+                      </button>
+
                       {/* Super Admin Console */}
                       <button
                         type="button"
@@ -433,7 +576,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
               <button
                 type="button"
                 onClick={() => setTheme(theme === 'dark' || theme === 'black' ? 'light' : 'dark')}
-                className="theme-toggle-btn h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer shrink-0"
+                className="theme-toggle-btn h-8.5 w-8.5 xl:h-9 xl:w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer shrink-0"
                 title={theme === 'dark' || theme === 'black' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
                 aria-label="Toggle Theme"
               >
@@ -444,20 +587,22 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                 )}
               </button>
 
-              <div className="h-5 w-px bg-slate-200 dark:bg-white/10 shrink-0"></div>
-
               {/* Patient Auth / Profile Badge */}
               {isAuthenticated ? (
                 <div className="relative" ref={profileRef}>
                   <button
                     type="button"
                     onClick={() => setIsProfileDropdownOpen(!isProfileDropdownOpen)}
-                    className="flex items-center gap-2 h-9 rounded-xl bg-slate-50 dark:bg-slate-900/90 px-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition border border-slate-200 dark:border-white/10 cursor-pointer shrink-0"
+                    className="flex items-center gap-1.5 xl:gap-2 h-8.5 xl:h-9 rounded-xl bg-slate-50 dark:bg-slate-900/90 px-2 xl:px-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition border border-slate-200 dark:border-white/10 cursor-pointer shrink-0"
                   >
-                    <div className="w-6 h-6 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-xs shrink-0">
-                      {user?.fullName ? user.fullName[0].toUpperCase() : 'U'}
+                    <div className="w-6 h-6 rounded-lg overflow-hidden bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-xs shrink-0">
+                      {user?.profilePhoto || user?.photoURL ? (
+                        <img src={user.profilePhoto || user.photoURL} alt={user?.fullName || 'User'} className="w-full h-full object-cover" />
+                      ) : (
+                        user?.fullName ? user.fullName[0].toUpperCase() : 'U'
+                      )}
                     </div>
-                    <div className="text-left leading-none hidden xl:block max-w-[85px] truncate">
+                    <div className="text-left leading-none hidden xl:block max-w-[78px] 2xl:max-w-[110px] truncate">
                       <p className="text-[11px] font-bold text-slate-800 dark:text-slate-200 truncate">
                         {user?.fullName || 'User'}
                       </p>
@@ -493,6 +638,14 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                       )}
                       <button
                         type="button"
+                        onClick={() => { setIsProfileDropdownOpen(false); setIsEditProfileOpen(true); }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition mt-1 cursor-pointer"
+                      >
+                        <Pencil className="w-4 h-4 text-emerald-500" />
+                        <span>Edit Profile</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={handleSignOut}
                         className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition mt-1 cursor-pointer"
                       >
@@ -506,11 +659,23 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                 <button
                   type="button"
                   onClick={() => handleNavClick('login')}
-                  className="h-9 flex items-center rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 text-xs shadow-md shadow-emerald-600/20 transition cursor-pointer whitespace-nowrap shrink-0"
+                  className="h-8.5 xl:h-9 flex items-center rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 xl:px-4 text-xs shadow-md shadow-emerald-600/20 transition cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  Patient Login
+                  <span className="xl:hidden">Login</span>
+                  <span className="hidden xl:inline">Patient Login</span>
                 </button>
               )}
+
+              {/* Desktop / Laptop Menu Bar Drawer Trigger */}
+              <button
+                type="button"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="h-8.5 w-8.5 xl:h-9 xl:w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition shrink-0 cursor-pointer"
+                aria-label="Toggle Navigation Menu"
+                title="Open Navigation & Settings Menu"
+              >
+                {isMobileMenuOpen ? <X className="w-4.5 h-4.5" /> : <Menu className="w-4.5 h-4.5" />}
+              </button>
             </div>
 
             {/* 4. Mobile Menu Trigger */}
@@ -528,16 +693,6 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                   <Moon className="w-4 h-4 text-slate-700 animate-in spin-in-180 duration-300" />
                 )}
               </button>
-
-              {isAuthenticated && (
-                <div 
-                  onClick={handleAppointmentsClick}
-                  className="w-8 h-8 sm:h-9 sm:w-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-black text-xs cursor-pointer shrink-0"
-                  title={`Signed in as ${user?.fullName || 'User'}`}
-                >
-                  {user?.fullName ? user.fullName[0].toUpperCase() : 'U'}
-                </div>
-              )}
 
               <button
                 type="button"
@@ -559,7 +714,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
          ========================================================================= */}
       {/* 1. Full-Screen Backdrop Blur Overlay */}
       <div 
-        className={`menu-overlay lg:hidden transition-opacity duration-300 ${
+        className={`menu-overlay transition-opacity duration-300 ${
           isMobileMenuOpen 
             ? 'opacity-100 pointer-events-auto' 
             : 'opacity-0 pointer-events-none'
@@ -568,13 +723,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
         aria-hidden={!isMobileMenuOpen}
       />
 
-      {/* 2. Slide-In Popup Drawer from the Right (Matching PaySplitter Reference UI) */}
+      {/* 2. Slide-In Popup Drawer from the Right (Mobile & Desktop) */}
       <aside 
-        className={`mobile-menu-drawer lg:hidden w-[290px] xs:w-[330px] max-w-[85vw] bg-white dark:bg-[#090b14] border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col justify-between transition-transform duration-300 ease-out select-none motion-reduce:transition-none ${
+        className={`mobile-menu-drawer w-[290px] xs:w-[330px] sm:w-[360px] max-w-[85vw] bg-white dark:bg-[#090b14] border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col justify-between transition-transform duration-300 ease-out select-none motion-reduce:transition-none ${
           isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
         onClick={(e) => e.stopPropagation()}
-        aria-label="Mobile Navigation Drawer"
+        aria-label="Navigation Drawer"
         aria-modal="true"
         role="dialog"
       >
@@ -584,24 +739,22 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             /* Authenticated User Profile */
             <div className="flex items-center gap-3.5 min-w-0">
               <div className="relative shrink-0">
-                <div className="w-12 h-12 rounded-full bg-purple-100 dark:bg-slate-800 border-2 border-purple-500/40 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-lg shadow-sm select-none">
-                  {user.fullName ? user.fullName[0].toUpperCase() : (user.email ? user.email[0].toUpperCase() : 'U')}
+                <div className="w-12 h-12 rounded-full overflow-hidden bg-purple-100 dark:bg-slate-800 border-2 border-purple-500/40 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-lg shadow-sm select-none">
+                  {user.profilePhoto || user.photoURL ? (
+                    <img src={user.profilePhoto || user.photoURL} alt={user.fullName || 'User'} className="w-full h-full object-cover" />
+                  ) : (
+                    user.fullName ? user.fullName[0].toUpperCase() : (user.email ? user.email[0].toUpperCase() : 'U')
+                  )}
                 </div>
                 {/* Profile edit badge only if authenticated */}
                 <button
                   type="button"
                   onClick={() => {
                     setIsMobileMenuOpen(false);
-                    if (normRole === 'patient') {
-                      handleNavClick('patient-dashboard');
-                    } else if (normRole === 'doctor') {
-                      handleNavClick('doctor-dashboard');
-                    } else {
-                      handleNavClick('admin-panel');
-                    }
+                    setIsEditProfileOpen(true);
                   }}
-                  className="absolute -bottom-0.5 -right-0.5 w-4.5 h-4.5 rounded-full bg-purple-600 text-white flex items-center justify-center text-[9px] ring-2 ring-white dark:ring-[#090b14] shadow-xs hover:bg-purple-500 transition cursor-pointer"
-                  title="Edit Profile / My Dashboard"
+                  className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-purple-600 text-white flex items-center justify-center text-[9px] ring-2 ring-white dark:ring-[#090b14] shadow-xs hover:bg-purple-500 active:scale-95 transition cursor-pointer"
+                  title="Edit Profile"
                   aria-label="Edit Profile"
                 >
                   <Pencil className="w-2.5 h-2.5 text-white" />
@@ -698,11 +851,10 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
           <button
             type="button"
             onClick={() => {
-              if (isAuthenticated && normRole === 'patient') {
-                handlePatientTabClick('notifications');
-              } else {
-                setActiveInfoModal('notifications');
-              }
+              setIsMobileMenuOpen(false);
+              setNotificationsList(getNotifications());
+              setUnreadCount(getUnreadNotificationCount());
+              setActiveInfoModal('notifications');
             }}
             className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
           >
@@ -712,7 +864,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                 Notifications
               </span>
             </div>
-            <span className="w-2 h-2 rounded-full bg-cyan-500 shrink-0" />
+            {unreadCount > 0 ? (
+              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none shrink-0">
+                {unreadCount}
+              </span>
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-emerald-500/70 shrink-0" />
+            )}
           </button>
 
           {/* 3. Find Doctors */}
@@ -829,7 +987,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             type="button"
             onClick={() => {
               if (isAuthenticated) {
-                if (normRole === 'patient') handleNavClick('patient-dashboard', null, 'overview');
+                if (normRole === 'patient') handlePatientTabClick('overview');
                 else handleNavClick('patient-home');
               } else {
                 handleNavClick('login');
@@ -1289,36 +1447,105 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
 
             {/* Modal Body */}
             <div className="p-4 sm:p-6 overflow-y-auto hide-scrollbar space-y-3.5 text-xs sm:text-sm">
-              {/* 1. Notifications Body */}
+              {/* 1. Live Notifications Body */}
               {activeInfoModal === 'notifications' && (
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 flex items-start gap-3">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-bold text-slate-900 dark:text-white text-xs">OPD Consultation Confirmed</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                        Your OPD consultation visit is scheduled at Central Campus. Token status is active.
-                      </p>
+                  {/* Action Strip: Enable Device Alerts / Mark Read / Clear */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-white/10">
+                    {notifPermission !== 'granted' && notifPermission !== 'unsupported' ? (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const perm = await requestNotificationPermission();
+                          setNotifPermission(perm);
+                          dispatch(
+                            triggerToast(
+                              perm === 'granted'
+                                ? 'Device push notifications enabled.'
+                                : 'Browser notification permission not granted.',
+                              perm === 'granted' ? 'success' : 'warning'
+                            )
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-bold transition cursor-pointer"
+                      >
+                        Enable Push Alerts
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        {notifPermission === 'granted' ? '● Device Alerts Active' : 'In-App Notification Feed'}
+                      </span>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setNotificationsList(markAllNotificationsRead())}
+                          className="text-[11px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                      {notificationsList.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearAllNotifications();
+                            setNotificationsList([]);
+                          }}
+                          className="text-[11px] font-bold text-rose-500 hover:underline cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      )}
                     </div>
                   </div>
-                  <div className="p-3.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 flex items-start gap-3">
-                    <FlaskConical className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-bold text-slate-900 dark:text-white text-xs">Diagnostic Lab Records</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                        Complete blood count and radiology imaging scans are securely available in your patient portal.
-                      </p>
+
+                  {notificationsList.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">
+                      All caught up! New inquiries, bookings &amp; security alerts appear here.
                     </div>
-                  </div>
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] flex items-start gap-3">
-                    <PhoneCall className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-bold text-slate-900 dark:text-white text-xs">24/7 Emergency Triage Network</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                        Ambulance dispatch and critical triage lines are monitored across all network hospitals. Dial 108.
-                      </p>
-                    </div>
-                  </div>
+                  ) : (
+                    notificationsList.map((n) => (
+                      <div
+                        key={n.id}
+                        className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 ${
+                          !n.read
+                            ? 'border-emerald-500/35 bg-emerald-500/[0.07]'
+                            : 'border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <CheckCircle2
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${
+                              n.type === 'warning'
+                                ? 'text-amber-500'
+                                : n.type === 'error'
+                                  ? 'text-rose-500'
+                                  : 'text-emerald-500'
+                            }`}
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="font-bold text-slate-900 dark:text-white text-xs truncate">{n.title}</p>
+                              {n.channel && (
+                                <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-white/10 text-slate-600 dark:text-slate-300 shrink-0">
+                                  {n.channel}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                              {n.message}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] text-slate-400 shrink-0 whitespace-nowrap">
+                          {formatNotificationTime(n.createdAt)}
+                        </span>
+                      </div>
+                    ))
+                  )}
                 </div>
               )}
 
@@ -1411,6 +1638,12 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
         isBiometricSupported={isBiometricSupported}
         isBiometricEnabled={isBiometricEnabled}
         onToggleBiometrics={handleToggleBiometrics}
+      />
+
+      {/* User Profile Editor Modal */}
+      <EditProfileModal
+        isOpen={isEditProfileOpen}
+        onClose={() => setIsEditProfileOpen(false)}
       />
     </>
   );

@@ -4,11 +4,11 @@ import store from './store/store';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import LiquidGlassDock from './components/LiquidGlassDock';
+import DuplicateConflictModal from './components/DuplicateConflictModal';
 
 import PatientPortal from './pages/PatientPortal';
 import DoctorProfile from './pages/DoctorProfile';
 import DiagnosticsPage from './pages/DiagnosticsPage';
-import MyAppointments from './pages/MyAppointments';
 import UnifiedPatientDashboard from './pages/UnifiedPatientDashboard';
 import DoctorDashboard from './pages/DoctorDashboard';
 import StaffPortal from './pages/StaffPortal';
@@ -33,6 +33,12 @@ function AppContent() {
       dispatch(setView('super-admin-dashboard'));
     } else if (path.includes('/patient-dashboard') || path.includes('/health-record')) {
       dispatch(setView('patient-dashboard'));
+    } else if (path.includes('/my-appointments')) {
+      dispatch(setView('my-appointments'));
+    } else if (path.includes('/diagnostics')) {
+      dispatch(setView('diagnostics'));
+    } else if (path.includes('/doctor-profile')) {
+      dispatch(setView('doctor-profile'));
     } else if (path.includes('/hospital-registration')) {
       dispatch(setView('hospital-registration'));
     } else if (path.includes('/admin')) {
@@ -278,7 +284,7 @@ function AppContent() {
       {/* Main Content Area */}
       <main className={`flex-grow flex flex-col justify-between ${
         currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''
-      } ${showLiquidDock ? (currentView === 'doctor-dashboard' ? 'pb-24 lg:pb-0' : 'pb-24') : ''}`}>
+      } ${showLiquidDock ? 'pb-24 lg:pb-0' : ''}`}>
         <div className="flex-grow">
           {renderActiveView()}
         </div>
@@ -299,7 +305,7 @@ function AppContent() {
       {/* Global Toast Alerts */}
       {toast && (
         <div className={`fixed right-4 sm:right-6 left-4 sm:left-auto z-50 flex items-center gap-3 px-5 py-4 rounded-xl shadow-2xl border transition-all duration-300 transform translate-y-0 scale-100 animate-bounce bg-white/95 dark:bg-slate-900/95 backdrop-blur-md ${
-          showLiquidDock ? 'bottom-24 sm:bottom-24' : 'bottom-4 sm:bottom-6'
+          showLiquidDock ? 'bottom-24 lg:bottom-6' : 'bottom-4 sm:bottom-6'
         }`}
              style={{
                borderColor: toast.type === 'success' ? '#10b981' : toast.type === 'error' ? '#ef4444' : toast.type === 'warning' ? '#f59e0b' : '#3b82f6',
@@ -313,6 +319,8 @@ function AppContent() {
           </div>
         </div>
       )}
+      {/* Global Duplicate Conflict Premium Popup */}
+      <DuplicateConflictModal />
     </div>
   );
 }

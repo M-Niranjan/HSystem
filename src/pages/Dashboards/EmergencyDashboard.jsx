@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
   fetchEmergencyDashboardThunk, 
@@ -26,7 +26,10 @@ export default function EmergencyDashboard({ activeTab }) {
   }, [dispatch]);
 
   // Set default ambulance selection
-  const availableAmbs = emergencyData?.ambulances?.filter(a => a.status === 'Available') || [];
+  const availableAmbs = useMemo(
+    () => emergencyData?.ambulances?.filter(a => a.status === 'Available') || [],
+    [emergencyData]
+  );
   useEffect(() => {
     if (availableAmbs.length > 0 && !ambulanceAssigned) {
       setAmbulanceAssigned(`${availableAmbs[0].vehicleNumber} (${availableAmbs[0].driverName})`);

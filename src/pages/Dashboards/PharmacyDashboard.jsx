@@ -6,6 +6,8 @@ import {
   addMedicineStockThunk,
   clearDataError 
 } from '../../store/slices/dataSlice';
+import { triggerToast, showDuplicatePopup } from '../../store/slices/medicareSlice';
+import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../../utils/duplicatePopup';
 import MetricCard from '../../components/MetricCard';
 import { Pill, ShieldAlert, Plus, Edit2, AlertTriangle, BadgeAlert, Layers } from 'lucide-react';
 
@@ -32,24 +34,59 @@ export default function PharmacyDashboard({ activeTab }) {
 
   const handleAddMedicine = (e) => {
     e.preventDefault();
-    if (!medName || !medExpiry || !medPrice || !medQty) return;
+    const cleanMedName = (medName || '').trim();
+    if (!cleanMedName || !medExpiry || !medPrice || !medQty) return;
+
+    const existingMed = (pharmacyMeds || []).find(
+      (m) => (m?.name || '').trim().toLowerCase() === cleanMedName.toLowerCase()
+    );
+    if (existingMed) {
+      dispatch(
+        showDuplicatePopup(
+          buildDuplicateConflictPayload({
+            section: 'Pharmacy Inventory',
+            field: 'Medicine Name',
+            value: cleanMedName,
+            message: `Medicine "${cleanMedName}" already exists in this pharmacy inventory (Current stock: ${existingMed.stockQuantity ?? 0}).`
+          })
+        )
+      );
+      return;
+    }
 
     dispatch(addMedicineStockThunk({
-      name: medName,
+      name: cleanMedName,
       manufacturer: medMfg || 'Generic Labs',
       expiryDate: medExpiry,
       price: Number(medPrice),
       stockQuantity: Number(medQty)
-    })).unwrap().then(() => {
-      setShowAddForm(false);
-      // Clear
-      setMedName('');
-      setMedMfg('');
-      setMedExpiry('');
-      setMedPrice('');
-      setMedQty('');
-      alert('New medicine stock registered successfully.');
-    });
+    }))
+      .unwrap()
+      .then(() => {
+        setShowAddForm(false);
+        setMedName('');
+        setMedMfg('');
+        setMedExpiry('');
+        setMedPrice('');
+        setMedQty('');
+        dispatch(triggerToast('New medicine stock registered successfully.', 'success'));
+      })
+      .catch((err) => {
+        if (isDuplicateErrorMessage(err)) {
+          dispatch(
+            showDuplicatePopup(
+              buildDuplicateConflictPayload({
+                section: 'Pharmacy Inventory',
+                field: 'Medicine Name',
+                value: cleanMedName,
+                message: err
+              })
+            )
+          );
+        } else {
+          dispatch(triggerToast(err || 'Failed to register medicine stock.', 'error'));
+        }
+      });
   };
 
   const handleUpdateStockSubmit = (e) => {

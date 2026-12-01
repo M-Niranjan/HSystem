@@ -1,15 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
   Building2, PhoneCall, ShieldCheck, Activity, Stethoscope, 
   FlaskConical, CalendarRange, HeartPulse, Shield, Lock, 
   HelpCircle, FileText, CheckCircle2, X, Mail, Users, KeyRound,
   Pill, BedDouble, Receipt, Bell, Settings, User, ExternalLink,
-  ChevronRight, Sparkles, MapPin, Phone
+  ChevronRight, Sparkles, MapPin, Phone, Trash2, AlertCircle
 } from 'lucide-react';
-import { setView, setPatientDashboardTab } from '../store/slices/medicareSlice';
+import { setView, setPatientDashboardTab, triggerToast } from '../store/slices/medicareSlice';
 import HospitalSettingsModal from './HospitalSettingsModal';
 import HospitalSelector from './HospitalSelector';
+import {
+  getNotifications,
+  markAllNotificationsRead,
+  clearAllNotifications,
+  requestNotificationPermission,
+  formatNotificationTime
+} from '../utils/notifications';
 
 export default function Footer({ className = '', theme, setTheme }) {
   const dispatch = useDispatch();
@@ -20,7 +27,26 @@ export default function Footer({ className = '', theme, setTheme }) {
   const [activeModal, setActiveModal] = useState(null); // 'privacy' | 'terms' | 'support' | 'contact' | 'notifications' | 'settings' | null
   const [isBranchOpen, setIsBranchOpen] = useState(false);
   const [localTheme, setLocalTheme] = useState(() => localStorage.getItem('sh_theme') || 'dark');
+  const [notifications, setNotifications] = useState(() => getNotifications());
+  const [pushPermission, setPushPermission] = useState(() =>
+    typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
+  );
   const activeTheme = theme || localTheme;
+  const hospitalEmail = selectedHospital?.email || selectedHospital?.contactEmail || 'support@medicareplus.health';
+  const hospitalPhone = selectedHospital?.phone || '1800-452-9000';
+  const hospitalPhoneHref = `tel:${String(hospitalPhone).replace(/[^\d+]/g, '')}`;
+
+  useEffect(() => {
+    const syncNotifications = () => setNotifications(getNotifications());
+    window.addEventListener('medicare-notifications-updated', syncNotifications);
+    return () => window.removeEventListener('medicare-notifications-updated', syncNotifications);
+  }, []);
+
+  useEffect(() => {
+    if (activeModal === 'notifications') {
+      setNotifications(getNotifications());
+    }
+  }, [activeModal]);
 
   const normRole = (role || '').toLowerCase();
 
@@ -549,26 +575,36 @@ export default function Footer({ className = '', theme, setTheme }) {
             </a>
 
             {/* Official Support Email */}
-            <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 space-y-1 text-xs">
+            <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 space-y-1.5 text-xs">
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Official Support Email:</span>
-              <a 
-                href="mailto:support@medicareplus.health" 
-                className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1.5"
-              >
-                <Mail className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">support@medicareplus.health</span>
-              </a>
+              <div className="flex items-center justify-between gap-2">
+                <a 
+                  href={`mailto:${hospitalEmail}`} 
+                  className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1.5 min-w-0"
+                >
+                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">{hospitalEmail}</span>
+                </a>
+                <a
+                  href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(hospitalEmail)}&su=${encodeURIComponent('MediCare+ Support Inquiry')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-300 border border-blue-500/20 text-[10px] font-bold hover:bg-blue-500/20 transition shrink-0"
+                >
+                  Gmail
+                </a>
+              </div>
             </div>
 
             {/* Central Helpline Phone */}
             <div className="p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-white/10 space-y-1 text-xs">
               <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Hospital Central Helpline:</span>
               <a 
-                href="tel:1800-452-9000" 
+                href={hospitalPhoneHref} 
                 className="font-mono font-bold text-slate-800 dark:text-slate-200 hover:underline flex items-center gap-1.5"
               >
                 <Phone className="w-3.5 h-3.5 text-teal-500 shrink-0" />
-                <span>1800-452-9000</span>
+                <span>{hospitalPhone}</span>
               </a>
               <span className="text-[9px] text-slate-400 block">Available 08:00 AM – 09:00 PM IST</span>
             </div>
@@ -770,10 +806,10 @@ export default function Footer({ className = '', theme, setTheme }) {
             <div className="space-y-3 text-xs">
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-3">
                 <Mail className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <div>
+                <div className="min-w-0">
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Technical Support Email:</span>
-                  <a href="mailto:support@medicareplus.health" className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
-                    support@medicareplus.health
+                  <a href={`mailto:${hospitalEmail}`} className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline truncate block">
+                    {hospitalEmail}
                   </a>
                 </div>
               </div>
@@ -782,8 +818,8 @@ export default function Footer({ className = '', theme, setTheme }) {
                 <PhoneCall className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
                 <div>
                   <span className="text-[10px] text-slate-400 font-bold uppercase block">Hospital Helpline (Toll-Free):</span>
-                  <a href="tel:1800-452-9000" className="font-mono font-bold text-slate-900 dark:text-white hover:underline">
-                    1800-452-9000 (09:00 AM - 08:00 PM)
+                  <a href={hospitalPhoneHref} className="font-mono font-bold text-slate-900 dark:text-white hover:underline">
+                    {hospitalPhone} (09:00 AM - 08:00 PM)
                   </a>
                 </div>
               </div>
@@ -838,12 +874,23 @@ export default function Footer({ className = '', theme, setTheme }) {
             <div className="space-y-3 text-xs">
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">Official Email</span>
-                <p className="font-bold text-slate-900 dark:text-white">support@medicareplus.health</p>
+                <a
+                  href={`mailto:${hospitalEmail}?subject=${encodeURIComponent('MediCare+ Support Inquiry')}`}
+                  className="font-bold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition inline-flex items-center gap-1.5"
+                >
+                  <span>{hospitalEmail}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
               </div>
 
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
                 <span className="text-[10px] text-slate-400 font-bold uppercase block">National Toll-Free Helpline</span>
-                <p className="font-mono font-bold text-slate-900 dark:text-white">1800-452-9000</p>
+                <a
+                  href={hospitalPhoneHref}
+                  className="font-mono font-bold text-slate-900 dark:text-white hover:text-emerald-600 dark:hover:text-emerald-400 transition inline-block"
+                >
+                  {hospitalPhone}
+                </a>
               </div>
 
               <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
@@ -896,39 +943,91 @@ export default function Footer({ className = '', theme, setTheme }) {
               </button>
             </div>
 
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await requestNotificationPermission();
+                  setPushPermission(res.permission);
+                  if (res.granted) {
+                    dispatch(triggerToast('Device push alerts enabled.', 'success'));
+                  } else if (res.permission === 'denied') {
+                    dispatch(triggerToast('Notifications are blocked in browser site settings.', 'warning'));
+                  } else {
+                    dispatch(triggerToast('Device push alerts are not supported on this browser.', 'info'));
+                  }
+                }}
+                className={`px-2.5 py-1.5 rounded-xl font-bold border transition cursor-pointer ${
+                  pushPermission === 'granted'
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                }`}
+              >
+                {pushPermission === 'granted' ? 'Push Alerts Enabled' : 'Enable Push Alerts'}
+              </button>
+
+              <div className="flex items-center gap-2">
+                {notifications.some(n => !n.read) && (
+                  <button
+                    type="button"
+                    onClick={() => setNotifications(markAllNotificationsRead())}
+                    className="px-2.5 py-1.5 rounded-xl font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                  >
+                    Mark all read
+                  </button>
+                )}
+                {notifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setNotifications(clearAllNotifications())}
+                    className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-500/10 text-slate-500 hover:text-rose-500 transition cursor-pointer"
+                    title="Clear notifications"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="space-y-2.5 text-xs">
-              <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-emerald-900 dark:text-emerald-300">ABDM Health Gateway Synchronized</p>
-                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400/80 mt-0.5">
-                    Your electronic health records are active and synchronized across 3 accredited hospital branches.
+              {notifications.length === 0 ? (
+                <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-1">
+                  <Bell className="w-6 h-6 text-slate-400 mx-auto" />
+                  <p className="font-bold text-slate-700 dark:text-slate-300">No notifications yet</p>
+                  <p className="text-[11px] text-slate-500">
+                    Booking confirmations, inquiries, consent alerts, and security updates appear here.
                   </p>
-                  <span className="text-[9px] text-emerald-600/70 dark:text-emerald-400/50 block mt-1">Today, 10:30 AM</span>
                 </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-2.5">
-                <Activity className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-blue-900 dark:text-blue-300">Digital Prescription Available</p>
-                  <p className="text-[11px] text-blue-700 dark:text-blue-400/80 mt-0.5">
-                    Dr. Sarah Jenkins generated an active prescription for Amoxicillin &amp; Paracetamol.
-                  </p>
-                  <span className="text-[9px] text-blue-600/70 dark:text-blue-400/50 block mt-1">Yesterday, 04:15 PM</span>
-                </div>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-start gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold text-slate-800 dark:text-slate-200">Consent Access Logged</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    MediCare+ Central Hospital viewed consultation summary under emergency consent policy.
-                  </p>
-                  <span className="text-[9px] text-slate-400 block mt-1">2 days ago</span>
-                </div>
-              </div>
+              ) : (
+                notifications.map((item) => {
+                  const toneMap = {
+                    success: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300',
+                    info: 'bg-blue-500/10 border-blue-500/20 text-blue-700 dark:text-blue-300',
+                    warning: 'bg-amber-500/10 border-amber-500/20 text-amber-700 dark:text-amber-300',
+                    error: 'bg-rose-500/10 border-rose-500/20 text-rose-700 dark:text-rose-300'
+                  };
+                  const tone = toneMap[item.type] || 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200';
+                  const IconComp = item.type === 'success' ? CheckCircle2 : item.type === 'warning' || item.type === 'error' ? AlertCircle : Activity;
+                  return (
+                    <div key={item.id} className={`p-3 rounded-2xl border flex items-start gap-2.5 ${tone}`}>
+                      <IconComp className="w-4 h-4 shrink-0 mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-bold truncate">{item.title}</p>
+                          {!item.read && (
+                            <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" title="Unread" />
+                          )}
+                        </div>
+                        <p className="text-[11px] opacity-85 mt-0.5 leading-relaxed">{item.message}</p>
+                        <div className="flex items-center gap-2 text-[9px] opacity-65 mt-1">
+                          <span>{formatNotificationTime(item.createdAt)}</span>
+                          {item.channel && <span>• {item.channel}</span>}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
 
             <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end">

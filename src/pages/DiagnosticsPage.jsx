@@ -5,6 +5,7 @@ import {
   bookMedicareAppointmentThunk, 
   triggerToast 
 } from '../store/slices/medicareSlice';
+import { isDuplicateErrorMessage } from '../utils/duplicatePopup';
 import StripeModal from '../components/StripeModal';
 import ClerkModal from '../components/ClerkModal';
 import { ShieldCheck, Search, Activity, ClipboardList, Info, Calendar, Clock, User, Mail, Phone, DollarSign } from 'lucide-react';
@@ -107,7 +108,9 @@ export default function DiagnosticsPage() {
         setBookingSlot('');
       })
       .catch((err) => {
-        dispatch(triggerToast(err || 'Failed to book screening', 'error'));
+        if (!isDuplicateErrorMessage(err)) {
+          dispatch(triggerToast(err || 'Failed to book screening', 'error'));
+        }
       });
   };
 

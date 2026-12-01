@@ -1,6 +1,14 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/api';
+import {
+  DEFAULT_SEEDED_HOSPITALS,
+  getOfflineActiveHospitalsPayload
+} from '../../utils/localHospitals';
+import {
+  buildDuplicateConflictPayload,
+  extractAxiosDuplicatePayload
+} from '../../utils/duplicatePopup';
 
 const API_URL = getApiUrl();
 
@@ -298,10 +306,68 @@ const getAuthHeaders = (hospitalId) => {
   return { headers };
 };
 
+const HOSPITAL_OVERRIDES_KEY = 'sh_hospital_contact_overrides';
+
+const readHospitalOverrides = () => {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(HOSPITAL_OVERRIDES_KEY) : null;
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeHospitalOverride = (hospital) => {
+  if (!hospital) return;
+  try {
+    const map = readHospitalOverrides();
+    const key = hospital._id || hospital.hospitalCode || 'hosp_default_1';
+    map[key] = {
+      ...(map[key] || {}),
+      ...hospital,
+      contactEmail: hospital.email || hospital.contactEmail || map[key]?.contactEmail
+    };
+    localStorage.setItem(HOSPITAL_OVERRIDES_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage issues
+  }
+};
+
+const clearHospitalOverride = (hospital) => {
+  if (!hospital) return;
+  try {
+    const map = readHospitalOverrides();
+    const keys = [hospital._id, hospital.hospitalCode].filter(Boolean);
+    keys.forEach((k) => {
+      delete map[k];
+    });
+    localStorage.setItem(HOSPITAL_OVERRIDES_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage issues
+  }
+};
+
+const mergeHospitalOverride = (hospital) => {
+  if (!hospital) return hospital;
+  const map = readHospitalOverrides();
+  const ov = (hospital._id && map[hospital._id]) || (hospital.hospitalCode && map[hospital.hospitalCode]) || map.hosp_default_1;
+  if (!ov) return hospital;
+  return {
+    ...hospital,
+    ...(ov.hospitalName ? { hospitalName: ov.hospitalName, name: ov.hospitalName } : {}),
+    ...(ov.email ? { email: ov.email, contactEmail: ov.email } : {}),
+    ...(ov.phone ? { phone: ov.phone } : {}),
+    ...(ov.address ? { address: ov.address } : {}),
+    ...(ov.city ? { city: ov.city } : {}),
+    ...(ov.state ? { state: ov.state } : {}),
+    ...(ov.postalCode ? { postalCode: ov.postalCode } : {})
+  };
+};
+
 const getInitialSavedHospital = () => {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('sh_selected_hospital') : null;
-    return raw ? JSON.parse(raw) : null;
+    return raw ? mergeHospitalOverride(JSON.parse(raw)) : null;
   } catch (_e) {
     return null;
   }
@@ -315,6 +381,7 @@ const initialState = {
   selectedServiceId: null,
 
   publicHospitals: [],
+  pendingHospitalsCount: 0,
   selectedHospital: getInitialSavedHospital(),
 
   doctors: [],
@@ -324,7 +391,8 @@ const initialState = {
   loading: false,
   error: null,
   bookingSuccess: false,
-  toast: null
+  toast: null,
+  duplicatePopup: null
 };
 
 export const sanitizeDoctorImage = (doc) => {
@@ -370,35 +438,154 @@ export const sanitizeDoctorImage = (doc) => {
 
 export const fetchPublicHospitalsThunk = createAsyncThunk(
   'medicare/fetchPublicHospitals',
-  async (_, { rejectWithValue }) => {
+  async () => {
     try {
       const response = await axios.get(`${API_URL}/hospitals/public`);
       const list = Array.isArray(response.data) 
         ? response.data 
         : (response.data?.hospitals || []);
-      return list.map(h => ({
+      const normalized = list.map(h => ({
         ...h,
         name: h.name || h.hospitalName || 'Hospital',
-        hospitalName: h.hospitalName || h.name || 'Hospital'
+        hospitalName: h.hospitalName || h.name || 'Hospital',
+        email: h.email || h.contactEmail || '',
+        contactEmail: h.contactEmail || h.email || ''
       }));
+      return {
+        hospitals: normalized,
+        pendingCount: response.data?.pendingCount || 0
+      };
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback public hospitals list:', error.message);
-      const localHospitals = localStorage.getItem('sh_public_hospitals');
-      return localHospitals ? JSON.parse(localHospitals) : [
-        {
-          _id: 'hosp_default_1',
-          name: 'MediCare+ Central Hospital',
-          hospitalName: 'MediCare+ Central Hospital',
-          slug: 'medicare-central',
-          hospitalCode: 'MED-001',
-          city: 'Metropolis',
-          state: 'State',
-          status: 'ACTIVE',
-          subscriptionPlan: 'ENTERPRISE',
-          contactEmail: 'contact@medicare.com',
-          phone: '+1 (555) 123-4567'
+      const offline = getOfflineActiveHospitalsPayload();
+      const baseList = offline.hospitals?.length ? offline.hospitals : DEFAULT_SEEDED_HOSPITALS;
+      return {
+        hospitals: baseList.map(mergeHospitalOverride),
+        pendingCount: offline.pendingCount || 0
+      };
+    }
+  }
+);
+
+export const fetchHospitalProfileThunk = createAsyncThunk(
+  'medicare/fetchHospitalProfile',
+  async (targetHospitalId, { getState }) => {
+    const state = getState();
+    const currentSelected = state.medicare?.selectedHospital;
+    const hospId = targetHospitalId || state.auth?.user?.hospitalId || currentSelected?._id;
+    try {
+      const response = await axios.get(`${API_URL}/hospitals/profile`, getAuthHeaders(hospId));
+      const h = response.data?.hospital;
+      if (h) {
+        return {
+          ...h,
+          name: h.name || h.hospitalName || currentSelected?.name || 'MediCare+ Central Hospital',
+          hospitalName: h.hospitalName || h.name || currentSelected?.hospitalName || 'MediCare+ Central Hospital',
+          email: h.email || h.contactEmail || '',
+          contactEmail: h.contactEmail || h.email || ''
+        };
+      }
+    } catch {
+      // Fallback to selected hospital or local override in sandbox/offline mode
+    }
+    const base = currentSelected || {
+      _id: hospId || 'hosp_default_1',
+      name: state.auth?.user?.hospitalName || 'MediCare+ Central Hospital',
+      hospitalName: state.auth?.user?.hospitalName || 'MediCare+ Central Hospital',
+      hospitalCode: state.auth?.user?.hospitalCode || 'MED-001',
+      email: 'support@medicareplus.health',
+      contactEmail: 'support@medicareplus.health',
+      phone: '1800-452-9000',
+      address: '100 Medical Center Blvd',
+      city: 'Metro City',
+      state: 'Central',
+      postalCode: '110001'
+    };
+    return mergeHospitalOverride(base);
+  }
+);
+
+export const updateHospitalProfileThunk = createAsyncThunk(
+  'medicare/updateHospitalProfile',
+  async (payload, { getState, rejectWithValue, dispatch }) => {
+    const state = getState();
+    const currentSelected = state.medicare?.selectedHospital;
+    const hospId = payload.hospitalId || state.auth?.user?.hospitalId || currentSelected?._id || 'hosp_default_1';
+    try {
+      const response = await axios.put(`${API_URL}/hospitals/profile`, payload, getAuthHeaders(hospId));
+      const serverHosp = response.data?.hospital || {};
+      const merged = {
+        ...(currentSelected || {}),
+        ...serverHosp,
+        _id: serverHosp._id || hospId,
+        name: serverHosp.name || serverHosp.hospitalName || payload.hospitalName || currentSelected?.name || 'MediCare+ Central Hospital',
+        hospitalName: serverHosp.hospitalName || serverHosp.name || payload.hospitalName || currentSelected?.hospitalName || 'MediCare+ Central Hospital',
+        email: serverHosp.email || payload.email || currentSelected?.email || 'support@medicareplus.health',
+        contactEmail: serverHosp.contactEmail || serverHosp.email || payload.email || currentSelected?.contactEmail || 'support@medicareplus.health',
+        phone: serverHosp.phone || payload.phone || currentSelected?.phone || '1800-452-9000',
+        address: serverHosp.address ?? payload.address ?? currentSelected?.address ?? '',
+        city: serverHosp.city ?? payload.city ?? currentSelected?.city ?? '',
+        state: serverHosp.state ?? payload.state ?? currentSelected?.state ?? '',
+        postalCode: serverHosp.postalCode ?? payload.postalCode ?? currentSelected?.postalCode ?? ''
+      };
+      if (response.data?.message?.includes('sandbox mode')) {
+        writeHospitalOverride(merged);
+      } else {
+        clearHospitalOverride(merged);
+      }
+      return merged;
+    } catch (error) {
+      if (error.code === 'ERR_NETWORK' || error.message === 'Network Error' || !error.response) {
+        const cleanEmail = (payload.email || '').trim().toLowerCase();
+        const normPhone = (payload.phone || '').replace(/\D/g, '');
+        const otherHospitals = (state.medicare?.publicHospitals || DEFAULT_SEEDED_HOSPITALS).filter(
+          (h) => h && h._id !== hospId && h.hospitalCode !== currentSelected?.hospitalCode
+        );
+        const dupEmailHosp = cleanEmail && otherHospitals.find((h) => (h.email || h.contactEmail || '').toLowerCase() === cleanEmail);
+        if (dupEmailHosp) {
+          const popupPayload = buildDuplicateConflictPayload({
+            section: 'Hospital Contact Settings',
+            field: 'Main Contact Email',
+            value: cleanEmail,
+            message: `Email "${cleanEmail}" is already assigned to "${dupEmailHosp.hospitalName || dupEmailHosp.name}".`
+          });
+          dispatch(showDuplicatePopup(popupPayload));
+          return rejectWithValue(popupPayload.message);
         }
-      ];
+        const dupPhoneHosp = normPhone.length >= 6 && otherHospitals.find((h) => (h.phone || '').replace(/\D/g, '') === normPhone);
+        if (dupPhoneHosp) {
+          const popupPayload = buildDuplicateConflictPayload({
+            section: 'Hospital Contact Settings',
+            field: 'Main Phone Number',
+            value: payload.phone,
+            message: `Phone number "${payload.phone}" is already registered to "${dupPhoneHosp.hospitalName || dupPhoneHosp.name}".`
+          });
+          dispatch(showDuplicatePopup(popupPayload));
+          return rejectWithValue(popupPayload.message);
+        }
+
+        const offlineMerged = {
+          ...(currentSelected || {}),
+          _id: hospId,
+          hospitalCode: currentSelected?.hospitalCode || state.auth?.user?.hospitalCode || 'MED-001',
+          name: payload.hospitalName || currentSelected?.name || 'MediCare+ Central Hospital',
+          hospitalName: payload.hospitalName || currentSelected?.hospitalName || 'MediCare+ Central Hospital',
+          email: payload.email,
+          contactEmail: payload.email,
+          phone: payload.phone,
+          ...(payload.address !== undefined ? { address: payload.address } : {}),
+          ...(payload.city !== undefined ? { city: payload.city } : {}),
+          ...(payload.state !== undefined ? { state: payload.state } : {}),
+          ...(payload.postalCode !== undefined ? { postalCode: payload.postalCode } : {})
+        };
+        writeHospitalOverride(offlineMerged);
+        return offlineMerged;
+      }
+      const dupPayload = extractAxiosDuplicatePayload(error, 'Hospital Contact Settings');
+      if (dupPayload) {
+        dispatch(showDuplicatePopup(dupPayload));
+      }
+      return rejectWithValue(error.response?.data?.message || 'Failed to update hospital contact details');
     }
   }
 );
@@ -460,6 +647,18 @@ export const onboardDoctorThunk = createAsyncThunk(
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, onboarding doctor in local storage...');
         const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
+        const cleanDocEmail = (docData.email || '').trim().toLowerCase();
+        const duplicateDoc = cleanDocEmail && doctors.find((d) => (d.email || '').toLowerCase() === cleanDocEmail);
+        if (duplicateDoc) {
+          const popupPayload = buildDuplicateConflictPayload({
+            section: 'Admin Staff & Doctor Onboarding',
+            field: 'Doctor Email',
+            value: cleanDocEmail,
+            message: `Doctor "${duplicateDoc.name || cleanDocEmail}" with email "${cleanDocEmail}" already exists in this hospital directory.`
+          });
+          dispatch(showDuplicatePopup(popupPayload));
+          return rejectWithValue(popupPayload.message);
+        }
         const newDoc = {
           _id: `doc_${Date.now()}`,
           id: `doc_${Date.now()}`,
@@ -472,6 +671,10 @@ export const onboardDoctorThunk = createAsyncThunk(
         localStorage.setItem('sh_doctors', JSON.stringify(doctors));
         dispatch(fetchDoctorsThunk());
         return newDoc;
+      }
+      const dupPayload = extractAxiosDuplicatePayload(error, 'Admin Staff & Doctor Onboarding');
+      if (dupPayload) {
+        dispatch(showDuplicatePopup(dupPayload));
       }
       return rejectWithValue(error.response?.data?.message || 'Doctor onboarding failed');
     }
@@ -564,24 +767,43 @@ export const fetchServicesThunk = createAsyncThunk(
 
 export const onboardServiceThunk = createAsyncThunk(
   'medicare/onboardService',
-  async (servData, { rejectWithValue, dispatch }) => {
+  async (servData, { rejectWithValue, dispatch, getState }) => {
+    const state = getState();
+    const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id;
     try {
-      const response = await axios.post(`${API_URL}/services/onboard`, servData, getAuthHeaders());
+      const response = await axios.post(`${API_URL}/services/onboard`, servData, getAuthHeaders(hospId));
       dispatch(fetchServicesThunk());
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, onboarding service in local storage...');
         const services = JSON.parse(localStorage.getItem('sh_services') || JSON.stringify(FALLBACK_SERVICES));
+        const cleanName = (servData.name || '').trim();
+        const existingServ = services.find((s) => (s.name || '').trim().toLowerCase() === cleanName.toLowerCase());
+        if (existingServ) {
+          const popupPayload = buildDuplicateConflictPayload({
+            section: 'Diagnostic Services Management',
+            field: 'Service Name',
+            value: cleanName,
+            message: `Diagnostic service "${cleanName}" already exists in this hospital catalog.`
+          });
+          dispatch(showDuplicatePopup(popupPayload));
+          return rejectWithValue(popupPayload.message);
+        }
         const newServ = {
           _id: `serv_${Date.now()}`,
           id: `serv_${Date.now()}`,
-          ...servData
+          ...servData,
+          name: cleanName
         };
         services.push(newServ);
         localStorage.setItem('sh_services', JSON.stringify(services));
         dispatch(fetchServicesThunk());
         return newServ;
+      }
+      const dupPayload = extractAxiosDuplicatePayload(error, 'Diagnostic Services Management');
+      if (dupPayload) {
+        dispatch(showDuplicatePopup(dupPayload));
       }
       return rejectWithValue(error.response?.data?.message || 'Diagnostic service onboarding failed');
     }
@@ -624,7 +846,7 @@ export const fetchDoctorAppointmentsThunk = createAsyncThunk(
 
 export const bookMedicareAppointmentThunk = createAsyncThunk(
   'medicare/bookAppointment',
-  async (appData, { getState, rejectWithValue }) => {
+  async (appData, { getState, rejectWithValue, dispatch }) => {
     const state = getState();
     const hospId = appData.hospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId;
     const payload = { ...appData, hospitalId: hospId };
@@ -634,6 +856,49 @@ export const bookMedicareAppointmentThunk = createAsyncThunk(
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error' || error.response?.status === 404) {
         console.warn('Backend offline or unreachable, booking appointment in local storage...');
+        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
+        if (payload.type === 'Doctor') {
+          const overlap = appointments.some(
+            (a) =>
+              (!hospId || !a.hospitalId || a.hospitalId === hospId) &&
+              a.doctorId === payload.doctorId &&
+              a.date === payload.date &&
+              a.slot === payload.slot &&
+              a.status !== 'Cancelled'
+          );
+          if (overlap) {
+            const popupPayload = buildDuplicateConflictPayload({
+              section: 'Appointment Scheduling',
+              field: 'Doctor Timeslot',
+              value: `${payload.date} • ${payload.slot}`,
+              message: `Timeslot "${payload.slot}" on ${payload.date} is already booked for ${payload.doctorName || 'this doctor'}.`
+            });
+            dispatch(showDuplicatePopup(popupPayload));
+            return rejectWithValue(popupPayload.message);
+          }
+        } else {
+          const cleanPatEmail = (payload.patientEmail || '').trim().toLowerCase();
+          const diagDup = appointments.some(
+            (a) =>
+              (!hospId || !a.hospitalId || a.hospitalId === hospId) &&
+              (a.patientEmail || '').toLowerCase() === cleanPatEmail &&
+              a.serviceId === payload.serviceId &&
+              a.date === payload.date &&
+              a.slot === payload.slot &&
+              a.status !== 'Cancelled'
+          );
+          if (diagDup) {
+            const popupPayload = buildDuplicateConflictPayload({
+              section: 'Diagnostics Scheduling',
+              field: 'Diagnostic Slot',
+              value: `${payload.serviceName || 'Test'} • ${payload.date} • ${payload.slot}`,
+              message: `You already have "${payload.serviceName || 'this diagnostic screening'}" scheduled on ${payload.date} at ${payload.slot}.`
+            });
+            dispatch(showDuplicatePopup(popupPayload));
+            return rejectWithValue(popupPayload.message);
+          }
+        }
+
         const newAppointment = {
           _id: `app_${Date.now()}`,
           id: `app_${Date.now()}`,
@@ -641,10 +906,14 @@ export const bookMedicareAppointmentThunk = createAsyncThunk(
           paymentStatus: appData.paymentMethod === 'Stripe' ? 'Paid' : 'Pending',
           status: 'Confirmed'
         };
-        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
         appointments.unshift(newAppointment);
         localStorage.setItem('sh_appointments', JSON.stringify(appointments));
         return newAppointment;
+      }
+      const fallbackSection = payload.type === 'Diagnostics' ? 'Diagnostics Scheduling' : 'Appointment Scheduling';
+      const dupPayload = extractAxiosDuplicatePayload(error, fallbackSection);
+      if (dupPayload) {
+        dispatch(showDuplicatePopup(dupPayload));
       }
       return rejectWithValue(error.response?.data?.message || error.message || 'Failed to book appointment. Please try again.');
     }
@@ -729,6 +998,12 @@ const medicareSlice = createSlice({
     clearToast: (state) => {
       state.toast = null;
     },
+    showDuplicatePopup: (state, action) => {
+      state.duplicatePopup = action.payload;
+    },
+    clearDuplicatePopup: (state) => {
+      state.duplicatePopup = null;
+    },
     setSelectedHospital: (state, action) => {
       state.selectedHospital = action.payload;
       if (action.payload) {
@@ -744,9 +1019,25 @@ const medicareSlice = createSlice({
         state.loading = false;
         const list = Array.isArray(action.payload) ? action.payload : (action.payload?.hospitals || []);
         state.publicHospitals = list;
+        state.pendingHospitalsCount = Array.isArray(action.payload) ? 0 : (action.payload?.pendingCount || 0);
+        try {
+          localStorage.setItem('sh_public_hospitals', JSON.stringify(list));
+        } catch {
+          // Ignore storage quota issues
+        }
         if (!state.selectedHospital && list.length > 0) {
           state.selectedHospital = list[0];
           localStorage.setItem('sh_selected_hospital', JSON.stringify(list[0]));
+        } else if (state.selectedHospital && list.length > 0) {
+          const fresh = list.find(
+            (h) =>
+              (h._id && state.selectedHospital._id && h._id === state.selectedHospital._id) ||
+              (h.hospitalCode && state.selectedHospital.hospitalCode && h.hospitalCode === state.selectedHospital.hospitalCode)
+          );
+          if (fresh) {
+            state.selectedHospital = { ...state.selectedHospital, ...fresh };
+            localStorage.setItem('sh_selected_hospital', JSON.stringify(state.selectedHospital));
+          }
         }
       })
       .addCase(fetchDoctorsThunk.fulfilled, (state, action) => {
@@ -786,6 +1077,53 @@ const medicareSlice = createSlice({
         state.loading = false;
         state.adminStats = action.payload;
       })
+      .addCase(fetchHospitalProfileThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        const h = action.payload;
+        if (!h) return;
+        const matchesSelected =
+          !state.selectedHospital ||
+          state.selectedHospital._id === h._id ||
+          (state.selectedHospital.hospitalCode && state.selectedHospital.hospitalCode === h.hospitalCode);
+        if (matchesSelected) {
+          state.selectedHospital = { ...(state.selectedHospital || {}), ...h };
+          try {
+            localStorage.setItem('sh_selected_hospital', JSON.stringify(state.selectedHospital));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      })
+      .addCase(updateHospitalProfileThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        const updated = action.payload;
+        if (!updated) return;
+        const matchesSelected =
+          !state.selectedHospital ||
+          state.selectedHospital._id === updated._id ||
+          (state.selectedHospital.hospitalCode && state.selectedHospital.hospitalCode === updated.hospitalCode);
+        if (matchesSelected) {
+          state.selectedHospital = { ...(state.selectedHospital || {}), ...updated };
+          try {
+            localStorage.setItem('sh_selected_hospital', JSON.stringify(state.selectedHospital));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        if (Array.isArray(state.publicHospitals) && state.publicHospitals.length > 0) {
+          state.publicHospitals = state.publicHospitals.map((h) => {
+            const match =
+              (h._id && updated._id && h._id === updated._id) ||
+              (h.hospitalCode && updated.hospitalCode && h.hospitalCode === updated.hospitalCode);
+            return match ? { ...h, ...updated } : h;
+          });
+          try {
+            localStorage.setItem('sh_public_hospitals', JSON.stringify(state.publicHospitals));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      })
       .addMatcher(
         (action) => action.type.startsWith('medicare/') && action.type.endsWith('/pending'),
         (state) => {
@@ -812,6 +1150,8 @@ export const {
   clearMedicareError,
   setToast,
   clearToast,
+  showDuplicatePopup,
+  clearDuplicatePopup,
   setSelectedHospital
 } = medicareSlice.actions;
 

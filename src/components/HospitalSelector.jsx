@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
@@ -11,7 +11,9 @@ import {
   ShieldCheck, 
   Phone, 
   X,
-  Activity
+  Activity,
+  Clock,
+  RefreshCw
 } from 'lucide-react';
 import { 
   fetchPublicHospitalsThunk, 
@@ -20,6 +22,7 @@ import {
   fetchServicesThunk,
   setView 
 } from '../store/slices/medicareSlice';
+import { reconcilePendingNoticesWithActive } from '../utils/localHospitals';
 
 export default function HospitalSelector({ 
   compact = false,
@@ -28,7 +31,7 @@ export default function HospitalSelector({
   hideTrigger = false
 }) {
   const dispatch = useDispatch();
-  const { publicHospitals, selectedHospital } = useSelector(state => state.medicare);
+  const { publicHospitals, pendingHospitalsCount, selectedHospital, loading } = useSelector(state => state.medicare);
   const [internalOpen, setInternalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All Campuses');
@@ -36,19 +39,23 @@ export default function HospitalSelector({
   const isControlled = externalIsOpen !== undefined;
   const isModalOpen = isControlled ? Boolean(externalIsOpen) : internalOpen;
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (isControlled) {
       if (externalOnClose) externalOnClose();
     } else {
       setInternalOpen(false);
     }
-  };
+  }, [isControlled, externalOnClose]);
+
+  const hasHospitals = Array.isArray(publicHospitals)
+    ? publicHospitals.length > 0
+    : Boolean(publicHospitals?.hospitals?.length);
 
   useEffect(() => {
-    if (!publicHospitals || publicHospitals.length === 0) {
+    if (!hasHospitals || isModalOpen) {
       dispatch(fetchPublicHospitalsThunk());
     }
-  }, [dispatch]);
+  }, [dispatch, hasHospitals, isModalOpen]);
 
   // Handle Escape key to close modal
   useEffect(() => {
@@ -61,11 +68,14 @@ export default function HospitalSelector({
       window.addEventListener('keydown', handleKeyDown);
     }
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isModalOpen]);
+  }, [isModalOpen, handleClose]);
 
   const hospitalList = Array.isArray(publicHospitals) 
     ? publicHospitals 
     : (publicHospitals?.hospitals || []);
+
+  const pendingNotices = isModalOpen ? reconcilePendingNoticesWithActive(hospitalList) : [];
+  const totalPendingCount = Math.max(pendingHospitalsCount || 0, pendingNotices.length);
 
   const filteredHospitals = hospitalList.filter(hosp => {
     if (!hosp) return false;
@@ -143,14 +153,25 @@ export default function HospitalSelector({
               </p>
             </div>
           </div>
-          <button 
-            type="button"
-            onClick={handleClose}
-            className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
-            aria-label="Close dialog"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => dispatch(fetchPublicHospitalsThunk())}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer"
+              aria-label="Refresh hospital list"
+              title="Refresh hospital branches"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button 
+              type="button"
+              onClick={handleClose}
+              className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-800 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer shrink-0"
+              aria-label="Close dialog"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Search Bar & Quick Filter Chips */}
@@ -277,6 +298,40 @@ export default function HospitalSelector({
           )}
         </div>
 
+        {/* Pending Approval Banner if newly registered hospitals are waiting */}
+        {totalPendingCount > 0 && (
+          <div className="mx-3.5 sm:mx-4 mb-2 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs shrink-0">
+            <div className="flex items-start gap-2 text-amber-800 dark:text-amber-300">
+              <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-500" />
+              <div>
+                <p className="font-bold">
+                  {pendingNotices[0]
+                    ? `${pendingNotices[0].hospitalName || pendingNotices[0].name} (${pendingNotices[0].hospitalCode}) is pending approval`
+                    : `${totalPendingCount} registered hospital${totalPendingCount > 1 ? 's are' : ' is'} awaiting approval`}
+                </p>
+                <p className="text-[11px] opacity-80">
+                  Approve in Super Admin Console to list it in active branches.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                handleClose();
+                dispatch(setView('super-admin-dashboard'));
+                try {
+                  window.history.pushState(null, '', '/super-admin');
+                } catch {
+                  // safe
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[11px] transition cursor-pointer shrink-0 self-start sm:self-center"
+            >
+              Approve in Super Admin
+            </button>
+          </div>
+        )}
+
         {/* Footer Banner - Register Hospital Option */}
         <div className="p-4 bg-slate-50/80 dark:bg-white/[0.02] border-t border-slate-100 dark:border-white/10 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
@@ -315,7 +370,7 @@ export default function HospitalSelector({
             <Building2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-slate-900 animate-pulse" />
           </div>
-          <div className="leading-tight hidden xs:block max-w-[90px] sm:max-w-[130px] md:max-w-[160px] truncate">
+          <div className="leading-tight hidden xs:block max-w-[85px] sm:max-w-[120px] lg:max-w-[115px] xl:max-w-[145px] 2xl:max-w-[175px] truncate">
             <div className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
               {selectedHospital?.name || selectedHospital?.hospitalName || 'MediCare+ Central'}
             </div>

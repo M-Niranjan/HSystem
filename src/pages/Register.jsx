@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { registerUserThunk, loginUserThunk, loginWithGoogleThunk, clearError } from '../store/slices/authSlice';
-import { setView } from '../store/slices/medicareSlice';
+import { setView, showDuplicatePopup } from '../store/slices/medicareSlice';
+import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../utils/duplicatePopup';
 import { User, Mail, KeyRound, Phone, ArrowLeft, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import './Login.css';
 
@@ -58,7 +59,8 @@ export default function Register({ onSwitchToLogin }) {
       email,
       password,
       phoneNumber,
-      gender
+      gender,
+      section: 'Patient Registration'
     })).unwrap()
       .catch((err) => {
         if (err && (
@@ -67,6 +69,19 @@ export default function Register({ onSwitchToLogin }) {
           err.toLowerCase().includes('exists')
         )) {
           setExistingEmail(email);
+        }
+        if (isDuplicateErrorMessage(err)) {
+          dispatch(
+            showDuplicatePopup(
+              buildDuplicateConflictPayload({
+                section: 'Patient Registration',
+                value: err.toLowerCase().includes('phone') ? phoneNumber : email,
+                message: err,
+                primaryActionLabel: 'Sign In With Account',
+                primaryActionType: 'switch_to_login'
+              })
+            )
+          );
         }
       });
   };

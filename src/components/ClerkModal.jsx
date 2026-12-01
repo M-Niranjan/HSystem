@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { loginUserThunk, registerUserThunk } from '../store/slices/authSlice';
-import { triggerToast } from '../store/slices/medicareSlice';
+import { triggerToast, showDuplicatePopup } from '../store/slices/medicareSlice';
+import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../utils/duplicatePopup';
 import { X, Mail, User, ShieldCheck } from 'lucide-react';
 
 export default function ClerkModal({ isOpen, onClose }) {
@@ -27,7 +28,7 @@ export default function ClerkModal({ isOpen, onClose }) {
 
     setIsLoading(true);
     if (isSignUp) {
-      dispatch(registerUserThunk({ email, fullName: name, role: 'patient', password: 'password' }))
+      dispatch(registerUserThunk({ email, fullName: name, role: 'patient', password: 'password', section: 'Quick Patient Portal' }))
         .unwrap()
         .then(() => {
           setIsLoading(false);
@@ -42,6 +43,17 @@ export default function ClerkModal({ isOpen, onClose }) {
             setError('An account with this email already exists. Please sign in instead.');
           } else {
             setError(err || 'Registration failed');
+          }
+          if (isDuplicateErrorMessage(err)) {
+            dispatch(
+              showDuplicatePopup(
+                buildDuplicateConflictPayload({
+                  section: 'Quick Patient Portal',
+                  value: email,
+                  message: err || 'An account with this email already exists. Please sign in instead.'
+                })
+              )
+            );
           }
         });
 

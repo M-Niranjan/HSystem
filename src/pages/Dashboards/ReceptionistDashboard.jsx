@@ -10,6 +10,8 @@ import {
   hospitalLinkPatientThunk
 } from '../../store/slices/dataSlice';
 import { registerUserThunk } from '../../store/slices/authSlice';
+import { triggerToast, showDuplicatePopup } from '../../store/slices/medicareSlice';
+import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../../utils/duplicatePopup';
 import MetricCard from '../../components/MetricCard';
 import { 
   BedDouble, Users, CalendarCheck, CheckCircle2, User, Phone, Mail, KeyRound, 
@@ -115,18 +117,27 @@ export default function ReceptionistDashboard({ activeTab }) {
       password: regPass,
       phoneNumber: regPhone,
       gender: regGender,
-      role: 'patient'
+      role: 'patient',
+      section: 'Front Desk Patient Intake'
     })).unwrap().then(() => {
       setRegName('');
       setRegEmail('');
       setRegPass('password');
       setRegPhone('');
-      alert('Patient registered successfully with Global Patient ID!');
+      dispatch(triggerToast('Patient registered successfully with Global Patient ID!', 'success'));
     }).catch((err) => {
-      if (err && (err.toLowerCase() === regEmail.toLowerCase() || err.toLowerCase().includes('exists') || err.toLowerCase().includes('registered'))) {
-        alert(`An account is already registered with ${regEmail}.`);
+      if (isDuplicateErrorMessage(err)) {
+        dispatch(
+          showDuplicatePopup(
+            buildDuplicateConflictPayload({
+              section: 'Front Desk Patient Intake',
+              value: err.toLowerCase().includes('phone') ? regPhone : regEmail,
+              message: err
+            })
+          )
+        );
       } else {
-        alert(err || 'Registration failed');
+        dispatch(triggerToast(err || 'Registration failed', 'error'));
       }
     });
 

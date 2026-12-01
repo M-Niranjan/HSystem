@@ -9,6 +9,17 @@ import {
 } from 'lucide-react';
 import { setView, setPatientDashboardTab } from '../store/slices/medicareSlice';
 
+const PROFILE_VIEWS = [
+  'patient-dashboard',
+  'health-record',
+  'my-records',
+  'my-appointments',
+  'doctor-dashboard',
+  'staff-dashboard',
+  'admin-panel',
+  'super-admin-dashboard'
+];
+
 export default function LiquidGlassDock({ currentView, theme }) {
   const dispatch = useDispatch();
   const { isAuthenticated, role } = useSelector((state) => state.auth);
@@ -19,14 +30,6 @@ export default function LiquidGlassDock({ currentView, theme }) {
 
   const isDark = theme === 'dark' || theme === 'black';
   const normRole = (role || '').toLowerCase();
-
-  const profileViews = [
-    'patient-dashboard',
-    'doctor-dashboard',
-    'staff-dashboard',
-    'admin-panel',
-    'super-admin-dashboard'
-  ];
 
   // Synchronize selectedSection cleanly whenever external view navigation happens
   useEffect(() => {
@@ -39,7 +42,7 @@ export default function LiquidGlassDock({ currentView, theme }) {
       setSelectedSection('services');
     } else if (currentView === 'doctor-profile') {
       setSelectedSection('doctors');
-    } else if (profileViews.includes(currentView)) {
+    } else if (PROFILE_VIEWS.includes(currentView)) {
       setSelectedSection('profile');
     } else {
       setSelectedSection('home');
@@ -67,44 +70,49 @@ export default function LiquidGlassDock({ currentView, theme }) {
     }
   };
 
-  const handleHomeClick = () => {
-    setSelectedSection('home');
-    if (currentView === 'patient-home' || currentView === 'patient-portal') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  const handleDockAction = (tabId) => {
+    if (tabId === 'home') {
+      setSelectedSection('home');
+      if (currentView === 'patient-home' || currentView === 'patient-portal') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      navigateTo('patient-home');
       return;
     }
-    navigateTo('patient-home');
-  };
 
-  const handleDoctorsClick = () => {
-    if (currentView !== 'patient-home' && currentView !== 'patient-portal') {
-      pendingSectionRef.current = 'doctors';
-    }
-    setSelectedSection('doctors');
-    navigateTo('patient-home', 'experts-grid');
-  };
-
-  const handleServicesClick = () => {
-    setSelectedSection('services');
-    navigateTo('diagnostics');
-  };
-
-  const handleProfileClick = () => {
-    setSelectedSection('profile');
-    if (!isAuthenticated) {
-      navigateTo('login');
+    if (tabId === 'doctors') {
+      if (currentView !== 'patient-home' && currentView !== 'patient-portal') {
+        pendingSectionRef.current = 'doctors';
+      }
+      setSelectedSection('doctors');
+      navigateTo('patient-home', 'experts-grid');
       return;
     }
-    if (normRole === 'patient') {
-      navigateTo('patient-dashboard', null, 'overview');
-    } else if (normRole === 'doctor') {
-      navigateTo('doctor-dashboard');
-    } else if (normRole === 'admin' || normRole === 'hospital_admin') {
-      navigateTo('admin-panel');
-    } else if (normRole === 'platform_super_admin') {
-      navigateTo('super-admin-dashboard');
-    } else {
-      navigateTo('staff-dashboard');
+
+    if (tabId === 'services') {
+      setSelectedSection('services');
+      navigateTo('diagnostics');
+      return;
+    }
+
+    if (tabId === 'profile') {
+      setSelectedSection('profile');
+      if (!isAuthenticated) {
+        navigateTo('login');
+        return;
+      }
+      if (normRole === 'patient') {
+        navigateTo('patient-dashboard', null, 'overview');
+      } else if (normRole === 'doctor') {
+        navigateTo('doctor-dashboard');
+      } else if (normRole === 'admin' || normRole === 'hospital_admin') {
+        navigateTo('admin-panel');
+      } else if (normRole === 'platform_super_admin') {
+        navigateTo('super-admin-dashboard');
+      } else {
+        navigateTo('staff-dashboard');
+      }
     }
   };
 
@@ -113,28 +121,24 @@ export default function LiquidGlassDock({ currentView, theme }) {
       id: 'home',
       label: 'Home',
       icon: LayoutGrid,
-      onClick: handleHomeClick,
       ariaLabel: 'Home Portal'
     },
     {
       id: 'doctors',
       label: 'Doctors',
       icon: Stethoscope,
-      onClick: handleDoctorsClick,
       ariaLabel: 'Find Doctors'
     },
     {
       id: 'services',
       label: 'Services',
       icon: FlaskConical,
-      onClick: handleServicesClick,
       ariaLabel: 'Diagnostics and Lab Services'
     },
     {
       id: 'profile',
       label: 'Profile',
       icon: User,
-      onClick: handleProfileClick,
       ariaLabel: isAuthenticated ? 'My Profile and Dashboard' : 'Sign In to Profile'
     }
   ];
@@ -146,16 +150,12 @@ export default function LiquidGlassDock({ currentView, theme }) {
     navItems.findIndex((item) => item.id === activeTabId)
   );
 
-  const isDoctorDesktopWorkspace = currentView === 'doctor-dashboard';
-
   return (
     <>
-      {/* Floating Liquid Glass Pill Dock */}
+      {/* Floating Liquid Glass Pill Dock (Mobile & Tablet only; hidden on Laptop/Desktop lg+) */}
       <nav
         aria-label="Quick Navigation Dock"
-        className={`fixed left-1/2 -translate-x-1/2 z-40 bottom-[max(0.75rem,env(safe-area-inset-bottom))] w-[calc(100vw-1rem)] max-w-[360px] xs:max-w-[390px] sm:max-w-[420px] select-none transition-all duration-300 ${
-          isDoctorDesktopWorkspace ? 'lg:hidden' : ''
-        }`}
+        className="lg:hidden fixed left-1/2 -translate-x-1/2 z-40 bottom-[max(0.75rem,env(safe-area-inset-bottom))] w-[calc(100vw-1rem)] max-w-[360px] xs:max-w-[390px] sm:max-w-[420px] select-none transition-all duration-300"
       >
         <div
           style={{
@@ -196,7 +196,7 @@ export default function LiquidGlassDock({ currentView, theme }) {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={item.onClick}
+                  onClick={() => handleDockAction(item.id)}
                   aria-label={item.ariaLabel}
                   aria-current={isActive ? 'page' : undefined}
                   className="group relative z-10 flex flex-col items-center justify-center gap-1 py-2 px-1 xs:px-2 rounded-full transition-transform duration-150 active:scale-95 cursor-pointer min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"

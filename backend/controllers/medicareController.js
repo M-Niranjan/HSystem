@@ -334,25 +334,53 @@ export const getDoctors = async (req, res) => {
 };
 
 export const onboardDoctor = async (req, res) => {
-  const { name, gender, specialty, fees, email, bio, successRate, availableDays, availableSlots, image } = req.body;
+  const { name, gender, specialty, fees, email, bio, successRate, availableDays, availableSlots, image, password } = req.body;
   const hospitalId = req.hospitalId;
 
   if (!hospitalId) {
     return res.status(400).json({ message: 'Hospital context is required to onboard a doctor.' });
   }
 
+  const cleanEmail = (email || '').toLowerCase().trim();
   const defaultImage = gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
   const resolvedImage = image || defaultImage;
 
   if (isDBConnected()) {
     try {
+      if (cleanEmail) {
+        const existingDoc = await DoctorProfile.findOne({ hospitalId, email: cleanEmail });
+        const existingUser = await User.findOne({ email: cleanEmail });
+        if (existingDoc || existingUser) {
+          const samePass =
+            existingUser && password
+              ? await bcrypt.compare(password, existingUser.password || '')
+              : false;
+          if (samePass) {
+            return res.status(409).json({
+              code: 'DUPLICATE_ENTRY',
+              section: 'Admin Staff & Doctor Onboarding',
+              field: 'Email & Password',
+              value: cleanEmail,
+              message: `Doctor account "${cleanEmail}" with this exact password already exists in the hospital directory.`
+            });
+          }
+          return res.status(409).json({
+            code: 'DUPLICATE_ENTRY',
+            section: 'Admin Staff & Doctor Onboarding',
+            field: 'Doctor Email',
+            value: cleanEmail,
+            message: `A practitioner or staff profile with email "${cleanEmail}" already exists.`
+          });
+        }
+      }
+
       const doc = await DoctorProfile.create({
         hospitalId,
         name,
         gender: gender || 'Male',
         specialty,
         fees: Number(fees),
-        email: email.toLowerCase().trim(),
+        email: cleanEmail,
         bio,
         successRate: successRate || "95%",
         availableDays: availableDays || ["Monday", "Wednesday"],
@@ -362,12 +390,12 @@ export const onboardDoctor = async (req, res) => {
       });
 
       // Create matching credentials user account if not exists
-      if (email) {
-        const userExists = await User.findOne({ email: email.toLowerCase().trim() });
+      if (cleanEmail) {
+        const userExists = await User.findOne({ email: cleanEmail });
         if (!userExists) {
           await User.create({
-            email: email.toLowerCase().trim(),
-            password: 'password',
+            email: cleanEmail,
+            password: password || 'password',
             role: 'doctor',
             fullName: name,
             gender: gender || 'Male',
@@ -382,6 +410,19 @@ export const onboardDoctor = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
+    const duplicateSandboxDoc = cleanEmail && sandboxDB.doctors.find(
+      (d) => (d.email || '').toLowerCase() === cleanEmail && (!d.hospitalId || d.hospitalId === hospitalId)
+    );
+    if (duplicateSandboxDoc) {
+      return res.status(409).json({
+        code: 'DUPLICATE_ENTRY',
+        section: 'Admin Staff & Doctor Onboarding',
+        field: 'Doctor Email',
+        value: cleanEmail,
+        message: `Doctor "${duplicateSandboxDoc.name || cleanEmail}" (${cleanEmail}) already exists in this hospital directory.`
+      });
+    }
+
     const newDoc = {
       _id: `doc_${Date.now()}`, 
       id: `doc_${Date.now()}`,
@@ -390,7 +431,7 @@ export const onboardDoctor = async (req, res) => {
       gender: gender || 'Male',
       specialty,
       fees: Number(fees),
-      email: email.toLowerCase().trim(),
+      email: cleanEmail,
       bio,
       successRate: successRate || "95%",
       availableDays: availableDays || ["Monday", "Wednesday"],
@@ -524,16 +565,34 @@ export const getServices = async (req, res) => {
 export const onboardService = async (req, res) => {
   const { name, category, fees, description, image, checklist } = req.body;
   const hospitalId = req.hospitalId;
+  const cleanName = (name || '').trim();
 
   if (!hospitalId) {
     return res.status(400).json({ message: 'Hospital context is required to onboard a service.' });
   }
+  if (!cleanName) {
+    return res.status(400).json({ message: 'Diagnostic service name is required.' });
+  }
 
   if (isDBConnected()) {
     try {
+      const existingServ = await Service.findOne({
+        hospitalId,
+        name: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+      });
+      if (existingServ) {
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: 'Diagnostic Services Management',
+          field: 'Service Name',
+          value: cleanName,
+          message: `Diagnostic service "${cleanName}" already exists in this hospital catalog.`
+        });
+      }
+
       const serv = await Service.create({
         hospitalId,
-        name: name.trim(),
+        name: cleanName,
         category,
         fees: Number(fees),
         description,
@@ -545,11 +604,24 @@ export const onboardService = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
+    const existingSandboxServ = sandboxDB.services.find(
+      (s) => (!s.hospitalId || s.hospitalId === hospitalId) && (s.name || '').trim().toLowerCase() === cleanName.toLowerCase()
+    );
+    if (existingSandboxServ) {
+      return res.status(409).json({
+        code: 'DUPLICATE_ENTRY',
+        section: 'Diagnostic Services Management',
+        field: 'Service Name',
+        value: cleanName,
+        message: `Diagnostic service "${cleanName}" already exists in this hospital catalog.`
+      });
+    }
+
     const newServ = {
       _id: `serv_${Date.now()}`, 
       id: `serv_${Date.now()}`,
       hospitalId,
-      name,
+      name: cleanName,
       category,
       fees: Number(fees),
       description,
@@ -645,7 +717,31 @@ export const bookMedicareAppointment = async (req, res) => {
         });
 
         if (overlap) {
-          return res.status(400).json({ message: 'Overlapping slots! Time slot already booked for this doctor.' });
+          return res.status(409).json({
+            code: 'DUPLICATE_ENTRY',
+            section: 'Appointment Scheduling',
+            field: 'Doctor Timeslot',
+            value: `${date} • ${slot}`,
+            message: `Timeslot "${slot}" on ${date} is already booked for ${doctorName || 'this doctor'}. Please choose another slot.`
+          });
+        }
+      } else {
+        const patientDiagDup = await MedicareAppointment.findOne({
+          hospitalId,
+          patientEmail,
+          serviceId,
+          date,
+          slot,
+          status: { $ne: 'Cancelled' }
+        });
+        if (patientDiagDup) {
+          return res.status(409).json({
+            code: 'DUPLICATE_ENTRY',
+            section: 'Diagnostics Scheduling',
+            field: 'Diagnostic Slot',
+            value: `${serviceName || 'Test'} • ${date} • ${slot}`,
+            message: `You already have a "${serviceName || 'Diagnostics'}" appointment booked on ${date} at ${slot}.`
+          });
         }
       }
 
@@ -678,7 +774,32 @@ export const bookMedicareAppointment = async (req, res) => {
       );
 
       if (overlap) {
-        return res.status(400).json({ message: 'Overlapping slots! Time slot already booked.' });
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: 'Appointment Scheduling',
+          field: 'Doctor Timeslot',
+          value: `${date} • ${slot}`,
+          message: `Timeslot "${slot}" on ${date} is already booked for ${doctorName || 'this doctor'}. Please choose another slot.`
+        });
+      }
+    } else {
+      const patientDiagDup = sandboxDB.appointments.some(
+        (a) =>
+          a.hospitalId === hospitalId &&
+          a.patientEmail?.toLowerCase() === patientEmail &&
+          a.serviceId === serviceId &&
+          a.date === date &&
+          a.slot === slot &&
+          a.status !== 'Cancelled'
+      );
+      if (patientDiagDup) {
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: 'Diagnostics Scheduling',
+          field: 'Diagnostic Slot',
+          value: `${serviceName || 'Test'} • ${date} • ${slot}`,
+          message: `You already have a "${serviceName || 'Diagnostics'}" appointment booked on ${date} at ${slot}.`
+        });
       }
     }
 

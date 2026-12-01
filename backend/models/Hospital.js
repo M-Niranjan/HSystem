@@ -45,7 +45,7 @@ const hospitalSchema = new mongoose.Schema({
   },
   state: { 
     type: String, 
-    required: [true, 'State is required'],
+    default: 'General',
     trim: true 
   },
   country: { 
@@ -56,7 +56,7 @@ const hospitalSchema = new mongoose.Schema({
   },
   postalCode: { 
     type: String, 
-    required: [true, 'Postal / ZIP code is required'],
+    default: '000000',
     trim: true 
   },
   registrationNumber: { 

@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { 
   setView, 
   bookMedicareAppointmentThunk, 
   triggerToast 
 } from '../store/slices/medicareSlice';
+import { isDuplicateErrorMessage } from '../utils/duplicatePopup';
+import { addNotification } from '../utils/notifications';
 import StripeModal from '../components/StripeModal';
 import ClerkModal from '../components/ClerkModal';
 import { 
@@ -55,17 +57,14 @@ export default function DoctorProfile() {
     }
   }, [currentUser]);
 
-  // Generate real calendar dates for the doctor's available days
-  const getDatesForDays = (daysArray) => {
+  const activeDates = useMemo(() => {
+    const daysArray = doctor?.availableDays || [];
     const dates = [];
     const today = new Date();
-    
-    // Check next 14 days
     for (let i = 0; i < 14; i++) {
       const date = new Date();
       date.setDate(today.getDate() + i);
       const dayName = date.toLocaleDateString('en-US', { weekday: 'long' });
-      
       if (daysArray.includes(dayName)) {
         dates.push({
           dayName,
@@ -75,9 +74,7 @@ export default function DoctorProfile() {
       }
     }
     return dates;
-  };
-
-  const activeDates = getDatesForDays(doctor?.availableDays || []);
+  }, [doctor?.availableDays]);
 
   // Set default day when doctor changes
   useEffect(() => {
@@ -85,7 +82,7 @@ export default function DoctorProfile() {
       setSelectedDay(activeDates[0].dateString);
     }
     setSelectedSlot('');
-  }, [selectedDoctorId, doctor?.availableDays]);
+  }, [selectedDoctorId, activeDates]);
 
   const handleBookingSubmit = (e) => {
     e.preventDefault();
@@ -130,6 +127,12 @@ export default function DoctorProfile() {
       .unwrap()
       .then(() => {
         dispatch(triggerToast(`Appointment successfully scheduled for ${selectedDay} at ${selectedSlot}!`, 'success'));
+        addNotification({
+          title: 'Appointment Confirmed',
+          message: `Booked consultation with ${doctor?.name || 'your doctor'} for ${selectedDay} at ${selectedSlot}.`,
+          type: 'success',
+          channel: 'Appointments'
+        });
         // Clear forms
         setSelectedSlot('');
         setNotes('');
@@ -137,7 +140,9 @@ export default function DoctorProfile() {
         dispatch(setView('my-appointments'));
       })
       .catch((err) => {
-        dispatch(triggerToast(err || 'Failed to book appointment', 'error'));
+        if (!isDuplicateErrorMessage(err)) {
+          dispatch(triggerToast(err || 'Failed to book appointment', 'error'));
+        }
       });
   };
 

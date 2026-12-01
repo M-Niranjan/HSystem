@@ -8,8 +8,10 @@ import {
   updateAppointmentStatusThunk,
   updateDoctorScheduleThunk,
   updateDoctorFeesThunk,
-  triggerToast 
+  triggerToast,
+  showDuplicatePopup
 } from '../store/slices/medicareSlice';
+import { buildDuplicateConflictPayload } from '../utils/duplicatePopup';
 import { 
   DollarSign, 
   Calendar, 
@@ -88,6 +90,14 @@ export default function DoctorDashboard() {
   const [slotInput, setSlotInput] = useState('');
   const [selectedSlots, setSelectedSlots] = useState([]);
   const [feeInput, setFeeInput] = useState(0);
+
+  // Cross-Hospital Records state
+  const [crossModalApp, setCrossModalApp] = useState(null);
+  const [crossHospitalData, setCrossHospitalData] = useState(null);
+  const [crossHospitalDenied, setCrossHospitalDenied] = useState(false);
+  const [requestPurpose, setRequestPurpose] = useState('Cardiovascular and glycemic assessment prior to consultation');
+  const [emergencyJustification, setEmergencyJustification] = useState('');
+  const [showEmergencyOverride, setShowEmergencyOverride] = useState(false);
 
   // Load doctors if empty
   useEffect(() => {
@@ -365,18 +375,37 @@ export default function DoctorDashboard() {
 
   const handleAddSlot = (e) => {
     e.preventDefault();
-    if (!slotInput) return;
-    if (selectedSlots.includes(slotInput)) {
-      alert('Timeslot already exists.');
+    const trimmedSlot = (slotInput || '').trim();
+    if (!trimmedSlot) return;
+    if (selectedSlots.some((s) => s.trim().toLowerCase() === trimmedSlot.toLowerCase())) {
+      dispatch(
+        showDuplicatePopup(
+          buildDuplicateConflictPayload({
+            section: 'Doctor Schedule & Availability',
+            field: 'Time Slot',
+            value: trimmedSlot,
+            message: `Timeslot "${trimmedSlot}" already exists in your active consultation schedule.`
+          })
+        )
+      );
       return;
     }
-    setSelectedSlots(prev => [...prev, slotInput].sort());
+    setSelectedSlots(prev => [...prev, trimmedSlot].sort());
     setSlotInput('');
   };
 
   const handleQuickAddSlot = (slot) => {
-    if (selectedSlots.includes(slot)) {
-      dispatch(triggerToast(`Timeslot ${slot} is already in your schedule.`, 'info'));
+    if (selectedSlots.some((s) => s.trim().toLowerCase() === slot.trim().toLowerCase())) {
+      dispatch(
+        showDuplicatePopup(
+          buildDuplicateConflictPayload({
+            section: 'Doctor Schedule & Availability',
+            field: 'Time Slot',
+            value: slot,
+            message: `Timeslot "${slot}" already exists in your active consultation schedule.`
+          })
+        )
+      );
       return;
     }
     setSelectedSlots(prev => [...prev, slot].sort());
@@ -482,14 +511,6 @@ export default function DoctorDashboard() {
     dispatch(triggerToast(`Simulated walk-in patient "${randomName}" registered for ${randomSlot}.`, 'success'));
   };
 
-  // Cross-Hospital Records state
-  const [crossModalApp, setCrossModalApp] = useState(null);
-  const [crossHospitalData, setCrossHospitalData] = useState(null);
-  const [crossHospitalDenied, setCrossHospitalDenied] = useState(false);
-  const [requestPurpose, setRequestPurpose] = useState('Cardiovascular and glycemic assessment prior to consultation');
-  const [emergencyJustification, setEmergencyJustification] = useState('');
-  const [showEmergencyOverride, setShowEmergencyOverride] = useState(false);
-
   const handleOpenCrossHospitalRecords = (app) => {
     setCrossModalApp(app);
     setCrossHospitalData(null);
@@ -565,8 +586,14 @@ export default function DoctorDashboard() {
     <div className="w-full min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 transition-colors">
       <div className="w-full max-w-[1560px] mx-auto px-3 sm:px-5 lg:px-6 py-2 sm:py-2.5 lg:h-[calc(100vh-64px)] lg:max-h-[calc(100vh-64px)] lg:overflow-hidden flex flex-col gap-2.5 select-none text-left">
         
-        {/* 1. EXECUTIVE DOCTOR BANNER (Compact & Fixed) */}
-        <div className="shrink-0 bg-white dark:bg-gradient-to-r dark:from-slate-900/95 dark:via-slate-900/90 dark:to-emerald-950/20 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-2 shadow-sm dark:shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-colors">
+        {/* 1. EXECUTIVE DOCTOR BANNER (Apple Glassmorphism) */}
+        <div
+          className="shrink-0 relative overflow-hidden bg-white/85 dark:bg-[#0b1120]/80 backdrop-blur-2xl border border-slate-200/80 dark:border-white/15 rounded-2xl px-4 py-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-colors"
+          style={{
+            boxShadow:
+              '0 14px 36px -12px var(--accent-tint, rgba(16, 185, 129, 0.14)), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
+          }}
+        >
           <div className="flex items-center gap-3">
             <div className="relative shrink-0">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-base font-black shadow-md shadow-emerald-500/20">

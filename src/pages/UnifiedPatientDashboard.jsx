@@ -7,7 +7,8 @@ import {
   linkHospitalThunk,
   updateGlobalPatientProfileThunk
 } from '../store/slices/dataSlice';
-import { setView, triggerToast } from '../store/slices/medicareSlice';
+import { setView, setPatientDashboardTab, triggerToast, fetchPublicHospitalsThunk } from '../store/slices/medicareSlice';
+import { addNotification } from '../utils/notifications';
 import { 
   Building2, 
   Calendar, 
@@ -45,7 +46,13 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
   const dispatch = useDispatch();
   const { unifiedDashboard, loading } = useSelector(state => state.data);
   const { user } = useSelector(state => state.auth);
-  const { patientDashboardTab } = useSelector(state => state.medicare);
+  const { patientDashboardTab, publicHospitals } = useSelector(state => state.medicare);
+
+  useEffect(() => {
+    if (!Array.isArray(publicHospitals) || publicHospitals.length === 0) {
+      dispatch(fetchPublicHospitalsThunk());
+    }
+  }, [dispatch, publicHospitals]);
 
   const [activeTab, setActiveTab] = useState(patientDashboardTab || initialTab);
   const [selectedHospitalFilter, setSelectedHospitalFilter] = useState('ALL');
@@ -93,6 +100,12 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
       .unwrap()
       .then(() => {
         dispatch(triggerToast('Cross-hospital access consent granted.', 'success'));
+        addNotification({
+          title: 'Consent Access Approved',
+          message: `${consent?.requestingDoctorName || 'Clinical team'} granted cross-hospital record access for ${consentExpiryDays} days.`,
+          type: 'success',
+          channel: 'Privacy & Consent'
+        });
         setActiveModal(null);
       })
       .catch((err) => dispatch(triggerToast(err || 'Failed to respond', 'error')));
@@ -107,6 +120,12 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
       .unwrap()
       .then(() => {
         dispatch(triggerToast('Access consent request declined.', 'info'));
+        addNotification({
+          title: 'Consent Request Declined',
+          message: 'You declined an incoming cross-hospital record access request.',
+          type: 'info',
+          channel: 'Privacy & Consent'
+        });
         setActiveModal(null);
       })
       .catch((err) => dispatch(triggerToast(err || 'Failed to decline', 'error')));
@@ -116,7 +135,15 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
     if (window.confirm('Are you sure you want to revoke this doctor’s access immediately?')) {
       dispatch(revokeConsentThunk(consentId))
         .unwrap()
-        .then(() => dispatch(triggerToast('Consent revoked. Future access strictly blocked.', 'warning')))
+        .then(() => {
+          dispatch(triggerToast('Consent revoked. Future access strictly blocked.', 'warning'));
+          addNotification({
+            title: 'Consent Access Revoked',
+            message: 'Doctor access to your health records has been immediately revoked.',
+            type: 'warning',
+            channel: 'Privacy & Consent'
+          });
+        })
         .catch((err) => dispatch(triggerToast(err || 'Failed to revoke', 'error')));
     }
   };
@@ -199,65 +226,90 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
     <div className="w-full min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 py-4 sm:py-6 px-3.5 sm:px-6 lg:px-8 text-left select-none transition-colors overflow-x-hidden">
       <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
 
-        {/* 1. TOP GLOBAL PATIENT HEADER BANNER */}
-        <div className="bg-white dark:bg-gradient-to-r dark:from-slate-900/95 dark:via-slate-900/90 dark:to-emerald-950/40 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-sm dark:shadow-2xl relative overflow-hidden backdrop-blur-xl transition-colors">
+        {/* 1. TOP GLOBAL PATIENT HEADER BANNER (Apple Glassmorphism) */}
+        <div
+          className="bg-white/80 dark:bg-[#0b1120]/75 backdrop-blur-2xl border border-slate-200/80 dark:border-white/15 rounded-3xl p-4 sm:p-6 relative overflow-hidden transition-colors"
+          style={{
+            boxShadow:
+              '0 20px 50px -15px var(--accent-tint, rgba(16, 185, 129, 0.16)), 0 18px 40px -15px rgba(15, 23, 42, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.18)'
+          }}
+        >
+          {/* Subtle Ambient Glass Orbs & Specular Top Rim */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-12 w-72 h-72 rounded-full blur-3xl opacity-20 dark:opacity-25"
+            style={{ background: 'var(--accent-500, #10b981)' }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-24 left-10 w-56 h-56 rounded-full blur-3xl opacity-15 dark:opacity-20 bg-emerald-400"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/70 dark:via-white/30 to-transparent"
+          />
+
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-5 relative z-10">
             
             {/* Identity & Avatar */}
-            <div className="flex items-center gap-3.5 sm:gap-4">
-              <div className="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-xl sm:text-2xl font-black shadow-lg shadow-emerald-500/20 shrink-0">
-                {overview.fullName ? overview.fullName[0].toUpperCase() : 'P'}
+            <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+              <div className="w-12 h-12 sm:w-15 sm:h-15 rounded-2xl overflow-hidden bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-lg sm:text-2xl font-black shadow-lg shadow-emerald-500/25 ring-1 ring-white/25 shrink-0">
+                {user?.profilePhoto || user?.photoURL || overview?.profilePhoto ? (
+                  <img
+                    src={user?.profilePhoto || user?.photoURL || overview?.profilePhoto}
+                    alt={user?.fullName || overview.fullName || 'Patient'}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  (user?.fullName || overview.fullName) ? (user?.fullName || overview.fullName)[0].toUpperCase() : 'P'
+                )}
               </div>
 
-              <div className="space-y-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                  <h1 className="text-lg sm:text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white truncate">{overview.fullName}</h1>
-                  <span className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 apple-mono text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shrink-0">
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-lg sm:text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white truncate">{user?.fullName || overview.fullName}</h1>
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/12 dark:bg-emerald-500/15 backdrop-blur-md border border-emerald-500/25 dark:border-emerald-400/30 text-emerald-700 dark:text-emerald-300 apple-mono text-[11px] font-bold flex items-center gap-1 shrink-0">
                     <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>{overview.globalPatientId}</span>
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 apple-mono text-[10px] sm:text-[11px] font-bold shrink-0">
-                    ABHA: {overview.identification?.number || '91-4521-8890-1234'} ✓
-                  </span>
                 </div>
 
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2 sm:gap-3">
-                  <span>Age: <strong className="text-slate-800 dark:text-slate-200">{overview.age || 36} Yrs</strong> ({overview.gender})</span>
-                  <span>•</span>
-                  <span>Blood Group: <strong className="text-rose-600 dark:text-rose-400 font-bold">{overview.bloodGroup}</strong></span>
-                  <span>•</span>
-                  <span>Linked Hospitals: <strong className="text-emerald-600 dark:text-emerald-400 font-bold">{linkedHospitals.length || 3}</strong></span>
+                <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span><strong className="text-slate-800 dark:text-slate-200">{overview.age || 36} Yrs</strong> ({overview.gender})</span>
+                  <span aria-hidden="true">•</span>
+                  <span>Blood: <strong className="text-rose-600 dark:text-rose-400 font-bold">{overview.bloodGroup}</strong></span>
                 </p>
               </div>
             </div>
 
-            {/* Quick Action Buttons */}
-            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 pt-2 lg:pt-0">
+            {/* Quick Action Buttons — balanced single row on mobile & desktop */}
+            <div className="flex items-center gap-2 sm:gap-2.5 pt-1 lg:pt-0 w-full lg:w-auto">
               <button
                 type="button"
                 onClick={() => setActiveModal('emergencyCard')}
-                className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-sm"
+                className="flex-1 sm:flex-initial justify-center px-3 sm:px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 backdrop-blur-md border border-rose-300/70 dark:border-rose-400/30 text-rose-700 dark:text-rose-300 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
               >
-                <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500 dark:text-rose-400" />
-                <span>Emergency Card</span>
+                <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-500 dark:text-rose-400 shrink-0" />
+                <span>Emergency<span className="hidden xs:inline"> Card</span></span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveModal('linkHospital')}
-                className="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-white text-xs font-bold transition flex items-center gap-1.5 sm:gap-2 cursor-pointer shadow-sm"
+                className="flex-1 sm:flex-initial justify-center px-3 sm:px-3.5 py-2 rounded-xl bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] backdrop-blur-md border border-slate-200/80 dark:border-white/15 text-slate-800 dark:text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>Link Another Hospital</span>
+                <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span><span className="sm:hidden">Link Hospital</span><span className="hidden sm:inline">Link Another Hospital</span></span>
               </button>
 
               <button
                 type="button"
                 onClick={handleRefresh}
-                className="p-1.5 sm:p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
+                className="p-2 rounded-xl bg-slate-900/[0.04] hover:bg-slate-900/[0.08] dark:bg-white/[0.08] dark:hover:bg-white/[0.14] backdrop-blur-md border border-slate-200/80 dark:border-white/15 text-slate-600 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-sm shrink-0"
                 title="Synchronize Records"
+                aria-label="Synchronize Records"
               >
-                <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
             </div>
 
@@ -298,7 +350,10 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    dispatch(setPatientDashboardTab(tab.id));
+                  }}
                   className={`px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs font-bold transition whitespace-nowrap flex items-center gap-1.5 sm:gap-2 cursor-pointer shrink-0 ${
                     isActive 
                       ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20' 
@@ -1211,9 +1266,19 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
                   className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-bold focus:outline-none focus:border-emerald-500"
                 >
                   <option value="">Select a registered hospital...</option>
-                  <option value="hosp_cch_2">City Care Hospital (Bengaluru)</option>
-                  <option value="hosp_amh_3">Apollo Multispeciality Hospital (Chennai)</option>
-                  <option value="hosp_default_1">MediCare+ Central Hospital (Metro City)</option>
+                  {Array.isArray(publicHospitals) && publicHospitals.length > 0 ? (
+                    publicHospitals.map((h) => (
+                      <option key={h._id || h.id || h.hospitalCode} value={h._id || h.id}>
+                        {h.name || h.hospitalName}{h.city ? ` (${h.city})` : ''}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="hosp_cch_2">City Care Hospital (Bengaluru)</option>
+                      <option value="hosp_amh_3">Apollo Multispeciality Hospital (Chennai)</option>
+                      <option value="hosp_default_1">MediCare+ Central Hospital (Metro City)</option>
+                    </>
+                  )}
                 </select>
               </div>
 

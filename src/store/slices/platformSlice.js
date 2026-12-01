@@ -1,6 +1,15 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/api';
+import { fetchPublicHospitalsThunk } from './medicareSlice';
+import {
+  isNetworkOfflineError,
+  getOfflinePlatformDashboard,
+  getOfflinePlatformHospitals,
+  updateOfflineHospitalStatus,
+  updateOfflineHospitalSubscription,
+  getLocalHospitals
+} from '../../utils/localHospitals';
 
 const API_URL = getApiUrl();
 
@@ -52,6 +61,9 @@ export const fetchPlatformDashboardThunk = createAsyncThunk(
       const response = await axios.get(`${API_URL}/platform/dashboard`, getAuthHeaders());
       return response.data;
     } catch (error) {
+      if (isNetworkOfflineError(error)) {
+        return getOfflinePlatformDashboard();
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to load platform dashboard');
     }
   }
@@ -68,6 +80,9 @@ export const fetchHospitalsThunk = createAsyncThunk(
       });
       return response.data;
     } catch (error) {
+      if (isNetworkOfflineError(error)) {
+        return getOfflinePlatformHospitals({ status, search });
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to load hospitals list');
     }
   }
@@ -81,6 +96,10 @@ export const fetchHospitalByIdThunk = createAsyncThunk(
       const response = await axios.get(`${API_URL}/platform/hospitals/${id}`, getAuthHeaders());
       return response.data;
     } catch (error) {
+      if (isNetworkOfflineError(error)) {
+        const hosp = getLocalHospitals().find((h) => h._id === id || h.id === id) || getLocalHospitals()[0];
+        return { hospital: hosp, stats: { doctorsCount: 6, staffCount: 4, appointmentsCount: 15 } };
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to load hospital details');
     }
   }
@@ -94,8 +113,16 @@ export const approveHospitalThunk = createAsyncThunk(
       const response = await axios.put(`${API_URL}/platform/hospitals/${id}/approve`, {}, getAuthHeaders());
       dispatch(fetchPlatformDashboardThunk());
       dispatch(fetchHospitalsThunk());
+      dispatch(fetchPublicHospitalsThunk());
       return response.data;
     } catch (error) {
+      if (isNetworkOfflineError(error)) {
+        const hospital = updateOfflineHospitalStatus(id, 'ACTIVE', 'Approved by Platform Super Administrator');
+        dispatch(fetchPlatformDashboardThunk());
+        dispatch(fetchHospitalsThunk());
+        dispatch(fetchPublicHospitalsThunk());
+        return { message: `Hospital '${hospital?.hospitalName || 'Branch'}' approved and activated.`, hospital };
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to approve hospital');
     }
   }
@@ -109,8 +136,16 @@ export const rejectHospitalThunk = createAsyncThunk(
       const response = await axios.put(`${API_URL}/platform/hospitals/${id}/reject`, { reason }, getAuthHeaders());
       dispatch(fetchPlatformDashboardThunk());
       dispatch(fetchHospitalsThunk());
+      dispatch(fetchPublicHospitalsThunk());
       return response.data;
     } catch (error) {
+      if (isNetworkOfflineError(error)) {
+        const hospital = updateOfflineHospitalStatus(id, 'REJECTED', reason);
+        dispatch(fetchPlatformDashboardThunk());
+        dispatch(fetchHospitalsThunk());
+        dispatch(fetchPublicHospitalsThunk());
+        return { message: `Hospital '${hospital?.hospitalName || 'Branch'}' rejected.`, hospital };
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to reject hospital');
     }
   }
@@ -124,8 +159,16 @@ export const updateHospitalStatusThunk = createAsyncThunk(
       const response = await axios.put(`${API_URL}/platform/hospitals/${id}/status`, { status, reason }, getAuthHeaders());
       dispatch(fetchPlatformDashboardThunk());
       dispatch(fetchHospitalsThunk());
+      dispatch(fetchPublicHospitalsThunk());
       return response.data;
     } catch (error) {
+      if (isNetworkOfflineError(error)) {
+        const hospital = updateOfflineHospitalStatus(id, status, reason);
+        dispatch(fetchPlatformDashboardThunk());
+        dispatch(fetchHospitalsThunk());
+        dispatch(fetchPublicHospitalsThunk());
+        return { message: `Hospital status updated to ${status}.`, hospital };
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to update hospital status');
     }
   }
@@ -139,6 +182,13 @@ export const fetchSubscriptionPlansThunk = createAsyncThunk(
       const response = await axios.get(`${API_URL}/platform/subscriptions`, getAuthHeaders());
       return response.data.plans;
     } catch (error) {
+      if (isNetworkOfflineError(error)) {
+        return [
+          { code: 'BASIC', name: 'Basic Clinic', priceMonthly: 99, maxDoctors: 10, maxStaff: 20 },
+          { code: 'PROFESSIONAL', name: 'Professional Hospital', priceMonthly: 249, maxDoctors: 35, maxStaff: 75 },
+          { code: 'ENTERPRISE', name: 'Enterprise Medical Center', priceMonthly: 599, maxDoctors: 150, maxStaff: 300 }
+        ];
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to load subscription plans');
     }
   }
@@ -158,6 +208,12 @@ export const updateHospitalSubscriptionThunk = createAsyncThunk(
       dispatch(fetchHospitalsThunk());
       return response.data;
     } catch (error) {
+      if (isNetworkOfflineError(error)) {
+        const hospital = updateOfflineHospitalSubscription(id, plan || subscriptionPlan, subscriptionStatus);
+        dispatch(fetchPlatformDashboardThunk());
+        dispatch(fetchHospitalsThunk());
+        return { message: 'Subscription updated.', hospital };
+      }
       return rejectWithValue(error.response?.data?.message || 'Failed to update subscription');
     }
   }

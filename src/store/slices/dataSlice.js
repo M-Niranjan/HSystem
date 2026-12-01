@@ -1,6 +1,8 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/api';
+import { showDuplicatePopup } from './medicareSlice';
+import { extractAxiosDuplicatePayload } from '../../utils/duplicatePopup';
 
 const API_URL = getApiUrl();
 
@@ -396,6 +398,10 @@ export const addMedicineStockThunk = createAsyncThunk(
       dispatch(fetchMedicinesThunk());
       return response.data;
     } catch (error) {
+      const dupPayload = extractAxiosDuplicatePayload(error, 'Pharmacy Inventory');
+      if (dupPayload) {
+        dispatch(showDuplicatePopup(dupPayload));
+      }
       return rejectWithValue(error.response?.data?.message || 'Medicine registration failed');
     }
   }
@@ -521,6 +527,18 @@ const dataSlice = createSlice({
       .addCase(fetchGlobalPatientProfileThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.globalProfile = action.payload;
+      })
+      .addCase(updateGlobalPatientProfileThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        if (action.payload) {
+          state.globalProfile = action.payload;
+          if (state.unifiedDashboard?.overview) {
+            state.unifiedDashboard.overview = {
+              ...state.unifiedDashboard.overview,
+              ...action.payload
+            };
+          }
+        }
       })
       .addCase(fetchLinkedHospitalsThunk.fulfilled, (state, action) => {
         state.loading = false;

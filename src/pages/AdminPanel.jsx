@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import axios from 'axios';
 import { 
   logout, 
   fetchEmployeesThunk, 
@@ -14,12 +15,17 @@ import {
   fetchDoctorsThunk,
   fetchServicesThunk,
   fetchMedicareAdminStatsThunk,
+  fetchHospitalProfileThunk,
+  updateHospitalProfileThunk,
   onboardDoctorThunk,
   pruneDoctorThunk,
   onboardServiceThunk,
   updateAppointmentStatusThunk,
-  triggerToast 
+  triggerToast,
+  showDuplicatePopup
 } from '../store/slices/medicareSlice';
+import { addNotification } from '../utils/notifications';
+import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../utils/duplicatePopup';
 import { 
   Shield, 
   Users, 
@@ -49,18 +55,37 @@ import {
   FlaskConical,
   BedDouble,
   LogOut,
+  MapPin,
+  Save,
+  Loader2,
+  Inbox,
+  ExternalLink,
   Building2
 } from 'lucide-react';
+import { getApiUrl } from '../utils/api';
+
+const ADMIN_API_URL = getApiUrl();
 
 export default function AdminPanel() {
   const dispatch = useDispatch();
   const { user, role, isAuthenticated, employees } = useSelector(state => state.auth);
-  const { doctors, services, adminStats, selectedHospital } = useSelector(state => state.medicare);
+  const { doctors, services, adminStats, selectedHospital, publicHospitals } = useSelector(state => state.medicare);
 
   const fileInputRef = useRef(null);
 
   // Active admin section tab
-  const [adminTab, setAdminTab] = useState('employees'); // 'employees' | 'services' | 'appointments'
+  const [adminTab, setAdminTab] = useState('employees'); // 'employees' | 'services' | 'appointments' | 'hospital-contact'
+
+  // Hospital Main Contact Edit Form State
+  const [hospPhone, setHospPhone] = useState(() => selectedHospital?.phone || '1800-452-9000');
+  const [hospEmail, setHospEmail] = useState(
+    () => selectedHospital?.email || selectedHospital?.contactEmail || 'support@medicareplus.health'
+  );
+  const [hospAddress, setHospAddress] = useState(() => selectedHospital?.address || '');
+  const [hospCity, setHospCity] = useState(() => selectedHospital?.city || '');
+  const [hospState, setHospState] = useState(() => selectedHospital?.state || '');
+  const [hospPostalCode, setHospPostalCode] = useState(() => selectedHospital?.postalCode || '');
+  const [savingHospitalContact, setSavingHospitalContact] = useState(false);
 
   // Onboard Employee / Doctor Form State
   const [empName, setEmpName] = useState('');
@@ -93,6 +118,10 @@ export default function AdminPanel() {
   const [filterDoctor, setFilterDoctor] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
 
+  // Admin Inbox Messages State
+  const [inboxMessages, setInboxMessages] = useState([]);
+  const [loadingInbox, setLoadingInbox] = useState(false);
+
   // Load baseline data on mount
   useEffect(() => {
     dispatch(fetchDoctorsThunk());
@@ -106,8 +135,77 @@ export default function AdminPanel() {
     if (isAuthenticated && isAdmin) {
       dispatch(fetchEmployeesThunk());
       dispatch(fetchMedicareAdminStatsThunk());
+
+      const loadInbox = async () => {
+        setLoadingInbox(true);
+        let serverMessages = [];
+        try {
+          const token = localStorage.getItem('sh_token');
+          const res = await axios.get(`${ADMIN_API_URL}/messages`, {
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              ...(selectedHospital?._id ? { 'x-hospital-id': selectedHospital._id } : {})
+            }
+          });
+          if (Array.isArray(res.data?.messages)) {
+            serverMessages = res.data.messages;
+          }
+        } catch {
+          // Fallback to local inquiries store
+        }
+        try {
+          const localInq = JSON.parse(localStorage.getItem('medicare_inquiries') || '[]');
+          const mappedLocal = (Array.isArray(localInq) ? localInq : []).map((inq) => ({
+            _id: inq.id,
+            id: inq.id,
+            senderName: inq.name,
+            senderEmail: inq.email || '',
+            recipientName: inq.doctor || 'General Support Desk',
+            recipientEmail: inq.targetEmail || '',
+            subject: `MediCare+ Inquiry [${inq.id}]`,
+            message: inq.message,
+            channel: inq.channel || 'email',
+            emailDelivered: Boolean(inq.emailDelivered),
+            status: 'Unread',
+            createdAt: inq.createdAt
+          }));
+          const combined = [...serverMessages];
+          mappedLocal.forEach((loc) => {
+            if (!combined.some((s) => s.message === loc.message && s.senderName === loc.senderName)) {
+              combined.push(loc);
+            }
+          });
+          setInboxMessages(combined);
+        } catch {
+          setInboxMessages(serverMessages);
+        } finally {
+          setLoadingInbox(false);
+        }
+      };
+      loadInbox();
     }
-  }, [dispatch, isAuthenticated, isAdmin]);
+  }, [dispatch, isAuthenticated, isAdmin, selectedHospital?._id]);
+
+  // Load/sync editable hospital profile whenever admin authenticates or active hospital changes
+  useEffect(() => {
+    if (isAuthenticated && isAdmin) {
+      dispatch(fetchHospitalProfileThunk(selectedHospital?._id))
+        .unwrap()
+        .then((hosp) => {
+          if (hosp) {
+            setHospPhone(hosp.phone || '');
+            setHospEmail(hosp.email || hosp.contactEmail || '');
+            setHospAddress(hosp.address || '');
+            setHospCity(hosp.city || '');
+            setHospState(hosp.state || '');
+            setHospPostalCode(hosp.postalCode || '');
+          }
+        })
+        .catch(() => {
+          // Keep defaults / selectedHospital values
+        });
+    }
+  }, [dispatch, isAuthenticated, isAdmin, selectedHospital?._id]);
 
   const handleSignOut = () => {
     dispatch(logout());
@@ -192,7 +290,7 @@ export default function AdminPanel() {
 
     dispatch(onboardEmployeeThunk(payload))
       .unwrap()
-      .then((created) => {
+      .then(() => {
         // If employee is a doctor, also onboard directly into doctors directory
         if (empRole === 'doctor') {
           dispatch(onboardDoctorThunk({
@@ -201,6 +299,7 @@ export default function AdminPanel() {
             specialty: empSpecialty || empDepartment,
             fees: Number(empFees || 150),
             email: empEmail,
+            password: empPassword,
             bio: `Specialist in ${empSpecialty || empDepartment}.`,
             availableDays: empDays,
             availableSlots: slotsArray,
@@ -223,7 +322,23 @@ export default function AdminPanel() {
         setPhotoSourceType('default');
       })
       .catch((err) => {
-        dispatch(triggerToast(err || 'Failed to onboard employee', 'error'));
+        if (isDuplicateErrorMessage(err)) {
+          dispatch(
+            showDuplicatePopup(
+              buildDuplicateConflictPayload({
+                section: 'Admin Staff & Doctor Onboarding',
+                value: err.toLowerCase().includes('employee id')
+                  ? empEmployeeId
+                  : err.toLowerCase().includes('phone')
+                    ? empPhone
+                    : empEmail,
+                message: err
+              })
+            )
+          );
+        } else {
+          dispatch(triggerToast(err || 'Failed to onboard employee', 'error'));
+        }
       });
   };
 
@@ -271,8 +386,27 @@ export default function AdminPanel() {
   // Add Lab Diagnostic Service Handler
   const handleAddDiagnostics = (e) => {
     e.preventDefault();
-    if (!diagName || !diagCategory || !diagFees) {
-      alert('Please fill out Name, Category, and Fees.');
+    const cleanDiagName = (diagName || '').trim();
+    if (!cleanDiagName || !diagCategory || !diagFees) {
+      dispatch(triggerToast('Please fill out Service Name, Category, and Fees.', 'warning'));
+      return;
+    }
+
+    const dupService = (services || []).find(
+      (s) => (s?.name || '').trim().toLowerCase() === cleanDiagName.toLowerCase()
+    );
+    if (dupService) {
+      const msg = `Diagnostic service "${cleanDiagName}" already exists in ${dupService.category || 'this hospital catalog'}.`;
+      dispatch(
+        showDuplicatePopup(
+          buildDuplicateConflictPayload({
+            section: 'Diagnostic Services Management',
+            field: 'Service Name',
+            value: cleanDiagName,
+            message: msg
+          })
+        )
+      );
       return;
     }
 
@@ -282,10 +416,10 @@ export default function AdminPanel() {
       .filter(s => s.length > 0);
 
     const servData = {
-      name: diagName,
+      name: cleanDiagName,
       category: diagCategory,
       fees: Number(diagFees),
-      description: diagDesc || `Diagnostic procedure for ${diagName}.`,
+      description: diagDesc || `Diagnostic procedure for ${cleanDiagName}.`,
       checklist: checklistArray,
       image: diagImage || '/blood_pressure_3d.png'
     };
@@ -293,14 +427,120 @@ export default function AdminPanel() {
     dispatch(onboardServiceThunk(servData))
       .unwrap()
       .then(() => {
-        dispatch(triggerToast(`Registered diagnostic service: ${diagName}!`, 'success'));
+        dispatch(triggerToast(`Registered diagnostic service: ${cleanDiagName}!`, 'success'));
         setDiagName('');
         setDiagFees('');
         setDiagDesc('');
       })
       .catch((err) => {
-        dispatch(triggerToast(err || 'Failed to add service', 'error'));
+        if (isDuplicateErrorMessage(err)) {
+          dispatch(
+            showDuplicatePopup(
+              buildDuplicateConflictPayload({
+                section: 'Diagnostic Services Management',
+                field: 'Service Name',
+                value: cleanDiagName,
+                message: err
+              })
+            )
+          );
+        } else {
+          dispatch(triggerToast(err || 'Failed to add service', 'error'));
+        }
       });
+  };
+
+  // Save Hospital Main Phone Number & Email Handler
+  const handleSaveHospitalContact = async (e) => {
+    e.preventDefault();
+    const cleanPhone = hospPhone.trim();
+    const cleanEmail = hospEmail.trim().toLowerCase();
+
+    if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 6) {
+      dispatch(triggerToast('Please enter a valid hospital main phone number (at least 6 digits).', 'warning'));
+      return;
+    }
+
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      dispatch(triggerToast('Please enter a valid hospital main contact email address.', 'warning'));
+      return;
+    }
+
+    const currentHospId = selectedHospital?._id || user?.hospitalId;
+    const otherBranches = (publicHospitals || []).filter(
+      (h) => h && h._id !== currentHospId && h.hospitalCode !== selectedHospital?.hospitalCode
+    );
+    const dupEmailBranch = otherBranches.find(
+      (h) => (h.email || h.contactEmail || '').trim().toLowerCase() === cleanEmail
+    );
+    if (dupEmailBranch) {
+      dispatch(
+        showDuplicatePopup(
+          buildDuplicateConflictPayload({
+            section: 'Hospital Contact Settings',
+            field: 'Main Contact Email',
+            value: cleanEmail,
+            message: `Email "${cleanEmail}" is already registered to "${dupEmailBranch.hospitalName || dupEmailBranch.name}".`
+          })
+        )
+      );
+      return;
+    }
+    const normCleanPhone = cleanPhone.replace(/\D/g, '');
+    const dupPhoneBranch = otherBranches.find(
+      (h) => (h.phone || '').replace(/\D/g, '') === normCleanPhone
+    );
+    if (dupPhoneBranch) {
+      dispatch(
+        showDuplicatePopup(
+          buildDuplicateConflictPayload({
+            section: 'Hospital Contact Settings',
+            field: 'Main Phone Number',
+            value: cleanPhone,
+            message: `Main phone number "${cleanPhone}" is already registered to "${dupPhoneBranch.hospitalName || dupPhoneBranch.name}".`
+          })
+        )
+      );
+      return;
+    }
+
+    setSavingHospitalContact(true);
+    try {
+      const updated = await dispatch(
+        updateHospitalProfileThunk({
+          phone: cleanPhone,
+          email: cleanEmail,
+          address: hospAddress.trim(),
+          city: hospCity.trim(),
+          state: hospState.trim(),
+          postalCode: hospPostalCode.trim()
+        })
+      ).unwrap();
+
+      dispatch(triggerToast('Hospital main phone number and email updated successfully!', 'success'));
+      addNotification({
+        title: 'Hospital Contact Updated',
+        message: `${updated?.hospitalName || 'Hospital'} main phone (${cleanPhone}) & email (${cleanEmail}) updated.`,
+        type: 'success',
+        channel: 'Hospital Admin'
+      });
+    } catch (err) {
+      if (isDuplicateErrorMessage(err)) {
+        dispatch(
+          showDuplicatePopup(
+            buildDuplicateConflictPayload({
+              section: 'Hospital Contact Settings',
+              value: err.toLowerCase().includes('phone') ? cleanPhone : cleanEmail,
+              message: err
+            })
+          )
+        );
+      } else {
+        dispatch(triggerToast(err || 'Failed to save hospital contact details.', 'error'));
+      }
+    } finally {
+      setSavingHospitalContact(false);
+    }
   };
 
   const appointments = adminStats?.appointments || [];
@@ -337,10 +577,25 @@ export default function AdminPanel() {
                 {user?.subscriptionPlan || selectedHospital?.subscriptionPlan || 'PROFESSIONAL'} Plan
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>Tenant Admin: <strong className="text-slate-700 dark:text-slate-200">{user?.email || 'admin@medicare.com'}</strong></span>
               <span>•</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Isolated SaaS Workspace</span>
+              <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                <Phone className="w-3 h-3 text-blue-500" />
+                <span className="font-mono font-semibold">{selectedHospital?.phone || hospPhone || '1800-452-9000'}</span>
+              </span>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                <Mail className="w-3 h-3 text-emerald-500" />
+                <span className="font-semibold">{selectedHospital?.email || selectedHospital?.contactEmail || hospEmail || 'support@medicareplus.health'}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setAdminTab('hospital-contact')}
+                className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                Edit Contact
+              </button>
             </p>
           </div>
         </div>
@@ -431,6 +686,35 @@ export default function AdminPanel() {
         >
           <CalendarCheck className="w-4 h-4" />
           <span>Master Appointments &amp; Queue Filter</span>
+        </button>
+
+        <button
+          onClick={() => setAdminTab('hospital-contact')}
+          className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
+            adminTab === 'hospital-contact'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
+          }`}
+        >
+          <Building2 className="w-4 h-4" />
+          <span>Hospital Main Phone &amp; Email</span>
+        </button>
+
+        <button
+          onClick={() => setAdminTab('inbox')}
+          className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
+            adminTab === 'inbox'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
+          }`}
+        >
+          <Inbox className="w-4 h-4" />
+          <span>Messages Inbox</span>
+          {inboxMessages.filter((m) => m.status === 'Unread').length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
+              {inboxMessages.filter((m) => m.status === 'Unread').length}
+            </span>
+          )}
         </button>
       </div>
 
@@ -970,6 +1254,302 @@ export default function AdminPanel() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* TAB 4: HOSPITAL MAIN PHONE & EMAIL EDITOR */}
+      {adminTab === 'hospital-contact' && (
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 text-left">
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base text-slate-900 dark:text-white">Hospital Main Contact Details</h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Update primary helpline phone and official contact email displayed to patients
+                  </p>
+                </div>
+              </div>
+              <span className="text-[10px] bg-blue-500/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/20 dark:border-blue-500/30 px-2.5 py-1 rounded-full font-bold uppercase shrink-0">
+                Admin Control
+              </span>
+            </div>
+
+            <form onSubmit={handleSaveHospitalContact} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
+                    Main Phone Number *
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="tel"
+                      required
+                      value={hospPhone}
+                      onChange={(e) => setHospPhone(e.target.value)}
+                      placeholder="+91 1800-452-9000"
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
+                    Main Contact Email *
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      value={hospEmail}
+                      onChange={(e) => setHospEmail(e.target.value)}
+                      placeholder="contact@hospital.com"
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1.5">
+                  Campus Street Address (Optional)
+                </label>
+                <div className="relative">
+                  <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={hospAddress}
+                    onChange={(e) => setHospAddress(e.target.value)}
+                    placeholder="100 Medical Center Blvd"
+                    className="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    City
+                  </label>
+                  <input
+                    type="text"
+                    value={hospCity}
+                    onChange={(e) => setHospCity(e.target.value)}
+                    placeholder="Metro City"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    State
+                  </label>
+                  <input
+                    type="text"
+                    value={hospState}
+                    onChange={(e) => setHospState(e.target.value)}
+                    placeholder="Central"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">
+                    Postal Code
+                  </label>
+                  <input
+                    type="text"
+                    value={hospPostalCode}
+                    onChange={(e) => setHospPostalCode(e.target.value)}
+                    placeholder="110001"
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={savingHospitalContact}
+                  className="px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-xl font-bold text-xs shadow-lg shadow-blue-600/20 transition flex items-center gap-2 cursor-pointer"
+                >
+                  {savingHospitalContact ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Saving Contact Info...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-4 h-4" />
+                      <span>Save Hospital Phone &amp; Email</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-4 shadow-sm dark:shadow-xl">
+            <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="font-bold text-base text-slate-900 dark:text-white">Live Public Directory Preview</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Updated numbers immediately power patient helplines, WhatsApp support, footer links, and email inquiries.
+              </p>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Hospital Branch</span>
+                <p className="text-sm font-black text-slate-900 dark:text-white">
+                  {selectedHospital?.name || user?.hospitalName || 'MediCare+ Central Hospital'}
+                </p>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
+                  {[hospAddress, hospCity, hospState, hospPostalCode].filter(Boolean).join(', ') || 'Medical District'}
+                </span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-3">
+                <Phone className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 dark:text-blue-300 block">
+                    Main Helpline Phone
+                  </span>
+                  <p className="font-mono font-black text-sm text-slate-900 dark:text-white truncate">
+                    {hospPhone || 'Not set'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-3">
+                <Mail className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <div className="min-w-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-300 block">
+                    Main Contact Email
+                  </span>
+                  <p className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                    {hospEmail || 'Not set'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: ADMIN INBOX & PATIENT MESSAGES */}
+      {adminTab === 'inbox' && (
+        <div className="max-w-7xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-5 shadow-sm dark:shadow-xl text-left">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                <Inbox className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-slate-900 dark:text-white">Patient &amp; External Inquiries Inbox</h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Messages sent via the hospital inquiry form, Email Desk, or direct queries appear here immediately.
+                </p>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              {loadingInbox ? 'Refreshing...' : `${inboxMessages.length} message(s)`}
+            </span>
+          </div>
+
+          {inboxMessages.length === 0 ? (
+            <div className="py-12 text-center space-y-2 text-xs text-slate-500 dark:text-slate-400">
+              <Inbox className="w-8 h-8 text-slate-400 mx-auto" />
+              <p className="font-bold text-slate-700 dark:text-slate-300">No inquiry messages received yet</p>
+              <p>Incoming emails and inquiries from the Contact form will appear here.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {inboxMessages.map((msg) => {
+                const msgId = msg._id || msg.id;
+                const replyEmail = msg.senderEmail || msg.recipientEmail || '';
+                const gmailReplyUrl = replyEmail
+                  ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(replyEmail)}&su=${encodeURIComponent(`Re: ${msg.subject || 'MediCare+ Inquiry'}`)}`
+                  : '';
+                return (
+                  <div
+                    key={msgId}
+                    className={`p-4 rounded-2xl border text-xs space-y-2 transition ${
+                      msg.status === 'Unread'
+                        ? 'bg-blue-50/70 dark:bg-blue-500/[0.07] border-blue-200 dark:border-blue-500/30'
+                        : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-800'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-900 dark:text-white">{msg.senderName}</span>
+                        {msg.senderEmail && (
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">({msg.senderEmail})</span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-300">
+                          To: {msg.recipientName || msg.recipientEmail || 'Support Desk'}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            msg.emailDelivered
+                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {msg.emailDelivered ? 'SMTP Sent' : msg.channel || 'In-App'}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {msg.status === 'Unread' && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setInboxMessages((prev) =>
+                                prev.map((m) => ((m._id || m.id) === msgId ? { ...m, status: 'Read' } : m))
+                              );
+                              try {
+                                const token = localStorage.getItem('sh_token');
+                                await axios.put(`${ADMIN_API_URL}/messages/${msgId}/read`, {}, {
+                                  headers: token ? { Authorization: `Bearer ${token}` } : {}
+                                });
+                              } catch {
+                                // Offline update already reflected locally
+                              }
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-200 hover:border-blue-500 transition cursor-pointer"
+                          >
+                            Mark Read
+                          </button>
+                        )}
+                        {gmailReplyUrl && (
+                          <a
+                            href={gmailReplyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold hover:bg-blue-700 transition"
+                          >
+                            <Mail className="w-3 h-3" />
+                            <span>Reply via Gmail</span>
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+
+                    <p className="text-slate-700 dark:text-slate-200 leading-relaxed">{msg.message}</p>
+                    {msg.createdAt && (
+                      <span className="text-[10px] text-slate-400 block">
+                        {new Date(msg.createdAt).toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

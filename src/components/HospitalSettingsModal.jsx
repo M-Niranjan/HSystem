@@ -16,6 +16,13 @@ import {
   Check
 } from 'lucide-react';
 import { setView, setPatientDashboardTab, triggerToast } from '../store/slices/medicareSlice';
+import {
+  isBiometricsEnabled,
+  isWebAuthnSupported,
+  registerBiometricCredential,
+  disableBiometrics
+} from '../utils/biometrics';
+import { addNotification, requestNotificationPermission } from '../utils/notifications';
 
 const ACCENT_PALETTES = [
   {
@@ -66,7 +73,7 @@ export default function HospitalSettingsModal({
   onToggleBiometrics: externalToggleBiometrics
 }) {
   const dispatch = useDispatch();
-  const { isAuthenticated, role } = useSelector((state) => state.auth);
+  const { user, isAuthenticated, role } = useSelector((state) => state.auth);
   const { selectedHospital } = useSelector((state) => state.medicare || {});
 
   const isDark = theme === 'dark' || theme === 'black';
@@ -76,16 +83,15 @@ export default function HospitalSettingsModal({
   const detectedBiometricSupport =
     externalBiometricSupported !== undefined
       ? externalBiometricSupported
-      : typeof window !== 'undefined' &&
-        (window.PublicKeyCredential !== undefined || 'credentials' in navigator);
+      : isWebAuthnSupported();
 
-  const [localBiometric, setLocalBiometric] = useState(() => {
-    try {
-      return localStorage.getItem('medicare_biometrics_enabled') === 'true';
-    } catch {
-      return false;
-    }
-  });
+  const [localBiometric, setLocalBiometric] = useState(() => isBiometricsEnabled());
+
+  useEffect(() => {
+    const syncBiometric = () => setLocalBiometric(isBiometricsEnabled());
+    window.addEventListener('medicare-biometrics-updated', syncBiometric);
+    return () => window.removeEventListener('medicare-biometrics-updated', syncBiometric);
+  }, []);
 
   const biometricActive =
     externalBiometricEnabled !== undefined ? externalBiometricEnabled : localBiometric;
@@ -137,7 +143,7 @@ export default function HospitalSettingsModal({
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const handleBiometricClick = (e) => {
+  const handleBiometricClick = async (e) => {
     if (externalToggleBiometrics) {
       externalToggleBiometrics(e);
       return;
@@ -146,28 +152,43 @@ export default function HospitalSettingsModal({
       dispatch(triggerToast('Biometric authentication is unsupported on this device.', 'warning'));
       return;
     }
-    const next = !localBiometric;
-    setLocalBiometric(next);
-    try {
-      localStorage.setItem('medicare_biometrics_enabled', next ? 'true' : 'false');
-    } catch {
-      // Ignored
+    if (localBiometric) {
+      disableBiometrics();
+      setLocalBiometric(false);
+      dispatch(triggerToast('App Lock / Fingerprint disabled.', 'info'));
+      return;
     }
-    dispatch(
-      triggerToast(
-        next ? 'App Lock / Fingerprint enabled.' : 'App Lock / Fingerprint disabled.',
-        'info'
-      )
-    );
+    const res = await registerBiometricCredential(user);
+    if (res.ok) {
+      setLocalBiometric(true);
+      dispatch(triggerToast(res.message, 'success'));
+      addNotification({
+        title: 'Fingerprint Security Enabled',
+        message: res.message,
+        type: 'success',
+        channel: 'Security'
+      });
+    } else {
+      dispatch(triggerToast(res.message, 'warning'));
+    }
   };
 
-  const handleToggleClinicalAlerts = () => {
+  const handleToggleClinicalAlerts = async () => {
     const next = !clinicalAlerts;
     setClinicalAlerts(next);
     try {
       localStorage.setItem('medicare_clinical_alerts', next ? 'true' : 'false');
     } catch {
       // Ignored
+    }
+    if (next) {
+      await requestNotificationPermission();
+      addNotification({
+        title: 'Clinical Notifications Active',
+        message: 'OPD queue turn alerts and diagnostic lab updates are now enabled.',
+        type: 'info',
+        channel: 'Clinical'
+      });
     }
     dispatch(
       triggerToast(
@@ -219,8 +240,8 @@ export default function HospitalSettingsModal({
   };
 
   const handleResetCache = () => {
+    disableBiometrics();
     try {
-      localStorage.removeItem('medicare_biometrics_enabled');
       localStorage.removeItem('medicare_clinical_alerts');
       localStorage.removeItem('medicare_consent_strict');
       localStorage.removeItem('medicare_accent_color');

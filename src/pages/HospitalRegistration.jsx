@@ -20,11 +20,15 @@ import {
   Loader2
 } from 'lucide-react';
 import { registerHospitalThunk } from '../store/slices/authSlice';
-import { setView } from '../store/slices/medicareSlice';
+import { setView, fetchPublicHospitalsThunk, showDuplicatePopup } from '../store/slices/medicareSlice';
+import { addNotification } from '../utils/notifications';
+import { getLocalHospitals } from '../utils/localHospitals';
+import { buildDuplicateConflictPayload } from '../utils/duplicatePopup';
 
 export default function HospitalRegistration() {
   const dispatch = useDispatch();
   const { loading, error } = useSelector(state => state.auth);
+  const { publicHospitals } = useSelector(state => state.medicare);
 
   const [step, setStep] = useState(1);
   const [submittedHospital, setSubmittedHospital] = useState(null);
@@ -76,14 +80,73 @@ export default function HospitalRegistration() {
 
   const handleNext = () => {
     setLocalError(null);
+    const knownHospitals = [...(publicHospitals || []), ...(getLocalHospitals() || [])];
+
     if (step === 1) {
       if (!formData.hospitalName.trim() || !formData.licenseNumber.trim()) {
         setLocalError('Hospital Name and Healthcare License Number are required.');
         return;
       }
+      const cleanLicense = formData.licenseNumber.trim().toLowerCase();
+      const dupLicense = knownHospitals.find(
+        (h) => (h?.registrationNumber || '').trim().toLowerCase() === cleanLicense
+      );
+      if (dupLicense) {
+        const msg = `Medical License Number "${formData.licenseNumber.trim()}" is already registered with "${dupLicense.hospitalName || dupLicense.name}".`;
+        setLocalError(msg);
+        dispatch(
+          showDuplicatePopup(
+            buildDuplicateConflictPayload({
+              section: 'Hospital Registration',
+              field: 'Medical License / Registration Number',
+              value: formData.licenseNumber.trim(),
+              message: msg
+            })
+          )
+        );
+        return;
+      }
     } else if (step === 2) {
       if (!formData.address.trim() || !formData.city.trim() || !formData.contactEmail.trim() || !formData.phone.trim()) {
         setLocalError('Please complete all address and contact communication details.');
+        return;
+      }
+      const cleanEmail = formData.contactEmail.trim().toLowerCase();
+      const dupEmail = knownHospitals.find(
+        (h) => (h?.email || h?.contactEmail || '').trim().toLowerCase() === cleanEmail
+      );
+      if (dupEmail) {
+        const msg = `Hospital contact email "${cleanEmail}" is already registered to "${dupEmail.hospitalName || dupEmail.name}".`;
+        setLocalError(msg);
+        dispatch(
+          showDuplicatePopup(
+            buildDuplicateConflictPayload({
+              section: 'Hospital Registration',
+              field: 'Hospital Contact Email',
+              value: cleanEmail,
+              message: msg
+            })
+          )
+        );
+        return;
+      }
+      const normPhone = formData.phone.replace(/\D/g, '');
+      const dupPhone = normPhone.length >= 6 && knownHospitals.find(
+        (h) => (h?.phone || '').replace(/\D/g, '') === normPhone
+      );
+      if (dupPhone) {
+        const msg = `Main phone number "${formData.phone.trim()}" is already registered to "${dupPhone.hospitalName || dupPhone.name}".`;
+        setLocalError(msg);
+        dispatch(
+          showDuplicatePopup(
+            buildDuplicateConflictPayload({
+              section: 'Hospital Registration',
+              field: 'Hospital Main Phone',
+              value: formData.phone.trim(),
+              message: msg
+            })
+          )
+        );
         return;
       }
     } else if (step === 3) {
@@ -93,6 +156,38 @@ export default function HospitalRegistration() {
       }
       if (formData.adminPassword.length < 6) {
         setLocalError('Administrator password must be at least 6 characters long.');
+        return;
+      }
+      const cleanAdminEmail = formData.adminEmail.trim().toLowerCase();
+      let dupAdmin = knownHospitals.find(
+        (h) => (h?.adminInfo?.email || '').trim().toLowerCase() === cleanAdminEmail
+      );
+      let storedMockAdmin = null;
+      try {
+        const mockUsers = JSON.parse(localStorage.getItem('sh_mock_users') || '[]');
+        storedMockAdmin = mockUsers.find((u) => (u.email || '').toLowerCase() === cleanAdminEmail);
+      } catch {
+        // Ignore storage read issues
+      }
+      if (dupAdmin || storedMockAdmin || cleanAdminEmail === 'admin@medicare.com' || cleanAdminEmail === 'superadmin@medicare.com') {
+        const storedPass = storedMockAdmin?.demoPassword || 'admin123';
+        const samePass = formData.adminPassword === storedPass;
+        const msg = samePass
+          ? `Administrator account "${cleanAdminEmail}" with this exact password already exists.`
+          : `Administrator email "${cleanAdminEmail}" already exists in the system.`;
+        setLocalError(msg);
+        dispatch(
+          showDuplicatePopup(
+            buildDuplicateConflictPayload({
+              section: 'Hospital Registration (Admin Account)',
+              field: samePass ? 'Admin Email & Password' : 'Administrator Email',
+              value: cleanAdminEmail,
+              message: msg,
+              primaryActionLabel: 'Admin Portal Login',
+              primaryActionType: 'switch_to_admin'
+            })
+          )
+        );
         return;
       }
     }
@@ -140,11 +235,20 @@ export default function HospitalRegistration() {
 
     try {
       const res = await dispatch(registerHospitalThunk(payload)).unwrap();
-      setSubmittedHospital(res.hospital || {
+      const createdHosp = res.hospital || {
         name: formData.hospitalName,
+        hospitalName: formData.hospitalName,
         hospitalCode: 'MED-NEW',
         status: 'PENDING',
         contactEmail: formData.contactEmail
+      };
+      setSubmittedHospital(createdHosp);
+      dispatch(fetchPublicHospitalsThunk());
+      addNotification({
+        title: 'Hospital Registration Submitted',
+        message: `${createdHosp.name || createdHosp.hospitalName || formData.hospitalName} (${createdHosp.hospitalCode || 'Pending Code'}) is pending Super Admin approval.`,
+        type: 'info',
+        channel: 'Hospital Onboarding'
       });
     } catch (err) {
       setLocalError(err || 'Hospital registration submission failed. Please check your data and retry.');
@@ -171,7 +275,9 @@ export default function HospitalRegistration() {
           <div className="mt-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-left space-y-2">
             <div className="flex justify-between items-center text-xs">
               <span className="text-slate-500 font-semibold">Hospital Name:</span>
-              <span className="font-bold text-slate-900 dark:text-white">{submittedHospital.name}</span>
+              <span className="font-bold text-slate-900 dark:text-white">
+                {submittedHospital.name || submittedHospital.hospitalName || formData.hospitalName}
+              </span>
             </div>
             <div className="flex justify-between items-center text-xs">
               <span className="text-slate-500 font-semibold">Hospital Code:</span>
@@ -188,9 +294,8 @@ export default function HospitalRegistration() {
           </div>
 
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-5 leading-relaxed">
-            Thank you for registering with our Multi-Hospital SaaS Healthcare Cloud. 
-            In compliance with medical data governance and security regulations, our Platform Super Administrators review license numbers and credentials before activating new hospital tenants. 
-            Once approved, your Hospital Administrator credentials will become active.
+            New hospital registrations start in <strong>Pending Review</strong> status before appearing in the public hospital branch list.
+            Approve it in the <strong>Super Admin Console</strong> to activate both your branch portal and administrator login immediately.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
@@ -198,13 +303,26 @@ export default function HospitalRegistration() {
               onClick={() => dispatch(setView('patient-home'))}
               className="flex-1 py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-xs transition cursor-pointer"
             >
-              Return to Public Portal
+              Public Portal
+            </button>
+            <button
+              onClick={() => {
+                dispatch(setView('super-admin-dashboard'));
+                try {
+                  window.history.pushState(null, '', '/super-admin');
+                } catch {
+                  // safe
+                }
+              }}
+              className="flex-1 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition cursor-pointer"
+            >
+              Super Admin Approval
             </button>
             <button
               onClick={() => dispatch(setView('admin-panel'))}
               className="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition cursor-pointer"
             >
-              Hospital Admin Login
+              Admin Login
             </button>
           </div>
         </div>

@@ -643,9 +643,11 @@ export const getGlobalPatientProfile = async (req, res) => {
 export const updateGlobalPatientProfile = async (req, res) => {
   try {
     const patient = await resolvePatientProfile(req.user);
-    const { bloodGroup, allergies, medicalConditions, emergencyContact, identification, dateOfBirth, gender, phone, address, city } = req.body;
+    const { fullName, profilePhoto, bloodGroup, allergies, medicalConditions, emergencyContact, identification, dateOfBirth, gender, phone, address, city } = req.body;
 
     if (isDBConnected()) {
+      if (fullName) patient.fullName = fullName;
+      if (profilePhoto !== undefined) patient.profilePhoto = profilePhoto;
       if (bloodGroup) patient.bloodGroup = bloodGroup;
       if (allergies) patient.allergies = allergies;
       if (medicalConditions) patient.medicalConditions = medicalConditions;
@@ -660,6 +662,8 @@ export const updateGlobalPatientProfile = async (req, res) => {
       await patient.save();
       res.json(patient);
     } else {
+      if (fullName) patient.fullName = fullName;
+      if (profilePhoto !== undefined) patient.profilePhoto = profilePhoto;
       if (bloodGroup) patient.bloodGroup = bloodGroup;
       if (allergies) patient.allergies = allergies;
       if (medicalConditions) patient.medicalConditions = medicalConditions;

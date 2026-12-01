@@ -29,6 +29,10 @@ const patientSchema = new mongoose.Schema({
     required: true, 
     trim: true 
   },
+  profilePhoto: {
+    type: String,
+    default: ''
+  },
   dateOfBirth: { 
     type: String, 
     required: true // e.g. "1990-04-12"

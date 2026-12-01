@@ -265,7 +265,7 @@ export default function DoctorDashboard({ activeTab }) {
               </div>
 
               <button
-                onClick={handlePresprescriptionSubmit || handlePrescriptionSubmit}
+                onClick={handlePrescriptionSubmit}
                 className="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition shadow-md cursor-pointer"
               >
                 Sign & Finalize Prescription

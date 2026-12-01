@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { auth } from '../utils/firebase';
 import { sendPasswordResetEmail } from 'firebase/auth';
-import { X, Mail, KeyRound, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { X, Mail, KeyRound, CheckCircle2, AlertCircle, Loader2, ExternalLink } from 'lucide-react';
+import { addNotification } from '../utils/notifications';
 
 export default function ForgotPasswordModal({ isOpen, onClose, defaultEmail = '' }) {
   const [email, setEmail] = useState(defaultEmail);
@@ -9,9 +10,16 @@ export default function ForgotPasswordModal({ isOpen, onClose, defaultEmail = ''
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
 
+  useEffect(() => {
+    if (defaultEmail) {
+      setEmail(defaultEmail);
+    }
+  }, [defaultEmail]);
+
   const handleResetPassword = async (e) => {
     e.preventDefault();
-    if (!email.trim()) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setError('Please enter a valid email address.');
       return;
     }
@@ -21,20 +29,29 @@ export default function ForgotPasswordModal({ isOpen, onClose, defaultEmail = ''
     setMessage(null);
 
     try {
-      await sendPasswordResetEmail(auth, email.trim());
-      setMessage(`Password reset email sent to ${email.trim()}. Please check your inbox and spam folders.`);
+      await sendPasswordResetEmail(auth, trimmedEmail);
+      setMessage(`Password reset email sent to ${trimmedEmail}. Please check your inbox and spam folders.`);
+      addNotification({
+        title: 'Password Reset Dispatched',
+        message: `Password recovery email sent to ${trimmedEmail}. Check Inbox or Spam.`,
+        type: 'info',
+        channel: 'Email Security'
+      });
     } catch (err) {
       console.error('Firebase password reset error:', err);
       let friendlyError = 'Failed to send password reset email. Please verify the email address.';
       if (err.code === 'auth/user-not-found') {
-        friendlyError = 'No account found with this email address.';
+        friendlyError = 'No Firebase account was found with this email address. Check the spelling or contact support.';
       } else if (err.code === 'auth/invalid-email') {
-        friendlyError = 'The email address is invalid.';
+        friendlyError = 'The email address format is invalid.';
+      } else if (err.code === 'auth/too-many-requests') {
+        friendlyError = 'Too many reset attempts right now. Please wait a few minutes before retrying.';
+      } else if (err.code === 'auth/operation-not-allowed') {
+        friendlyError = 'Email password reset is disabled in authentication settings. Use Email Support below.';
+      } else if (err.code === 'auth/invalid-api-key' || err.code === 'auth/app-deleted') {
+        friendlyError = 'Email reset service configuration is unavailable in this environment. Contact Support via email below.';
       } else if (err.code === 'auth/network-request-failed') {
-        // Fallback demo simulator for sandbox mode
-        setMessage(`[Sandbox Mode] Password reset link dispatched to ${email.trim()}. Check your registered email.`);
-        setLoading(false);
-        return;
+        friendlyError = 'Network connection unavailable for sending reset emails. Reconnect to the internet and retry, or contact Support below.';
       }
       setError(friendlyError);
     } finally {
@@ -78,10 +95,22 @@ export default function ForgotPasswordModal({ isOpen, onClose, defaultEmail = ''
         )}
 
         {error && (
-          <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-2xl flex items-start gap-3 text-left">
-            <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-            <div className="text-xs text-rose-700 dark:text-rose-300 font-medium leading-relaxed">
-              {error}
+          <div className="p-4 bg-rose-500/10 border border-rose-500/20 rounded-2xl space-y-2.5 text-left">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-rose-700 dark:text-rose-300 font-medium leading-relaxed">
+                {error}
+              </div>
+            </div>
+            <div className="pl-8">
+              <a
+                href={`mailto:support@medicareplus.health?subject=${encodeURIComponent('Password Reset Assistance')}&body=${encodeURIComponent(`Account Email: ${email || 'Not entered'}\nIssue: ${error}`)}`}
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-teal-700 dark:text-teal-300 hover:underline"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>Email Support Desk</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
           </div>
         )}

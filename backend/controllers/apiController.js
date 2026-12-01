@@ -35,6 +35,74 @@ const generateToken = (user) => {
 
 // --- CENTRAL IN-MEMORY SANDBOX DATABASE (Fallback when MongoDB is offline) ---
 export const sandboxDB = {
+  hospitals: [
+    {
+      _id: 'hosp_default_1',
+      hospitalName: 'MediCare+ Central Hospital',
+      hospitalCode: 'MED-001',
+      slug: 'medicare-central',
+      email: 'support@medicareplus.health',
+      phone: '1800-452-9000',
+      address: '100 Medical Center Blvd, Health District',
+      city: 'Metro City',
+      state: 'Central',
+      country: 'India',
+      postalCode: '110001',
+      registrationNumber: 'MED-REG-2026-001',
+      hospitalType: 'Multispecialty Hospital',
+      logo: '/hospital_default.png',
+      adminInfo: { fullName: 'Central Hospital Administrator', email: 'admin@medicare.com', phone: '+91-98111-00101' },
+      status: 'ACTIVE',
+      statusReason: 'Verified Primary Network Hospital',
+      subscriptionPlan: 'ENTERPRISE',
+      subscriptionStatus: 'ACTIVE',
+      createdAt: new Date(Date.now() - 86400000 * 30).toISOString()
+    },
+    {
+      _id: 'hosp_cch_2',
+      hospitalName: 'City Care Hospital',
+      hospitalCode: 'CCH-002',
+      slug: 'city-care',
+      email: 'contact@citycare.org',
+      phone: '+91-80-2222-3344',
+      address: '45 Residency Road, Ashok Nagar',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      country: 'India',
+      postalCode: '560025',
+      registrationNumber: 'CCH-REG-2026-002',
+      hospitalType: 'Multispecialty Hospital',
+      logo: '/hospital_default.png',
+      adminInfo: { fullName: 'City Care Administrator', email: 'admin@citycare.org', phone: '+91-98800-22334' },
+      status: 'ACTIVE',
+      statusReason: 'Verified Partner Hospital',
+      subscriptionPlan: 'PROFESSIONAL',
+      subscriptionStatus: 'ACTIVE',
+      createdAt: new Date(Date.now() - 86400000 * 20).toISOString()
+    },
+    {
+      _id: 'hosp_amh_3',
+      hospitalName: 'Apollo Multispeciality Hospital',
+      hospitalCode: 'AMH-003',
+      slug: 'apollo-multispeciality',
+      email: 'contact@apollomulti.org',
+      phone: '+91-44-2829-0200',
+      address: '21 Greams Lane, Off Greams Road',
+      city: 'Chennai',
+      state: 'Tamil Nadu',
+      country: 'India',
+      postalCode: '600006',
+      registrationNumber: 'AMH-REG-2026-003',
+      hospitalType: 'Super Specialty Clinic',
+      logo: '/hospital_default.png',
+      adminInfo: { fullName: 'Apollo Administrator', email: 'admin@apollomulti.org', phone: '+91-98400-11223' },
+      status: 'ACTIVE',
+      statusReason: 'Verified Partner Hospital',
+      subscriptionPlan: 'ENTERPRISE',
+      subscriptionStatus: 'ACTIVE',
+      createdAt: new Date(Date.now() - 86400000 * 10).toISOString()
+    }
+  ],
   users: [
     { id: 'usr_admin', email: 'admin@medicare.com', password: '', role: 'HOSPITAL_ADMIN', fullName: 'Central Hospital Administrator', hospitalId: 'hosp_default_1', status: 'active' },
     { id: 'usr_doc1', email: 'shalini.sharma@medicare.com', password: '', role: 'doctor', fullName: 'Dr. Shalini Sharma', hospitalId: 'hosp_default_1', status: 'active' },
@@ -83,7 +151,8 @@ export const sandboxDB = {
     { id: 'amb_1', hospitalId: 'hosp_default_1', vehicleNumber: 'AMB-7721', driverName: 'Frank Driver', driverPhone: '+15550188', status: 'On Duty' },
     { id: 'amb_2', hospitalId: 'hosp_default_1', vehicleNumber: 'AMB-8832', driverName: 'Gary Driver', driverPhone: '+15550199', status: 'Available' }
   ],
-  notifications: []
+  notifications: [],
+  messages: []
 };
 
 // Encrypt default passwords for sandbox users
@@ -124,12 +193,64 @@ export const registerUser = async (req, res) => {
   }
 
   const cleanEmail = email.toLowerCase().trim();
+  const cleanPhone = (phoneNumber || '').toString().trim();
+  const normPhone = cleanPhone.replace(/\D/g, '');
+  const cleanEmpId = (employeeId || '').toString().trim().toUpperCase();
 
   if (isDBConnected()) {
     try {
       const userExists = await User.findOne({ email: cleanEmail });
       if (userExists) {
-        return res.status(400).json({ message: `An account is already registered with ${cleanEmail}` });
+        const samePassword = userExists.matchPassword
+          ? await userExists.matchPassword(password)
+          : await bcrypt.compare(password, userExists.password || '');
+        if (samePassword) {
+          return res.status(409).json({
+            code: 'DUPLICATE_ENTRY',
+            section: isCallerHospitalAdmin ? 'Staff & Doctor Onboarding' : 'Patient Registration',
+            field: 'Email & Password',
+            value: cleanEmail,
+            message: `An account with this exact email (${cleanEmail}) and password already exists. Please sign in instead.`
+          });
+        }
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: isCallerHospitalAdmin ? 'Staff & Doctor Onboarding' : 'Patient Registration',
+          field: 'Email Address',
+          value: cleanEmail,
+          message: `Email "${cleanEmail}" already exists in the system. Please use a different email address or sign in.`
+        });
+      }
+
+      if (normPhone.length >= 6) {
+        const allPhoneUsers = await User.find({ phoneNumber: { $exists: true, $ne: '' } }).select('phoneNumber email');
+        const phoneOwner = allPhoneUsers.find(
+          (u) => (u.phoneNumber || '').replace(/\D/g, '') === normPhone
+        );
+        if (phoneOwner) {
+          return res.status(409).json({
+            code: 'DUPLICATE_ENTRY',
+            section: isCallerHospitalAdmin ? 'Staff & Doctor Onboarding' : 'Patient Registration',
+            field: 'Phone Number',
+            value: cleanPhone,
+            message: `Phone number "${cleanPhone}" is already registered to another account.`
+          });
+        }
+      }
+
+      if (cleanEmpId) {
+        const dupEmp = await User.findOne({
+          employeeId: new RegExp(`^${cleanEmpId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+        });
+        if (dupEmp) {
+          return res.status(409).json({
+            code: 'DUPLICATE_ENTRY',
+            section: 'Staff & Doctor Onboarding',
+            field: 'Employee ID',
+            value: cleanEmpId,
+            message: `Employee ID "${cleanEmpId}" already exists in the staff directory.`
+          });
+        }
       }
 
       // If patient provided hospitalId, register membership
@@ -140,11 +261,11 @@ export const registerUser = async (req, res) => {
         password,
         role,
         fullName: fullName.trim(),
-        phoneNumber: phoneNumber ? phoneNumber.trim() : '',
+        phoneNumber: cleanPhone,
         gender: gender || 'Other',
         department: department || '',
         specialization: specialization || '',
-        employeeId: employeeId || '',
+        employeeId: cleanEmpId,
         hospitalId: targetHospital,
         status: 'active',
         hospitalMemberships: targetHospital ? [{ hospital: targetHospital }] : []
@@ -200,8 +321,60 @@ export const registerUser = async (req, res) => {
     }
   } else {
     // Sandbox
-    const userExists = sandboxDB.users.some(u => u.email === cleanEmail);
-    if (userExists) return res.status(400).json({ message: `Account already registered with ${cleanEmail}` });
+    const existingSandboxUser = sandboxDB.users.find(
+      (u) => (u.email || '').toLowerCase() === cleanEmail
+    );
+    if (existingSandboxUser) {
+      const samePassword = existingSandboxUser.password
+        ? await bcrypt.compare(password, existingSandboxUser.password)
+        : password === 'password' || password === 'admin123';
+      if (samePassword) {
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: isCallerHospitalAdmin ? 'Staff & Doctor Onboarding' : 'Patient Registration',
+          field: 'Email & Password',
+          value: cleanEmail,
+          message: `An account with this exact email (${cleanEmail}) and password already exists. Please sign in instead.`
+        });
+      }
+      return res.status(409).json({
+        code: 'DUPLICATE_ENTRY',
+        section: isCallerHospitalAdmin ? 'Staff & Doctor Onboarding' : 'Patient Registration',
+        field: 'Email Address',
+        value: cleanEmail,
+        message: `Email "${cleanEmail}" already exists in the system.`
+      });
+    }
+
+    if (normPhone.length >= 6) {
+      const phoneExists = sandboxDB.users.some(
+        (u) => (u.phoneNumber || '').replace(/\D/g, '') === normPhone
+      );
+      if (phoneExists) {
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: isCallerHospitalAdmin ? 'Staff & Doctor Onboarding' : 'Patient Registration',
+          field: 'Phone Number',
+          value: cleanPhone,
+          message: `Phone number "${cleanPhone}" already exists for another user.`
+        });
+      }
+    }
+
+    if (cleanEmpId) {
+      const empExists = sandboxDB.users.some(
+        (u) => (u.employeeId || '').trim().toUpperCase() === cleanEmpId
+      );
+      if (empExists) {
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: 'Staff & Doctor Onboarding',
+          field: 'Employee ID',
+          value: cleanEmpId,
+          message: `Employee ID "${cleanEmpId}" already exists in the staff directory.`
+        });
+      }
+    }
 
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
@@ -217,8 +390,9 @@ export const registerUser = async (req, res) => {
       password: hashedPassword,
       role,
       fullName: fullName.trim(),
-      phoneNumber,
+      phoneNumber: cleanPhone,
       gender: gender || 'Other',
+      employeeId: cleanEmpId,
       hospitalId: hospitalId || 'hosp_default_1',
       globalPatientId: globalPatId,
       status: 'active'
@@ -635,7 +809,13 @@ export const bookAppointment = async (req, res) => {
       });
 
       if (overlap) {
-        return res.status(400).json({ message: 'Overlapping schedule! Time slot already reserved for this doctor.' });
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: 'Appointment Booking',
+          field: 'Appointment Slot',
+          value: `${date} • ${slot}`,
+          message: `Overlapping schedule! Time slot "${slot}" on ${date} is already reserved for ${doctorName || 'this doctor'}.`
+        });
       }
 
       const app = await Appointment.create({
@@ -667,7 +847,13 @@ export const bookAppointment = async (req, res) => {
     );
 
     if (overlap) {
-      return res.status(400).json({ message: 'Overlapping schedule! Time slot already reserved for this doctor.' });
+      return res.status(409).json({
+        code: 'DUPLICATE_ENTRY',
+        section: 'Appointment Booking',
+        field: 'Appointment Slot',
+        value: `${date} • ${slot}`,
+        message: `Overlapping schedule! Time slot "${slot}" on ${date} is already reserved for ${doctorName || 'this doctor'}.`
+      });
     }
 
     const newApp = {
@@ -864,12 +1050,31 @@ export const updateMedicineStock = async (req, res) => {
 export const addMedicineStock = async (req, res) => {
   const { name, manufacturer, expiryDate, price, stockQuantity } = req.body;
   const hospitalId = req.hospitalId;
+  const cleanMedName = (name || '').trim();
+
+  if (!cleanMedName) {
+    return res.status(400).json({ message: 'Medicine name is required.' });
+  }
 
   if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
     try {
+      const existingMed = await Medicine.findOne({
+        hospitalId,
+        name: new RegExp(`^${cleanMedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+      });
+      if (existingMed) {
+        return res.status(409).json({
+          code: 'DUPLICATE_ENTRY',
+          section: 'Pharmacy Inventory',
+          field: 'Medicine Name',
+          value: cleanMedName,
+          message: `Medicine "${cleanMedName}" already exists in this hospital pharmacy inventory.`
+        });
+      }
+
       const med = await Medicine.create({
         hospitalId,
-        name: name.trim(),
+        name: cleanMedName,
         manufacturer,
         expiryDate,
         price: Number(price),
@@ -880,10 +1085,24 @@ export const addMedicineStock = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
+    const targetHosp = hospitalId || 'hosp_default_1';
+    const existingSandboxMed = sandboxDB.medicines.some(
+      (m) => m.hospitalId === targetHosp && (m.name || '').trim().toLowerCase() === cleanMedName.toLowerCase()
+    );
+    if (existingSandboxMed) {
+      return res.status(409).json({
+        code: 'DUPLICATE_ENTRY',
+        section: 'Pharmacy Inventory',
+        field: 'Medicine Name',
+        value: cleanMedName,
+        message: `Medicine "${cleanMedName}" already exists in this hospital pharmacy inventory.`
+      });
+    }
+
     const newMed = {
       id: `med_${Date.now()}`,
-      hospitalId: hospitalId || 'hosp_default_1',
-      name,
+      hospitalId: targetHosp,
+      name: cleanMedName,
       manufacturer,
       expiryDate,
       price: Number(price),
