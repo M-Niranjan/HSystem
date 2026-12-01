@@ -55,8 +55,8 @@ export default function Login({ onSwitchToRegister }) {
           
           {/* Brand header matching mockup */}
           <div className="text-center space-y-3">
-            <h2 className="text-3xl font-heading font-black text-white tracking-tight">Patient Login</h2>
-            <p className="text-[11px] text-white/70 leading-relaxed max-w-xs mx-auto">
+            <h2 className="text-3xl font-heading font-black text-slate-900 dark:text-white tracking-tight">Patient Login</h2>
+            <p className="text-[11px] text-slate-600 dark:text-white/70 leading-relaxed max-w-xs mx-auto">
               Access your health records, view diagnostic results, schedule doctor appointments, and manage your medical care all in one place.
             </p>
           </div>
@@ -92,7 +92,7 @@ export default function Login({ onSwitchToRegister }) {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white transition cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:text-white/50 dark:hover:text-white transition cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -101,11 +101,11 @@ export default function Login({ onSwitchToRegister }) {
           </div>
 
           {/* Keep Signed In & Forgot Password / Register */}
-          <div className="flex items-center justify-between text-xs text-white/80 py-1">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-white/80 py-1">
             <button
               type="button"
               onClick={() => setShowForgotModal(true)}
-              className="text-white/60 hover:text-white text-[11px] cursor-pointer"
+              className="text-slate-500 hover:text-slate-900 dark:text-white/60 dark:hover:text-white text-[11px] font-semibold cursor-pointer transition"
             >
               Forgot Password?
             </button>
@@ -126,7 +126,7 @@ export default function Login({ onSwitchToRegister }) {
           />
 
           {error && (
-            <p className="text-xs font-semibold text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20 backdrop-blur-md">
+            <p className="text-xs font-semibold text-rose-600 dark:text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20 backdrop-blur-md">
               {error}
             </p>
           )}
@@ -145,16 +145,16 @@ export default function Login({ onSwitchToRegister }) {
 
           {/* Divider */}
           <div className="flex items-center gap-3 mt-4">
-            <div className="flex-grow border-t divider-line border-white/10"></div>
-            <span className="text-[10px] text-white/50 uppercase tracking-widest font-bold divider-text">Or continue with</span>
-            <div className="flex-grow border-t divider-line border-white/10"></div>
+            <div className="flex-grow border-t divider-line border-slate-200 dark:border-white/10"></div>
+            <span className="text-[10px] text-slate-500 dark:text-white/50 uppercase tracking-widest font-bold divider-text">Or continue with</span>
+            <div className="flex-grow border-t divider-line border-slate-200 dark:border-white/10"></div>
           </div>
 
           {/* Single OAuth Provider: Google Only */}
           <button
             type="button"
             onClick={handleGoogleSignIn}
-            className="w-full py-3 px-4 rounded-xl border border-white/15 bg-white/10 hover:bg-white/15 backdrop-blur-md text-white font-bold text-xs flex items-center justify-center gap-3 transition cursor-pointer shadow-sm hover:border-white/25 group"
+            className="oauth-btn w-full py-3 px-4 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-white/15 backdrop-blur-md text-slate-800 dark:text-white font-bold text-xs flex items-center justify-center gap-3 transition cursor-pointer shadow-sm group"
             title="Sign in with Google"
           >
             <svg className="w-4 h-4 shrink-0 group-hover:scale-105 transition" viewBox="0 0 24 24">

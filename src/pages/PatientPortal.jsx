@@ -277,25 +277,25 @@ export default function PatientPortal() {
       
       {/* 1. HERO BANNER */}
       <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 sm:mt-6">
-        <section className="relative overflow-hidden bg-slate-900 text-white rounded-3xl px-6 py-10 md:py-16 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-10 shadow-2xl">
+        <section className="relative overflow-hidden bg-gradient-to-br from-white via-slate-50 to-emerald-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-[#070b14] text-slate-900 dark:text-white border border-slate-200 dark:border-slate-800 rounded-3xl px-6 py-10 md:py-16 lg:px-12 flex flex-col md:flex-row items-center justify-between gap-10 shadow-xl dark:shadow-2xl transition-colors">
           <div className="md:w-1/2 space-y-6 text-left z-10">
-            <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs">
-              <div className="flex items-center gap-1.5 text-emerald-400 font-bold uppercase tracking-wider">
+            <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-xs">
+              <div className="flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold uppercase tracking-wider">
                 <Building2 className="w-3.5 h-3.5" />
                 <span>{selectedHospital?.name || 'MediCare+ Central Hospital'}</span>
-                <span className="text-slate-400 font-mono font-normal">({selectedHospital?.hospitalCode || 'MED-001'})</span>
+                <span className="text-slate-500 dark:text-slate-400 font-mono font-normal">({selectedHospital?.hospitalCode || 'MED-001'})</span>
               </div>
               {selectedHospital?.city && (
-                <div className="flex items-center gap-1 text-slate-300 font-medium pl-2 border-l border-emerald-500/30">
-                  <MapPin className="w-3 h-3 text-emerald-400" />
+                <div className="flex items-center gap-1 text-slate-600 dark:text-slate-300 font-medium pl-2 border-l border-emerald-500/30">
+                  <MapPin className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                   <span>{selectedHospital.city}, {selectedHospital.state || 'IN'}</span>
                 </div>
               )}
             </div>
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black font-heading leading-tight tracking-tight">
-              Your Health Is Our <span className="text-emerald-400">First Priority</span>.
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black font-heading leading-tight tracking-tight text-slate-900 dark:text-white">
+              Your Health Is Our <span className="text-emerald-600 dark:text-emerald-400">First Priority</span>.
             </h1>
-            <p className="text-sm md:text-base text-slate-300 leading-relaxed max-w-xl">
+            <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
               Book trusted appointments with expert clinicians, manage diagnostic screenings, and receive world-class medical attention tailored to your exact profile.
             </p>
 
@@ -305,7 +305,7 @@ export default function PatientPortal() {
                   const el = document.getElementById('experts-grid');
                   if (el) el.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3.5 px-6 text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer"
+                className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-600 text-white font-bold py-3.5 px-6 text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer"
               >
                 <CalendarCheck className="w-4 h-4" />
                 <span>Book Appointment Now</span>
@@ -313,25 +313,25 @@ export default function PatientPortal() {
               
               <a
                 href="tel:+15550198"
-                className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950/40 hover:bg-slate-800 text-slate-200 font-bold py-3.5 px-6 text-xs transition cursor-pointer"
+                className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/40 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold py-3.5 px-6 text-xs transition cursor-pointer shadow-xs"
               >
-                <PhoneCall className="w-4 h-4 text-emerald-400" />
+                <PhoneCall className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <span>Emergency Call: 911</span>
               </a>
             </div>
 
-            <div className="grid grid-cols-3 gap-6 pt-4 border-t border-slate-800">
+            <div className="grid grid-cols-3 gap-6 pt-4 border-t border-slate-200 dark:border-slate-800">
               <div>
-                <p className="text-2xl font-black font-heading tabular-nums text-white">50+</p>
-                <p className="apple-eyebrow text-slate-400 mt-0.5">Specialists</p>
+                <p className="text-2xl font-black font-heading tabular-nums text-slate-900 dark:text-white">50+</p>
+                <p className="apple-eyebrow text-slate-500 dark:text-slate-400 mt-0.5">Specialists</p>
               </div>
               <div>
-                <p className="text-2xl font-black font-heading tabular-nums text-white">99.8%</p>
-                <p className="apple-eyebrow text-slate-400 mt-0.5">Success Rate</p>
+                <p className="text-2xl font-black font-heading tabular-nums text-slate-900 dark:text-white">99.8%</p>
+                <p className="apple-eyebrow text-slate-500 dark:text-slate-400 mt-0.5">Success Rate</p>
               </div>
               <div>
-                <p className="text-2xl font-black font-heading tabular-nums text-white">24/7</p>
-                <p className="apple-eyebrow text-slate-400 mt-0.5">ER Access</p>
+                <p className="text-2xl font-black font-heading tabular-nums text-slate-900 dark:text-white">24/7</p>
+                <p className="apple-eyebrow text-slate-500 dark:text-slate-400 mt-0.5">ER Access</p>
               </div>
             </div>
           </div>
@@ -340,7 +340,7 @@ export default function PatientPortal() {
           <div className="md:w-1/2 relative flex justify-center">
             <div className="absolute inset-0 bg-emerald-500/10 rounded-full blur-3xl filter -z-10 w-72 h-72 m-auto"></div>
             
-            <div className="w-full max-w-sm h-[320px] md:h-[400px] overflow-hidden rounded-3xl border border-slate-700/60 shadow-2xl relative">
+            <div className="w-full max-w-sm h-[320px] md:h-[400px] overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700/60 shadow-xl dark:shadow-2xl relative">
               {/* Sliding Container */}
               <div 
                 className="flex h-full w-full transition-transform duration-700 ease-out" 
@@ -360,18 +360,18 @@ export default function PatientPortal() {
               </div>
 
               {/* Doctor Specialty Pill */}
-              <div className="absolute top-4 right-4 z-10 bg-slate-950/80 border border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[9px] font-black text-emerald-400 uppercase tracking-widest">
+              <div className="absolute top-4 right-4 z-10 bg-white/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[9px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest shadow-sm">
                 {heroDoctors[heroIndex].specialty}
               </div>
 
               {/* 10K+ Recovered Badge - Repositioned inside bottom-left of the container */}
-              <div className="absolute bottom-4 left-4 z-10 bg-slate-950/85 border border-slate-800/80 p-2.5 rounded-2xl shadow-lg flex items-center gap-3 backdrop-blur-md">
-                <div className="w-7 h-7 rounded bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs">
+              <div className="absolute bottom-4 left-4 z-10 bg-white/90 dark:bg-slate-950/85 border border-slate-200 dark:border-slate-800/80 p-2.5 rounded-2xl shadow-lg flex items-center gap-3 backdrop-blur-md">
+                <div className="w-7 h-7 rounded bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs">
                   ✓
                 </div>
                 <div className="text-left">
-                  <p className="text-[9px] text-slate-400 uppercase font-black leading-none mb-0.5">Patients</p>
-                  <p className="text-[11px] font-bold text-white leading-none">10K+ Recovered</p>
+                  <p className="text-[9px] text-slate-500 dark:text-slate-400 uppercase font-black leading-none mb-0.5">Patients</p>
+                  <p className="text-[11px] font-bold text-slate-900 dark:text-white leading-none">10K+ Recovered</p>
                 </div>
               </div>
             </div>
@@ -815,23 +815,23 @@ export default function PatientPortal() {
 
       {/* 6. CONTACT US */}
       <section id="contact-us" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-20">
-        <div className="bg-slate-950 text-white rounded-3xl p-6 md:p-10 border border-slate-800 shadow-2xl flex flex-col md:flex-row gap-8 items-center">
+        <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white rounded-3xl p-6 md:p-10 border border-slate-200 dark:border-slate-800 shadow-xl dark:shadow-2xl flex flex-col md:flex-row gap-8 items-center transition-colors">
           
           <div className="md:w-1/2 text-left space-y-4">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
               ?
             </div>
-            <h3 className="text-2xl font-bold">Have Inquiries?</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <h3 className="text-2xl font-bold text-slate-900 dark:text-white">Have Inquiries?</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               Fill out this quick form, and we will package your input to construct a Web WhatsApp message shortcut. Click send to establish immediate contact with our support desk.
             </p>
-            <div className="space-y-2 pt-2 text-xs text-slate-400">
+            <div className="space-y-2 pt-2 text-xs text-slate-600 dark:text-slate-400">
               <p className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 Instant WhatsApp API message assembly.
               </p>
               <p className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 Auto-form reset on dispatch.
               </p>
             </div>
@@ -846,7 +846,7 @@ export default function PatientPortal() {
                   value={contactName}
                   onChange={(e) => setContactName(e.target.value)}
                   placeholder="Your Name *"
-                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
+                  className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
                 />
               </div>
 
@@ -856,7 +856,7 @@ export default function PatientPortal() {
                   value={contactEmail}
                   onChange={(e) => setContactEmail(e.target.value)}
                   placeholder="Email Address (Optional)"
-                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
+                  className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition"
                 />
               </div>
 
@@ -864,7 +864,7 @@ export default function PatientPortal() {
                 <select
                   value={contactDoctor}
                   onChange={(e) => setContactDoctor(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-400 focus:outline-none focus:border-emerald-500 transition"
+                  className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:border-emerald-500 transition cursor-pointer"
                 >
                   <option value="">Choose Practitioner (Optional)</option>
                   {doctors.map(d => (
@@ -880,13 +880,13 @@ export default function PatientPortal() {
                   value={contactMsg}
                   onChange={(e) => setContactMsg(e.target.value)}
                   placeholder="Your Message / Inquiry Details *"
-                  className="w-full px-4 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition resize-none"
+                  className="w-full px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition resize-none"
                 ></textarea>
               </div>
 
               <button
                 type="submit"
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/10 text-xs transition duration-200 flex items-center justify-center gap-2"
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-600/15 text-xs transition duration-200 flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 Assemble WhatsApp Message

@@ -140,11 +140,11 @@ export default function SuperAdminLoginModal({ isOpen, onClose }) {
         </form>
 
         {/* Development Helper Preset */}
-        <div className="mt-5 pt-4 border-t border-slate-800 text-center">
+        <div className="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 text-center">
           <button
             type="button"
             onClick={handleQuickFill}
-            className="text-xs text-indigo-400 hover:text-indigo-300 font-semibold underline underline-offset-2 transition"
+            className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-semibold underline underline-offset-2 transition cursor-pointer"
           >
             Fill Root Admin Credentials
           </button>

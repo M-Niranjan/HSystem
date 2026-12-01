@@ -134,7 +134,7 @@ export default function HospitalSelector({
                 <h3 className="font-heading font-black tracking-tight text-slate-900 dark:text-white text-base sm:text-lg leading-tight">
                   Select Hospital Branch
                 </h3>
-                <span className="text-[9px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full shrink-0">
+                <span className="text-[9px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 rounded-full shrink-0">
                   Verified
                 </span>
               </div>

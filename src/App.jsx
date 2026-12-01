@@ -3,6 +3,7 @@ import { Provider, useDispatch, useSelector } from 'react-redux';
 import store from './store/store';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import LiquidGlassDock from './components/LiquidGlassDock';
 
 import PatientPortal from './pages/PatientPortal';
 import DoctorProfile from './pages/DoctorProfile';
@@ -68,8 +69,8 @@ function AppContent() {
           dispatch(setView('staff-dashboard'));
         }
       } else {
-        // Patient role: prevent direct access to staff or admin views
-        if (currentView === 'admin-panel' || currentView === 'staff-dashboard' || currentView === 'super-admin-dashboard') {
+        // Patient role: redirect away from login/register once signed in
+        if (currentView === 'login' || currentView === 'register') {
           dispatch(setView('patient-home'));
         }
       }
@@ -105,16 +106,33 @@ function AppContent() {
 
   useEffect(() => {
     const isDark = theme === 'dark' || theme === 'black';
+    const resolved = isDark ? 'dark' : 'light';
+    const root = document.documentElement;
+    root.setAttribute('data-theme', resolved);
+    root.style.colorScheme = resolved;
+
     if (isDark) {
-      document.documentElement.classList.add('dark');
+      root.classList.add('dark');
+      root.classList.remove('light-theme');
       document.body.classList.add('dark', 'black-theme');
       document.body.classList.remove('light-theme');
     } else {
-      document.documentElement.classList.remove('dark');
+      root.classList.remove('dark');
+      root.classList.add('light-theme');
       document.body.classList.remove('dark', 'black-theme');
       document.body.classList.add('light-theme');
     }
-    localStorage.setItem('sh_theme', theme);
+
+    const metaTheme = document.getElementById('meta-theme-color') || document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', isDark ? '#070b14' : '#ffffff');
+    }
+
+    try {
+      localStorage.setItem('sh_theme', theme);
+    } catch {
+      // Safe fallback in private/restricted browsers
+    }
   }, [theme]);
 
   // Render active panel/page with Role-Based Access Control (RBAC) Protection
@@ -172,12 +190,12 @@ function AppContent() {
       case 'register-staff':
         // Public registration disabled for Staff & Admin - Redirect to Patient Self-Registration
         return (
-          <div className="max-w-md mx-auto my-20 p-8 bg-slate-900 text-white rounded-3xl border border-slate-800 text-center space-y-4 shadow-2xl">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 mx-auto flex items-center justify-center font-bold">
+          <div className="max-w-md mx-auto my-20 p-8 bg-white dark:bg-slate-900 text-slate-900 dark:text-white rounded-3xl border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-xl dark:shadow-2xl transition-colors">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 mx-auto flex items-center justify-center font-bold">
               🔒
             </div>
-            <h3 className="text-xl font-bold">Public Registration Disabled</h3>
-            <p className="text-xs text-slate-400 leading-relaxed">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white">Public Registration Disabled</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               Doctor, Nurse, and Staff accounts are provisioned solely by the Hospital Administrator. Public self-registration is allowed for Patients only.
             </p>
             <div className="flex gap-3">
@@ -189,7 +207,7 @@ function AppContent() {
               </button>
               <button 
                 onClick={() => dispatch(setView('admin-panel'))}
-                className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-extrabold text-xs transition cursor-pointer"
+                className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-xl font-extrabold text-xs transition cursor-pointer"
               >
                 Admin Terminal
               </button>
@@ -202,6 +220,51 @@ function AppContent() {
     }
   };
 
+  const isHomePage = !currentView || currentView === 'patient-home' || currentView === 'patient-portal' || ![
+    'doctor-profile',
+    'diagnostics',
+    'patient-dashboard',
+    'health-record',
+    'my-records',
+    'my-appointments',
+    'doctor-dashboard',
+    'doctor-login',
+    'doctor-portal',
+    'staff-dashboard',
+    'staff-login',
+    'staff-portal',
+    'admin-panel',
+    'admin-login',
+    'super-admin-dashboard',
+    'super-admin',
+    'hospital-registration',
+    'register-hospital',
+    'login',
+    'register',
+    'register-doctor',
+    'register-admin',
+    'register-staff'
+  ].includes(currentView);
+
+  const normRole = (role || '').toLowerCase();
+  const isAuthScreen =
+    [
+      'login',
+      'register',
+      'register-doctor',
+      'register-admin',
+      'register-staff',
+      'doctor-login',
+      'staff-login',
+      'admin-login'
+    ].includes(currentView) ||
+    ((currentView === 'doctor-dashboard' || currentView === 'doctor-portal') && (!isAuthenticated || normRole !== 'doctor')) ||
+    ((currentView === 'staff-dashboard' || currentView === 'staff-portal') && (!isAuthenticated || !['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole))) ||
+    (currentView === 'admin-panel' && (!isAuthenticated || !['admin', 'hospital_admin'].includes(normRole))) ||
+    ((currentView === 'super-admin-dashboard' || currentView === 'super-admin') && (!isAuthenticated || normRole !== 'platform_super_admin'));
+
+  const showLiquidDock = !isAuthScreen;
+
   return (
     <div className={`min-h-screen flex flex-col justify-between bg-transparent ${currentView === 'doctor-dashboard' ? 'lg:h-screen lg:max-h-screen lg:overflow-hidden' : ''}`}>
       {/* Dynamic Top Navbar */}
@@ -213,31 +276,40 @@ function AppContent() {
       />
 
       {/* Main Content Area */}
-      <main className={`flex-grow flex flex-col justify-between ${currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''}`}>
+      <main className={`flex-grow flex flex-col justify-between ${
+        currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''
+      } ${showLiquidDock ? (currentView === 'doctor-dashboard' ? 'pb-24 lg:pb-0' : 'pb-24') : ''}`}>
         <div className="flex-grow">
           {renderActiveView()}
         </div>
 
-        {/* Professional Global Footer */}
-        {currentView !== 'doctor-dashboard' ? (
-          <Footer theme={theme} setTheme={setTheme} />
-        ) : (
-          <Footer theme={theme} setTheme={setTheme} className="block lg:hidden" />
-        )}
+        {/* Footer strictly on the Home Page only */}
+        {isHomePage && <Footer theme={theme} setTheme={setTheme} />}
       </main>
+
+      {/* Premium Liquid Glass Floating Bottom Navigation Dock */}
+      {showLiquidDock && (
+        <LiquidGlassDock
+          currentView={currentView}
+          theme={theme}
+          setTheme={setTheme}
+        />
+      )}
 
       {/* Global Toast Alerts */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-4 rounded-xl shadow-2xl border transition-all duration-300 transform translate-y-0 scale-100 animate-bounce bg-white/95 backdrop-blur-md"
+        <div className={`fixed right-4 sm:right-6 left-4 sm:left-auto z-50 flex items-center gap-3 px-5 py-4 rounded-xl shadow-2xl border transition-all duration-300 transform translate-y-0 scale-100 animate-bounce bg-white/95 dark:bg-slate-900/95 backdrop-blur-md ${
+          showLiquidDock ? 'bottom-24 sm:bottom-24' : 'bottom-4 sm:bottom-6'
+        }`}
              style={{
                borderColor: toast.type === 'success' ? '#10b981' : toast.type === 'error' ? '#ef4444' : toast.type === 'warning' ? '#f59e0b' : '#3b82f6',
                borderLeftWidth: '6px'
              }}>
           <div className="flex flex-col text-left">
-            <span className="text-xs uppercase tracking-widest text-slate-400 font-bold">
+            <span className="text-xs uppercase tracking-widest text-slate-500 dark:text-slate-400 font-bold">
               {toast.type === 'success' ? 'Success Notification' : toast.type === 'error' ? 'Security Alert' : toast.type === 'warning' ? 'System Warning' : 'System Information'}
             </span>
-            <span className="text-sm font-semibold text-slate-800 mt-0.5">{toast.message}</span>
+            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 mt-0.5">{toast.message}</span>
           </div>
         </div>
       )}

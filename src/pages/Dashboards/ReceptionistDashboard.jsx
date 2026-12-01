@@ -436,31 +436,31 @@ export default function ReceptionistDashboard({ activeTab }) {
           {searchResult?.patient && (
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md overflow-hidden animate-fadeIn">
               {/* Header */}
-              <div className="bg-slate-900 text-white p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 p-5 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-black text-lg">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 dark:bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-black text-lg">
                     {searchResult.patient.fullName?.charAt(0) || 'P'}
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h4 className="font-black text-base">{searchResult.patient.fullName}</h4>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500 text-slate-950 flex items-center gap-1">
+                      <h4 className="font-black text-base text-slate-900 dark:text-white">{searchResult.patient.fullName}</h4>
+                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500 text-white dark:text-slate-950 flex items-center gap-1">
                         <Check className="w-3 h-3 stroke-[3]" /> VERIFIED PROFILE
                       </span>
                     </div>
-                    <p className="text-xs text-slate-400 font-mono mt-0.5">
-                      Global ID: <span className="text-emerald-400 font-bold">{searchResult.patient.globalPatientId}</span>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                      Global ID: <span className="text-emerald-600 dark:text-emerald-400 font-bold">{searchResult.patient.globalPatientId}</span>
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                   {searchResult.alreadyMember ? (
-                    <span className="px-3 py-1 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+                    <span className="px-3 py-1 rounded-xl text-xs font-black bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4" /> Already Enrolled Here
                     </span>
                   ) : (
-                    <span className="px-3 py-1 rounded-xl text-xs font-black bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
+                    <span className="px-3 py-1 rounded-xl text-xs font-black bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 flex items-center gap-1.5">
                       <AlertCircle className="w-4 h-4" /> Requires Local Enrollment
                     </span>
                   )}

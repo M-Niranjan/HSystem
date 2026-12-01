@@ -78,11 +78,11 @@ export default function StaffPortal() {
             
             {/* Header */}
             <div className="text-center space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-teal-500/20 text-teal-300 mx-auto flex items-center justify-center font-bold">
+              <div className="w-12 h-12 rounded-2xl bg-teal-500/15 dark:bg-teal-500/20 text-teal-600 dark:text-teal-300 mx-auto flex items-center justify-center font-bold">
                 <Users className="w-6 h-6" />
               </div>
-              <h2 className="text-3xl font-bold text-white tracking-tight">Staff Portal</h2>
-              <p className="text-[11px] text-white/70 leading-relaxed max-w-xs mx-auto">
+              <h2 className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Staff Portal</h2>
+              <p className="text-[11px] text-slate-600 dark:text-white/70 leading-relaxed max-w-xs mx-auto">
                 Authorized clinical support access for Nurses, Receptionists, Pharmacists, and Laboratory Technicians.
               </p>
             </div>
@@ -117,7 +117,7 @@ export default function StaffPortal() {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white transition cursor-pointer"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:text-white/50 dark:hover:text-white transition cursor-pointer"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -150,8 +150,8 @@ export default function StaffPortal() {
             />
 
             {/* Quick Demo Staff Accounts */}
-            <div className="p-3 bg-white/5 rounded-xl border border-white/10 space-y-2 text-left">
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-teal-400 flex items-center gap-1">
+            <div className="p-3 bg-slate-100/80 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 space-y-2 text-left">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-400 flex items-center gap-1">
                 <span>⚡</span> Quick Demo Staff Clearance
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -161,7 +161,7 @@ export default function StaffPortal() {
                     setEmail('recep@medicare.com');
                     setPassword('password');
                   }}
-                  className="px-2 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 rounded-lg text-[10px] text-left text-white font-bold transition truncate"
+                  className="px-2 py-1.5 bg-white dark:bg-white/10 hover:bg-teal-50 dark:hover:bg-white/20 border border-slate-200 dark:border-white/10 rounded-lg text-[10px] text-left text-slate-800 dark:text-white font-bold transition truncate cursor-pointer"
                   title="John Receptionist (Front Desk)"
                 >
                   🛎️ Receptionist
@@ -172,7 +172,7 @@ export default function StaffPortal() {
                     setEmail('pharm@medicare.com');
                     setPassword('password');
                   }}
-                  className="px-2 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 rounded-lg text-[10px] text-left text-white font-bold transition truncate"
+                  className="px-2 py-1.5 bg-white dark:bg-white/10 hover:bg-teal-50 dark:hover:bg-white/20 border border-slate-200 dark:border-white/10 rounded-lg text-[10px] text-left text-slate-800 dark:text-white font-bold transition truncate cursor-pointer"
                   title="Mary Pharmacist (Dispensary)"
                 >
                   💊 Pharmacist
@@ -183,7 +183,7 @@ export default function StaffPortal() {
                     setEmail('lab@medicare.com');
                     setPassword('password');
                   }}
-                  className="px-2 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 rounded-lg text-[10px] text-left text-white font-bold transition truncate"
+                  className="px-2 py-1.5 bg-white dark:bg-white/10 hover:bg-teal-50 dark:hover:bg-white/20 border border-slate-200 dark:border-white/10 rounded-lg text-[10px] text-left text-slate-800 dark:text-white font-bold transition truncate cursor-pointer"
                   title="David Labtech (Diagnostics)"
                 >
                   🔬 Lab Technician
@@ -194,7 +194,7 @@ export default function StaffPortal() {
                     setEmail('nurse.sarah@medicare.com');
                     setPassword('password');
                   }}
-                  className="px-2 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 rounded-lg text-[10px] text-left text-white font-bold transition truncate"
+                  className="px-2 py-1.5 bg-white dark:bg-white/10 hover:bg-teal-50 dark:hover:bg-white/20 border border-slate-200 dark:border-white/10 rounded-lg text-[10px] text-left text-slate-800 dark:text-white font-bold transition truncate cursor-pointer"
                   title="Sarah Jenkins, RN (Ward / ICU)"
                 >
                   🩺 Nurse (ICU)
@@ -203,7 +203,7 @@ export default function StaffPortal() {
             </div>
 
             {error && (
-              <p className="text-xs font-semibold text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20 backdrop-blur-md">
+              <p className="text-xs font-semibold text-rose-600 dark:text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20 backdrop-blur-md">
                 {error}
               </p>
             )}
@@ -224,7 +224,7 @@ export default function StaffPortal() {
               <button
                 type="button"
                 onClick={() => dispatch(setView('admin-panel'))}
-                className="text-[10px] text-white/40 hover:text-white/70 transition cursor-pointer"
+                className="text-[10px] text-slate-500 hover:text-slate-900 dark:text-white/40 dark:hover:text-white/70 transition cursor-pointer"
               >
                 Hospital Administration Terminal →
               </button>

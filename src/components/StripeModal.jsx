@@ -89,18 +89,18 @@ export default function StripeModal({ isOpen, onClose, amount, onSuccess }) {
       <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800 transition-all text-slate-900 dark:text-slate-100">
         
         {/* Header Banner */}
-        <div className="bg-slate-950 text-white px-6 py-5 flex items-center justify-between border-b border-slate-800">
+        <div className="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white px-6 py-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <CreditCard className="w-5 h-5 text-emerald-400" />
+            <CreditCard className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
             <div>
-              <h3 className="font-bold text-sm">Stripe Sandbox</h3>
-              <p className="text-[10px] text-emerald-400 uppercase tracking-widest font-bold">Secure Checkout Gate</p>
+              <h3 className="font-bold text-sm text-slate-900 dark:text-white">Stripe Sandbox</h3>
+              <p className="text-[10px] text-emerald-600 dark:text-emerald-400 uppercase tracking-widest font-bold">Secure Checkout Gate</p>
             </div>
           </div>
           {!isLoading && !isSuccess && (
             <button 
               onClick={onClose}
-              className="p-1 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
+              className="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>

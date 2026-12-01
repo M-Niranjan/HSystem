@@ -97,14 +97,14 @@ export default function AdminPanel() {
   useEffect(() => {
     dispatch(fetchDoctorsThunk());
     dispatch(fetchServicesThunk());
-    dispatch(fetchEmployeesThunk());
   }, [dispatch]);
 
   const isAdmin = ['admin', 'hospital_admin', 'platform_super_admin'].includes((role || '').toLowerCase());
 
-  // Load admin statistics if authenticated as admin
+  // Load admin statistics and employee directory only when authenticated as admin
   useEffect(() => {
     if (isAuthenticated && isAdmin) {
+      dispatch(fetchEmployeesThunk());
       dispatch(fetchMedicareAdminStatsThunk());
     }
   }, [dispatch, isAuthenticated, isAdmin]);

@@ -36,22 +36,22 @@ export default function LandingPage({ onEnterPortal }) {
       </nav>
 
       {/* Hero Header */}
-      <header className="relative overflow-hidden bg-slate-900 text-white py-16 sm:py-24 px-6 text-center shadow-inner">
+      <header className="relative overflow-hidden bg-gradient-to-br from-white via-slate-50 to-emerald-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-[#070b14] text-slate-900 dark:text-white border-b border-slate-200 dark:border-slate-800 py-16 sm:py-24 px-6 text-center shadow-xs dark:shadow-inner transition-colors">
         <div className="absolute inset-0 bg-emerald-500/10 rounded-full blur-3xl filter -z-10 w-96 h-96 m-auto"></div>
         <div className="max-w-4xl mx-auto space-y-6">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold uppercase tracking-wider mx-auto">
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mx-auto">
             ⚡ Secure MERN Stack Environment
           </div>
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-tight tracking-tight">
-            Integrated Hospital <span className="text-emerald-400">Management Dashboard</span>
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black leading-tight tracking-tight text-slate-900 dark:text-white">
+            Integrated Hospital <span className="text-emerald-600 dark:text-emerald-400">Management Dashboard</span>
           </h1>
-          <p className="text-slate-300 text-xs sm:text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
+          <p className="text-slate-600 dark:text-slate-300 text-xs sm:text-sm md:text-base leading-relaxed max-w-2xl mx-auto">
             A secure full-stack medical environment supporting secure JSONWebTokens (JWT), granular role-based access controllers (RBAC), database persistence, and individual portals for patients, clinicians, lab tech crews, emergency ambulances, and pharmacy catalog stocks.
           </p>
           <div className="pt-4">
             <button
               onClick={onEnterPortal}
-              className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3.5 px-8 rounded-xl text-xs shadow-lg shadow-emerald-500/20 transition inline-flex items-center gap-1.5"
+              className="bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-600 text-white font-bold py-3.5 px-8 rounded-xl text-xs shadow-lg shadow-emerald-500/20 transition inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span>Initialize Role Session</span>
               <ChevronRight className="w-4 h-4" />
@@ -89,10 +89,10 @@ export default function LandingPage({ onEnterPortal }) {
       </section>
 
       {/* Sandbox guide */}
-      <section className="bg-slate-900 dark:bg-slate-950 border-t border-slate-800 py-12 text-slate-400 text-xs text-center px-6">
+      <section className="bg-slate-100 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 py-12 text-slate-600 dark:text-slate-400 text-xs text-center px-6 transition-colors">
         <div className="max-w-xl mx-auto space-y-2.5">
-          <p className="font-bold text-slate-300">Sandbox Testing Environment</p>
-          <p className="leading-relaxed text-slate-400">
+          <p className="font-bold text-slate-800 dark:text-slate-300">Sandbox Testing Environment</p>
+          <p className="leading-relaxed text-slate-600 dark:text-slate-400">
             The project starts automatically in full-stack mode, connecting to MongoDB locally. If MongoDB is not active on port 27017, the server launches in a simulated sandbox database mode, maintaining 100% interactivity right inside your browser session.
           </p>
         </div>

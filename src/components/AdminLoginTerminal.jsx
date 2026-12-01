@@ -96,22 +96,22 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
           
           {/* Brand header matching doctor login mockup */}
           <div className="text-center space-y-3">
-            <h2 className="text-3xl font-bold text-white tracking-tight">Admin Account Login</h2>
-            <p className="text-[11px] text-white/70 leading-relaxed max-w-xs mx-auto">
+            <h2 className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Admin Account Login</h2>
+            <p className="text-[11px] text-slate-600 dark:text-white/70 leading-relaxed max-w-xs mx-auto">
               Access the administrator dashboard to onboard clinical staff, oversee hospital resource metrics, and manage hospital entities.
             </p>
           </div>
 
           {/* Quick Passcode Helper Badge */}
-          <div className="bg-white/10 dark:bg-slate-800/80 border border-white/20 dark:border-slate-700 p-3 rounded-xl flex items-center justify-between gap-2 backdrop-blur-md">
-            <div className="flex items-center gap-2 text-xs text-white/90 font-bold">
-              <KeyRound className="w-4 h-4 text-amber-400 shrink-0" />
-              <span>Passcode: <strong className="text-amber-300 font-mono">ADMIN-9988-SECURE</strong></span>
+          <div className="bg-amber-50 dark:bg-slate-800/80 border border-amber-200 dark:border-slate-700 p-3 rounded-xl flex items-center justify-between gap-2 backdrop-blur-md">
+            <div className="flex items-center gap-2 text-xs text-slate-800 dark:text-white/90 font-bold">
+              <KeyRound className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Passcode: <strong className="text-amber-700 dark:text-amber-300 font-mono">ADMIN-9988-SECURE</strong></span>
             </div>
             <button
               type="button"
               onClick={handleAutofillPasscode}
-              className="text-[10px] font-black uppercase text-teal-300 hover:text-white bg-teal-600/60 hover:bg-teal-500 px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
+              className="text-[10px] font-black uppercase text-white bg-teal-600 hover:bg-teal-500 px-2.5 py-1 rounded-lg transition cursor-pointer shrink-0"
             >
               Autofill
             </button>
@@ -150,7 +150,7 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/50 hover:text-white transition cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:text-white/50 dark:hover:text-white transition cursor-pointer"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -159,9 +159,9 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
 
             {/* Master Security Passcode */}
             <div className="glass-input-wrapper">
-              <label className="text-amber-300 flex items-center justify-between">
+              <label className="text-amber-700 dark:text-amber-300 flex items-center justify-between">
                 <span>Master Admin Passcode *</span>
-                <span className="text-[9px] text-amber-400 font-mono">REQUIRED</span>
+                <span className="text-[9px] text-amber-600 dark:text-amber-400 font-mono">REQUIRED</span>
               </label>
               <input
                 type="text"
@@ -169,7 +169,7 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
                 value={adminSecurityKey}
                 onChange={(e) => setAdminSecurityKey(e.target.value)}
                 placeholder="Enter ADMIN-9988-SECURE or 998877"
-                className="glass-input border-amber-400/50 text-amber-200 font-mono"
+                className="glass-input border-amber-400/50 text-amber-800 dark:text-amber-200 font-mono"
                 autoComplete="off"
                 disabled={lockoutTimer > 0}
               />
@@ -177,7 +177,7 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
           </div>
 
           {/* Keep Signed In & Forgot Password */}
-          <div className="flex items-center justify-between text-xs text-white/80 py-1">
+          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-white/80 py-1">
             <label className="flex items-center gap-2.5 cursor-pointer">
               <input 
                 type="checkbox" 
@@ -205,13 +205,13 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
 
           {/* Error & Lockout Display */}
           {(localError || error) && (
-            <p className="text-xs font-semibold text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20 backdrop-blur-md">
+            <p className="text-xs font-semibold text-rose-600 dark:text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20 backdrop-blur-md">
               {localError || error}
             </p>
           )}
 
           {lockoutTimer > 0 && (
-            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-black flex items-center justify-between">
+            <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-black flex items-center justify-between">
               <span>TERMINAL LOCKED</span>
               <span className="font-mono text-sm">{lockoutTimer}s</span>
             </div>
@@ -232,16 +232,16 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
 
           {/* Divider */}
           <div className="flex items-center gap-3 mt-4">
-            <div className="flex-grow border-t divider-line border-white/10"></div>
-            <span className="text-[10px] text-white/50 uppercase tracking-widest font-bold divider-text">Or continue with</span>
-            <div className="flex-grow border-t divider-line border-white/10"></div>
+            <div className="flex-grow border-t divider-line border-slate-200 dark:border-white/10"></div>
+            <span className="text-[10px] text-slate-500 dark:text-white/50 uppercase tracking-widest font-bold divider-text">Or continue with</span>
+            <div className="flex-grow border-t divider-line border-slate-200 dark:border-white/10"></div>
           </div>
 
           {/* Single OAuth Provider: Google Only */}
           <button
             type="button"
             onClick={handleGoogleSignIn}
-            className="w-full py-3 px-4 rounded-xl border border-white/15 bg-white/10 hover:bg-white/15 backdrop-blur-md text-white font-bold text-xs flex items-center justify-center gap-3 transition cursor-pointer shadow-sm hover:border-white/25 group"
+            className="oauth-btn w-full py-3 px-4 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-white/10 hover:bg-slate-50 dark:hover:bg-white/15 backdrop-blur-md text-slate-800 dark:text-white font-bold text-xs flex items-center justify-center gap-3 transition cursor-pointer shadow-sm group"
             title="Sign in with Google"
           >
             <svg className="w-4 h-4 shrink-0 group-hover:scale-105 transition" viewBox="0 0 24 24">

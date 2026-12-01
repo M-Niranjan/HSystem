@@ -31,8 +31,8 @@
   --font-handwriting: "Noteworthy", "Chalkboard SE", "Marker Felt", "Bradley Hand", cursive;
 
   /* Theme Tokens */
-  --color-medical-teal: #0f766e; /* teal-700 */
-  --color-medical-mint: #10b981; /* emerald-500 */
+  --color-medical-teal: var(--accent-700, #0f766e);
+  --color-medical-mint: var(--accent-500, #10b981);
   --breakpoint-xs: 380px;
 }
 
@@ -58,20 +58,35 @@
   scroll-behavior: smooth;
 
   /* Light Theme Color Tokens */
-  --bg-primary: #f8fafc;
-  --bg-secondary: #f1f5f9;
+  color-scheme: light;
+  --bg-primary: #ffffff;
+  --bg-secondary: #f8fafc;
   --bg-card: #ffffff;
   --bg-card-hover: #f8fafc;
-  --bg-input: #ffffff;
-  --text-primary: #0f172a;
+  --bg-input: #f8fafc;
+  --text-primary: #172033;
   --text-secondary: #334155;
   --text-muted: #64748b;
   --border-primary: #e2e8f0;
   --border-secondary: #cbd5e1;
+
+  /* Global Console Accent Tokens (Default: Emerald / Teal) */
+  --accent-400: #34d399;
+  --accent-500: #10b981;
+  --accent-600: #059669;
+  --accent-700: #0f766e;
+  --accent-glow: rgba(16, 185, 129, 0.32);
+  --accent-glow-strong: rgba(16, 185, 129, 0.5);
+  --accent-tint: rgba(16, 185, 129, 0.16);
 }
 
-.dark, body.black-theme {
+[data-theme="light"], .light-theme {
+  color-scheme: light;
+}
+
+.dark, [data-theme="dark"], body.black-theme {
   /* Dark & Black Theme Color Tokens */
+  color-scheme: dark;
   --bg-primary: #070b14;
   --bg-secondary: #0c1222;
   --bg-card: #0f172a;
@@ -196,10 +211,27 @@ pre {
   font-size: 0.6875rem;
 }
 
-/* Consistent Input, Button & Select Controls */
+/* Consistent Input, Button & Select Controls (Android & iOS Theme Sync) */
 button, input, select, textarea {
   font-family: var(--font-primary);
   -webkit-font-smoothing: antialiased;
+  color-scheme: inherit;
+}
+
+select option,
+select optgroup {
+  background-color: #ffffff;
+  color: #172033;
+}
+
+.dark select option,
+.dark select optgroup,
+[data-theme="dark"] select option,
+[data-theme="dark"] select optgroup,
+body.black-theme select option,
+body.black-theme select optgroup {
+  background-color: #0f172a;
+  color: #f8fafc;
 }
 
 /* Custom styles for animations & marquee scroll */
@@ -266,7 +298,7 @@ button, input, select, textarea {
     border-radius: 9999px;
   }
   body::-webkit-scrollbar-thumb:hover {
-    background: #10b981;
+    background: var(--accent-500, #10b981);
   }
   .dark body::-webkit-scrollbar-thumb,
   body.black-theme::-webkit-scrollbar-thumb {
@@ -311,12 +343,16 @@ button, input, select, textarea {
   bottom: 0;
   height: 100dvh;
   z-index: 1000;
+  overscroll-behavior: contain;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background-color: #ffffff;
-  color: #0f172a;
-  box-shadow: -10px 0 35px rgba(0, 0, 0, 0.08);
+  color: #172033;
+  box-shadow: -10px 0 35px rgba(15, 23, 42, 0.12);
 }
 
 .dark .mobile-menu-drawer,
+[data-theme="dark"] .mobile-menu-drawer,
 body.black-theme .mobile-menu-drawer {
   background-color: #090b14;
   color: #f8fafc;
@@ -369,8 +405,8 @@ body.black-theme .glass-panel {
 
 .theme-input:focus {
   outline: none;
-  border-color: #10b981;
-  box-shadow: 0 0 0 1px #10b981;
+  border-color: var(--accent-500, #10b981);
+  box-shadow: 0 0 0 1px var(--accent-500, #10b981);
 }
 
 .theme-text-muted {
@@ -391,4 +427,180 @@ body.black-theme .group.theme-card:hover {
   border-color: rgba(59, 130, 246, 0.4);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.85);
   transform: translateY(-2px);
+}
+
+/* =============================================================================
+   GLOBAL CONSOLE ACCENT THEMES (Overrides Tailwind v4 Brand Variables Project-Wide)
+   ============================================================================= */
+
+html[data-accent="cyan"] {
+  --accent-400: #22d3ee;
+  --accent-500: #06b6d4;
+  --accent-600: #0891b2;
+  --accent-700: #0e7490;
+  --accent-glow: rgba(6, 182, 212, 0.34);
+  --accent-glow-strong: rgba(6, 182, 212, 0.52);
+  --accent-tint: rgba(6, 182, 212, 0.16);
+
+  --color-emerald-50: oklch(98.4% 0.019 200.873);
+  --color-emerald-100: oklch(95.6% 0.045 203.388);
+  --color-emerald-200: oklch(91.7% 0.08 205.041);
+  --color-emerald-300: oklch(86.5% 0.127 207.078);
+  --color-emerald-400: oklch(78.9% 0.154 211.53);
+  --color-emerald-500: oklch(71.5% 0.143 215.221);
+  --color-emerald-600: oklch(60.9% 0.126 221.723);
+  --color-emerald-700: oklch(52% 0.105 223.128);
+  --color-emerald-800: oklch(45% 0.085 224.283);
+  --color-emerald-900: oklch(39.8% 0.07 227.392);
+  --color-emerald-950: oklch(30.2% 0.056 229.695);
+
+  --color-teal-50: oklch(97.7% 0.013 236.62);
+  --color-teal-100: oklch(95.1% 0.026 236.824);
+  --color-teal-200: oklch(90.1% 0.058 230.902);
+  --color-teal-300: oklch(82.8% 0.111 230.318);
+  --color-teal-400: oklch(74.6% 0.16 232.661);
+  --color-teal-500: oklch(68.5% 0.169 237.323);
+  --color-teal-600: oklch(58.8% 0.158 241.966);
+  --color-teal-700: oklch(50% 0.134 242.749);
+  --color-teal-800: oklch(44.3% 0.11 240.79);
+  --color-teal-900: oklch(39.1% 0.09 240.876);
+  --color-teal-950: oklch(29.3% 0.066 243.157);
+}
+
+html[data-accent="blue"] {
+  --accent-400: #60a5fa;
+  --accent-500: #3b82f6;
+  --accent-600: #2563eb;
+  --accent-700: #1d4ed8;
+  --accent-glow: rgba(59, 130, 246, 0.35);
+  --accent-glow-strong: rgba(59, 130, 246, 0.55);
+  --accent-tint: rgba(59, 130, 246, 0.16);
+
+  --color-emerald-50: oklch(97% 0.014 254.604);
+  --color-emerald-100: oklch(93.2% 0.032 255.585);
+  --color-emerald-200: oklch(88.2% 0.059 254.128);
+  --color-emerald-300: oklch(80.9% 0.105 251.813);
+  --color-emerald-400: oklch(70.7% 0.165 254.624);
+  --color-emerald-500: oklch(62.3% 0.214 259.815);
+  --color-emerald-600: oklch(54.6% 0.245 262.881);
+  --color-emerald-700: oklch(48.8% 0.243 264.376);
+  --color-emerald-800: oklch(42.4% 0.199 265.638);
+  --color-emerald-900: oklch(37.9% 0.146 265.522);
+  --color-emerald-950: oklch(28.2% 0.091 267.935);
+
+  --color-teal-50: oklch(97% 0.014 254.604);
+  --color-teal-100: oklch(93.2% 0.032 255.585);
+  --color-teal-200: oklch(88.2% 0.059 254.128);
+  --color-teal-300: oklch(80.9% 0.105 251.813);
+  --color-teal-400: oklch(70.7% 0.165 254.624);
+  --color-teal-500: oklch(62.3% 0.214 259.815);
+  --color-teal-600: oklch(54.6% 0.245 262.881);
+  --color-teal-700: oklch(48.8% 0.243 264.376);
+  --color-teal-800: oklch(42.4% 0.199 265.638);
+  --color-teal-900: oklch(37.9% 0.146 265.522);
+  --color-teal-950: oklch(28.2% 0.091 267.935);
+
+  --color-cyan-50: oklch(97.7% 0.013 236.62);
+  --color-cyan-100: oklch(95.1% 0.026 236.824);
+  --color-cyan-200: oklch(90.1% 0.058 230.902);
+  --color-cyan-300: oklch(82.8% 0.111 230.318);
+  --color-cyan-400: oklch(74.6% 0.16 232.661);
+  --color-cyan-500: oklch(68.5% 0.169 237.323);
+  --color-cyan-600: oklch(58.8% 0.158 241.966);
+  --color-cyan-700: oklch(50% 0.134 242.749);
+  --color-cyan-800: oklch(44.3% 0.11 240.79);
+  --color-cyan-900: oklch(39.1% 0.09 240.876);
+  --color-cyan-950: oklch(29.3% 0.066 243.157);
+}
+
+html[data-accent="indigo"] {
+  --accent-400: #818cf8;
+  --accent-500: #6366f1;
+  --accent-600: #4f46e5;
+  --accent-700: #4338ca;
+  --accent-glow: rgba(99, 102, 241, 0.35);
+  --accent-glow-strong: rgba(99, 102, 241, 0.55);
+  --accent-tint: rgba(99, 102, 241, 0.16);
+
+  --color-emerald-50: oklch(96.2% 0.018 272.314);
+  --color-emerald-100: oklch(93% 0.034 272.788);
+  --color-emerald-200: oklch(87% 0.065 274.039);
+  --color-emerald-300: oklch(78.5% 0.115 274.713);
+  --color-emerald-400: oklch(67.3% 0.182 276.935);
+  --color-emerald-500: oklch(58.5% 0.233 277.117);
+  --color-emerald-600: oklch(51.1% 0.262 276.966);
+  --color-emerald-700: oklch(45.7% 0.24 277.023);
+  --color-emerald-800: oklch(39.8% 0.195 277.366);
+  --color-emerald-900: oklch(35.9% 0.144 278.697);
+  --color-emerald-950: oklch(25.7% 0.09 281.288);
+
+  --color-teal-50: oklch(96.9% 0.016 293.756);
+  --color-teal-100: oklch(94.3% 0.029 294.588);
+  --color-teal-200: oklch(89.4% 0.057 293.283);
+  --color-teal-300: oklch(81.1% 0.111 293.571);
+  --color-teal-400: oklch(70.2% 0.183 293.541);
+  --color-teal-500: oklch(60.6% 0.25 292.717);
+  --color-teal-600: oklch(54.1% 0.281 293.009);
+  --color-teal-700: oklch(49.1% 0.27 292.581);
+  --color-teal-800: oklch(43.2% 0.232 292.759);
+  --color-teal-900: oklch(38% 0.189 293.745);
+  --color-teal-950: oklch(28.3% 0.141 291.089);
+
+  --color-cyan-50: oklch(96.9% 0.016 293.756);
+  --color-cyan-100: oklch(94.3% 0.029 294.588);
+  --color-cyan-200: oklch(89.4% 0.057 293.283);
+  --color-cyan-300: oklch(81.1% 0.111 293.571);
+  --color-cyan-400: oklch(70.2% 0.183 293.541);
+  --color-cyan-500: oklch(60.6% 0.25 292.717);
+  --color-cyan-600: oklch(54.1% 0.281 293.009);
+  --color-cyan-700: oklch(49.1% 0.27 292.581);
+  --color-cyan-800: oklch(43.2% 0.232 292.759);
+  --color-cyan-900: oklch(38% 0.189 293.745);
+  --color-cyan-950: oklch(28.3% 0.141 291.089);
+}
+
+html[data-accent="rose"] {
+  --accent-400: #fb7185;
+  --accent-500: #f43f5e;
+  --accent-600: #e11d48;
+  --accent-700: #be123c;
+  --accent-glow: rgba(244, 63, 94, 0.36);
+  --accent-glow-strong: rgba(244, 63, 94, 0.56);
+  --accent-tint: rgba(244, 63, 94, 0.16);
+
+  --color-emerald-50: oklch(96.9% 0.015 12.422);
+  --color-emerald-100: oklch(94.1% 0.03 12.58);
+  --color-emerald-200: oklch(89.2% 0.058 10.001);
+  --color-emerald-300: oklch(81% 0.117 11.638);
+  --color-emerald-400: oklch(71.2% 0.194 13.428);
+  --color-emerald-500: oklch(64.5% 0.246 16.439);
+  --color-emerald-600: oklch(58.6% 0.253 17.585);
+  --color-emerald-700: oklch(51.4% 0.222 16.935);
+  --color-emerald-800: oklch(45.5% 0.188 13.697);
+  --color-emerald-900: oklch(41% 0.159 10.272);
+  --color-emerald-950: oklch(27.1% 0.105 12.094);
+
+  --color-teal-50: oklch(97.1% 0.013 17.38);
+  --color-teal-100: oklch(93.6% 0.032 17.717);
+  --color-teal-200: oklch(88.5% 0.062 18.334);
+  --color-teal-300: oklch(80.8% 0.114 19.571);
+  --color-teal-400: oklch(70.4% 0.191 22.216);
+  --color-teal-500: oklch(63.7% 0.237 25.331);
+  --color-teal-600: oklch(57.7% 0.245 27.325);
+  --color-teal-700: oklch(50.5% 0.213 27.518);
+  --color-teal-800: oklch(44.4% 0.177 26.899);
+  --color-teal-900: oklch(39.6% 0.141 25.723);
+  --color-teal-950: oklch(25.8% 0.092 26.042);
+
+  --color-cyan-50: oklch(96.9% 0.015 12.422);
+  --color-cyan-100: oklch(94.1% 0.03 12.58);
+  --color-cyan-200: oklch(89.2% 0.058 10.001);
+  --color-cyan-300: oklch(81% 0.117 11.638);
+  --color-cyan-400: oklch(71.2% 0.194 13.428);
+  --color-cyan-500: oklch(64.5% 0.246 16.439);
+  --color-cyan-600: oklch(58.6% 0.253 17.585);
+  --color-cyan-700: oklch(51.4% 0.222 16.935);
+  --color-cyan-800: oklch(45.5% 0.188 13.697);
+  --color-cyan-900: oklch(41% 0.159 10.272);
+  --color-cyan-950: oklch(27.1% 0.105 12.094);
 }

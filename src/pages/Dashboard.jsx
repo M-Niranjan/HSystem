@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
-import Footer from '../components/Footer';
 import AdminDashboard from './Dashboards/AdminDashboard';
 import DoctorDashboard from './Dashboards/DoctorDashboard';
 import PatientDashboard from './Dashboards/PatientDashboard';
@@ -68,9 +67,6 @@ export default function Dashboard() {
         <main className="p-3.5 sm:p-6 lg:p-8 flex-grow pb-8">
           {renderDashboardView()}
         </main>
-
-        {/* Footer inside Console Layout */}
-        <Footer />
       </div>
     </div>
   );

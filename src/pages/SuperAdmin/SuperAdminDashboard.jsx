@@ -26,7 +26,9 @@ import {
   TrendingUp,
   MapPin,
   Mail,
-  Phone
+  Phone,
+  AlertTriangle as AlertIcon,
+  Loader2
 } from 'lucide-react';
 import { 
   fetchPlatformDashboardThunk, 
@@ -38,12 +40,13 @@ import {
   setFilterStatus,
   setSearchTerm
 } from '../../store/slices/platformSlice';
-import { logout } from '../../store/slices/authSlice';
+import { logout, superAdminLoginThunk } from '../../store/slices/authSlice';
 import { setView } from '../../store/slices/medicareSlice';
+import '../Login.css';
 
 export default function SuperAdminDashboard() {
   const dispatch = useDispatch();
-  const { user, role } = useSelector(state => state.auth);
+  const { user, role, isAuthenticated, loading: authLoading, error: authError } = useSelector(state => state.auth);
   const { 
     dashboardStats, 
     hospitals, 
@@ -60,10 +63,128 @@ export default function SuperAdminDashboard() {
   const [planModalHospital, setPlanModalHospital] = useState(null);
   const [newPlan, setNewPlan] = useState('PROFESSIONAL');
 
+  // In-page Super Admin Login states when not authenticated as platform_super_admin
+  const [saEmail, setSaEmail] = useState('');
+  const [saPassword, setSaPassword] = useState('');
+  const [saLocalError, setSaLocalError] = useState(null);
+
+  const isSuperAdmin = isAuthenticated && (role || '').toLowerCase() === 'platform_super_admin';
+
   useEffect(() => {
-    dispatch(fetchPlatformDashboardThunk());
-    dispatch(fetchPlatformHospitalsThunk());
-  }, [dispatch]);
+    if (isSuperAdmin) {
+      dispatch(fetchPlatformDashboardThunk());
+      dispatch(fetchPlatformHospitalsThunk());
+    }
+  }, [dispatch, isSuperAdmin]);
+
+  const handleSuperAdminSubmit = async (e) => {
+    e.preventDefault();
+    setSaLocalError(null);
+    if (!saEmail || !saPassword) {
+      setSaLocalError('Please provide both administrator email and master access key.');
+      return;
+    }
+    try {
+      await dispatch(superAdminLoginThunk({ email: saEmail, password: saPassword })).unwrap();
+    } catch (err) {
+      setSaLocalError(err || 'Super Admin authentication failed. Invalid master credentials.');
+    }
+  };
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="login-page-bg relative min-h-[calc(100vh-64px)] w-full flex items-center justify-center p-4">
+        <div className="glass-perspective-container max-w-md w-full animate-blur-clear relative z-10">
+          <form onSubmit={handleSuperAdminSubmit} className="crystal-card p-8 sm:p-10 text-left space-y-5">
+            <div className="text-center space-y-3">
+              <div className="w-14 h-14 rounded-2xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 mx-auto flex items-center justify-center">
+                <Shield className="w-7 h-7" />
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                Platform Super Admin
+              </h2>
+              <p className="text-[11px] text-slate-600 dark:text-white/70 leading-relaxed max-w-xs mx-auto">
+                SaaS Platform Root Control, Tenant Governance &amp; Multi-Hospital Approvals
+              </p>
+            </div>
+
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-xs">
+              <AlertIcon className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+              <p className="leading-relaxed">
+                Restricted zone. Authorizes cross-tenant approvals, hospital suspensions, and platform subscriptions.
+              </p>
+            </div>
+
+            {(saLocalError || authError) && (
+              <p className="text-xs font-semibold text-rose-600 dark:text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20">
+                {saLocalError || authError}
+              </p>
+            )}
+
+            <div className="space-y-4">
+              <div className="glass-input-wrapper">
+                <label>Super Admin Email</label>
+                <input
+                  type="email"
+                  required
+                  value={saEmail}
+                  onChange={(e) => setSaEmail(e.target.value)}
+                  placeholder="superadmin@medicare.com"
+                  className="glass-input"
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="glass-input-wrapper">
+                <label>Master Access Key</label>
+                <input
+                  type="password"
+                  required
+                  value={saPassword}
+                  onChange={(e) => setSaPassword(e.target.value)}
+                  placeholder="••••••••••••"
+                  className="glass-input"
+                  autoComplete="new-password"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="haptic-glow-btn flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {authLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>AUTHENTICATING ROOT CONSOLE...</span>
+                </>
+              ) : (
+                <>
+                  <Shield className="w-4 h-4" />
+                  <span>AUTHENTICATE ROOT CONSOLE</span>
+                </>
+              )}
+            </button>
+
+            <div className="pt-3 border-t border-slate-200 dark:border-white/10 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setSaEmail('superadmin@medicare.com');
+                  setSaPassword('SuperAdmin@2026!');
+                  setSaLocalError(null);
+                }}
+                className="text-xs text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-semibold underline underline-offset-2 transition cursor-pointer"
+              >
+                Fill Root Admin Credentials
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   const handleRefresh = () => {
     dispatch(fetchPlatformDashboardThunk());

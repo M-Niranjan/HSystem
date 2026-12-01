@@ -8,6 +8,8 @@ import {
   ChevronRight, Sparkles, MapPin, Phone
 } from 'lucide-react';
 import { setView, setPatientDashboardTab } from '../store/slices/medicareSlice';
+import HospitalSettingsModal from './HospitalSettingsModal';
+import HospitalSelector from './HospitalSelector';
 
 export default function Footer({ className = '', theme, setTheme }) {
   const dispatch = useDispatch();
@@ -16,6 +18,7 @@ export default function Footer({ className = '', theme, setTheme }) {
 
   // Active functional modal states
   const [activeModal, setActiveModal] = useState(null); // 'privacy' | 'terms' | 'support' | 'contact' | 'notifications' | 'settings' | null
+  const [isBranchOpen, setIsBranchOpen] = useState(false);
   const [localTheme, setLocalTheme] = useState(() => localStorage.getItem('sh_theme') || 'dark');
   const activeTheme = theme || localTheme;
 
@@ -941,73 +944,27 @@ export default function Footer({ className = '', theme, setTheme }) {
         </div>
       )}
 
-      {/* 6. Settings Modal */}
-      {activeModal === 'settings' && (
-        <div className="fixed inset-0 z-[1100] flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-md animate-in fade-in duration-200">
-          <div 
-            className="w-full max-w-md max-h-[85vh] overflow-y-auto hide-scrollbar rounded-3xl bg-white dark:bg-[#0a0f1d] border border-slate-200 dark:border-white/10 p-5 sm:p-6 shadow-2xl text-left space-y-4"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold">
-                  <Settings className="w-4.5 h-4.5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">System Settings</h3>
-                  <p className="text-[11px] text-slate-500">Interface preferences and system status</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setActiveModal(null)} 
-                className="p-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-white transition cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {/* 6. Hospital Settings & Preferences Modal */}
+      <HospitalSettingsModal
+        isOpen={activeModal === 'settings'}
+        onClose={() => setActiveModal(null)}
+        theme={activeTheme}
+        setTheme={(next) => {
+          if (setTheme) {
+            setTheme(next);
+          } else {
+            handleToggleTheme();
+          }
+        }}
+        onOpenBranchSelector={() => setIsBranchOpen(true)}
+      />
 
-            <div className="space-y-3 text-xs">
-              {/* Theme Preference */}
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div>
-                  <p className="font-bold text-slate-900 dark:text-white">Appearance Theme</p>
-                  <p className="text-[10px] text-slate-400">Current mode: {activeTheme === 'dark' || activeTheme === 'black' ? 'Dark Mode' : 'Light Mode'}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleToggleTheme}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-800 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-700 transition cursor-pointer"
-                >
-                  Switch to {activeTheme === 'dark' || activeTheme === 'black' ? 'Light' : 'Dark'}
-                </button>
-              </div>
-
-              {/* Active Hospital */}
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
-                <p className="font-bold text-slate-900 dark:text-white">Active Hospital Facility</p>
-                <p className="text-emerald-600 dark:text-emerald-400 font-semibold">{selectedHospital?.name || 'MediCare+ Central Hospital'}</p>
-                <p className="text-[10px] text-slate-400">Hospital Code: {selectedHospital?.hospitalCode || 'MED-001'}</p>
-              </div>
-
-              {/* Version & Sync */}
-              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-[11px]">
-                <span className="text-slate-400">Client Build Version:</span>
-                <span className="font-mono font-bold text-slate-700 dark:text-slate-300">v1.2.0-LTS</span>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setActiveModal(null)}
-                className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-bold text-xs transition cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Hospital Branch Selector triggered from Footer Settings */}
+      <HospitalSelector
+        isOpen={isBranchOpen}
+        onClose={() => setIsBranchOpen(false)}
+        hideTrigger
+      />
 
     </footer>
   );

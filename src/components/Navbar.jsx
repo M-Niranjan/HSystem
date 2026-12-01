@@ -5,7 +5,7 @@ import { logout, loginUserThunk } from '../store/slices/authSlice';
 import { setPatientDashboardTab } from '../store/slices/medicareSlice';
 import ClerkModal from './ClerkModal';
 import HospitalSelector from './HospitalSelector';
-import SuperAdminLoginModal from './SuperAdminLoginModal';
+import HospitalSettingsModal from './HospitalSettingsModal';
 import { 
   Menu, 
   X, 
@@ -52,13 +52,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
   const { selectedHospital } = useSelector(state => state.medicare || {});
 
   const [isClerkOpen, setIsClerkOpen] = useState(false);
-  const [isSuperAdminOpen, setIsSuperAdminOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isBranchSelectorOpen, setIsBranchSelectorOpen] = useState(false);
   const [activeInfoModal, setActiveInfoModal] = useState(null); // 'about' | 'support' | 'contact' | 'settings' | 'notifications' | null
   const [mobileTab, setMobileTab] = useState(isAuthenticated ? 'my-role' : 'patients'); // 'my-role' | 'patients' | 'portals'
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isPortalsOpen, setIsPortalsOpen] = useState(false);
+  const [isMobilePortalsOpen, setIsMobilePortalsOpen] = useState(false);
 
   // Biometric / Fingerprint Access State for Menu Bar
   const isBiometricSupported = typeof window !== 'undefined' && 
@@ -145,18 +145,22 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Handle Escape key to close mobile menu
+  // Handle Escape key to close mobile menu and clinical portals popup
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        setIsMobileMenuOpen(false);
+        if (isMobilePortalsOpen) {
+          setIsMobilePortalsOpen(false);
+        } else {
+          setIsMobileMenuOpen(false);
+        }
       }
     };
-    if (isMobileMenuOpen) {
+    if (isMobileMenuOpen || isMobilePortalsOpen) {
       window.addEventListener('keydown', handleKeyDown);
     }
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isMobileMenuOpen]);
+  }, [isMobileMenuOpen, isMobilePortalsOpen]);
 
   // Lock background body scroll when mobile drawer is open, then restore on close
   useEffect(() => {
@@ -173,6 +177,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     setCurrentView(view);
     setIsMobileMenuOpen(false);
     setIsPortalsOpen(false);
+    setIsMobilePortalsOpen(false);
     setIsProfileDropdownOpen(false);
 
     try {
@@ -404,11 +409,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                         type="button"
                         onClick={() => {
                           setIsPortalsOpen(false);
-                          if (normRole === 'platform_super_admin') {
-                            handleNavClick('super-admin-dashboard');
-                          } else {
-                            setIsSuperAdminOpen(true);
-                          }
+                          handleNavClick('super-admin-dashboard');
                         }}
                         className="flex items-center gap-3 w-full p-2.5 rounded-xl hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition text-left cursor-pointer group"
                       >
@@ -778,68 +779,20 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             </div>
           </button>
 
-          {/* 6. Clinical Portals (Collapsible) */}
-          <div className="w-full">
-            <button
-              type="button"
-              onClick={() => setIsPortalsOpen(!isPortalsOpen)}
-              className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-            >
-              <div className="flex items-center gap-4 min-w-0">
-                <Shield className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
-                <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                  Clinical Portals
-                </span>
-              </div>
-              <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${isPortalsOpen ? 'rotate-180 text-cyan-600 dark:text-cyan-400' : ''}`} />
-            </button>
-            {isPortalsOpen && (
-              <div className="pl-14 pr-5 py-2 space-y-2 bg-slate-50 dark:bg-white/[0.02] border-y border-slate-200 dark:border-white/5 animate-in fade-in">
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('doctor-dashboard')}
-                  className="block w-full text-left py-1 text-xs text-slate-600 dark:text-slate-300 hover:text-cyan-600 dark:hover:text-cyan-400 transition"
-                >
-                  • Doctor Desk (OPD &amp; Rx)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('staff-dashboard')}
-                  className="block w-full text-left py-1 text-xs text-slate-600 dark:text-slate-300 hover:text-cyan-600 dark:hover:text-cyan-400 transition"
-                >
-                  • Staff Care Team (Intake &amp; Beds)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('admin-panel')}
-                  className="block w-full text-left py-1 text-xs text-slate-600 dark:text-slate-300 hover:text-cyan-600 dark:hover:text-cyan-400 transition"
-                >
-                  • Hospital Admin Console
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleNavClick('hospital-registration')}
-                  className="block w-full text-left py-1 text-xs text-slate-600 dark:text-slate-300 hover:text-cyan-600 dark:hover:text-cyan-400 transition"
-                >
-                  • Register Hospital (SaaS)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    if (normRole === 'platform_super_admin') {
-                      handleNavClick('super-admin-dashboard');
-                    } else {
-                      setIsSuperAdminOpen(true);
-                    }
-                  }}
-                  className="block w-full text-left py-1 text-xs text-indigo-600 dark:text-indigo-300 hover:text-indigo-700 dark:hover:text-indigo-200 transition"
-                >
-                  • Super Admin Root
-                </button>
-              </div>
-            )}
-          </div>
+          {/* 6. Clinical Portals (Opens Apple Glassmorphism Popup Modal) */}
+          <button
+            type="button"
+            onClick={() => setIsMobilePortalsOpen(true)}
+            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <Shield className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
+              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
+                Clinical Portals
+              </span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
+          </button>
 
           {/* 7. Appointments */}
           <button
@@ -1131,14 +1084,165 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
         hideTrigger 
       />
 
+      {/* Apple Glassmorphism Clinical Portals Popup Modal (Portaled to document.body) */}
+      {isMobilePortalsOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[11000] flex items-center justify-center bg-black/40 dark:bg-slate-950/75 backdrop-blur-2xl p-3.5 sm:p-5 overflow-y-auto animate-in fade-in duration-200"
+          onClick={() => setIsMobilePortalsOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Clinical Portals"
+        >
+          <div
+            className="relative w-full max-w-md rounded-[28px] bg-white/88 dark:bg-[#0c1222]/85 backdrop-blur-2xl border border-white/80 dark:border-white/15 text-[#172033] dark:text-white shadow-[0_25px_70px_rgba(15,23,42,0.18),inset_0_1px_1px_rgba(255,255,255,0.95)] dark:shadow-[0_28px_80px_rgba(0,0,0,0.8),inset_0_1px_1px_rgba(255,255,255,0.14)] overflow-hidden max-h-[88vh] flex flex-col my-auto animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Ambient Apple Glow Accent */}
+            <div className="pointer-events-none absolute -top-20 -right-20 w-48 h-48 rounded-full bg-cyan-400/20 dark:bg-cyan-500/15 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-20 -left-20 w-48 h-48 rounded-full bg-emerald-400/20 dark:bg-emerald-500/15 blur-3xl" />
+
+            {/* Modal Header */}
+            <div className="relative flex items-center justify-between px-5 py-4 border-b border-slate-200/70 dark:border-white/10 bg-white/50 dark:bg-white/[0.02] shrink-0">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500 to-emerald-600 text-white shrink-0 shadow-lg shadow-cyan-500/25 border border-white/30">
+                  <Shield className="w-5 h-5" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-heading font-black tracking-tight text-[#172033] dark:text-white text-base sm:text-lg leading-tight truncate">
+                      Clinical Portals
+                    </h3>
+                    <span className="text-[9px] font-black uppercase tracking-wider text-cyan-700 dark:text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 px-2 py-0.5 rounded-full shrink-0">
+                      Access
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
+                    Authorized Doctor, Staff &amp; Hospital Consoles
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsMobilePortalsOpen(false)}
+                className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100/80 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/80 dark:hover:bg-white/20 transition cursor-pointer shrink-0 ml-2"
+                aria-label="Close Clinical Portals"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Glass Bento Portal Cards */}
+            <div
+              className="relative p-4 space-y-2.5 overflow-y-auto hide-scrollbar"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            >
+              {[
+                {
+                  id: 'doctor-dashboard',
+                  title: 'Doctor Desk',
+                  subtitle: 'OPD schedule, consultations & Rx',
+                  icon: Stethoscope,
+                  gradient: 'from-emerald-400 to-teal-600 shadow-emerald-500/25',
+                  hoverBorder: 'hover:border-emerald-400/60 dark:hover:border-emerald-400/40',
+                  accentText: 'group-hover:text-emerald-600 dark:group-hover:text-emerald-400'
+                },
+                {
+                  id: 'staff-dashboard',
+                  title: 'Staff Care Team',
+                  subtitle: 'Nurse intake, ward beds, lab & pharmacy',
+                  icon: Users,
+                  gradient: 'from-teal-400 to-cyan-600 shadow-teal-500/25',
+                  hoverBorder: 'hover:border-teal-400/60 dark:hover:border-teal-400/40',
+                  accentText: 'group-hover:text-teal-600 dark:group-hover:text-teal-400'
+                },
+                {
+                  id: 'admin-panel',
+                  title: 'Hospital Admin Console',
+                  subtitle: 'Staff onboarding & hospital metrics',
+                  icon: ShieldCheck,
+                  gradient: 'from-sky-400 to-blue-600 shadow-blue-500/25',
+                  hoverBorder: 'hover:border-sky-400/60 dark:hover:border-sky-400/40',
+                  accentText: 'group-hover:text-sky-600 dark:group-hover:text-sky-400'
+                },
+                {
+                  id: 'hospital-registration',
+                  title: 'Register Hospital (SaaS)',
+                  subtitle: 'Enroll a new hospital campus on cloud',
+                  icon: Building2,
+                  gradient: 'from-cyan-400 to-sky-600 shadow-cyan-500/25',
+                  hoverBorder: 'hover:border-cyan-400/60 dark:hover:border-cyan-400/40',
+                  accentText: 'group-hover:text-cyan-600 dark:group-hover:text-cyan-400'
+                },
+                {
+                  id: 'super-admin-dashboard',
+                  title: 'Super Admin Root',
+                  subtitle: 'Platform governance & tenant approvals',
+                  icon: KeyRound,
+                  gradient: 'from-indigo-400 to-violet-600 shadow-indigo-500/25',
+                  hoverBorder: 'hover:border-indigo-400/60 dark:hover:border-indigo-400/40',
+                  accentText: 'group-hover:text-indigo-600 dark:group-hover:text-indigo-400'
+                }
+              ].map((portal) => {
+                const Icon = portal.icon;
+                const isActiveView = currentView === portal.id;
+                return (
+                  <button
+                    key={portal.id}
+                    type="button"
+                    onClick={() => handleNavClick(portal.id)}
+                    className={`group w-full flex items-center justify-between gap-3.5 p-3 rounded-2xl border backdrop-blur-xl text-left transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99] ${
+                      isActiveView
+                        ? 'bg-emerald-50/85 dark:bg-emerald-500/15 border-emerald-400/70 dark:border-emerald-500/40 shadow-sm'
+                        : `bg-white/75 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/10 ${portal.hoverBorder} hover:bg-white dark:hover:bg-white/[0.08] hover:shadow-md`
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${portal.gradient} text-white shrink-0 shadow-md ring-1 ring-white/25 group-hover:scale-105 transition-transform`}>
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className={`font-bold text-xs sm:text-sm text-[#172033] dark:text-white leading-tight truncate transition-colors ${portal.accentText}`}>
+                          {portal.title}
+                        </div>
+                        <div className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
+                          {portal.subtitle}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-center w-7 h-7 rounded-full bg-slate-100/80 dark:bg-white/[0.06] text-slate-400 group-hover:translate-x-0.5 transition shrink-0">
+                      <ChevronRight className={`w-4 h-4 ${portal.accentText}`} />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Subtle Glass Footer */}
+            <div className="relative px-5 py-3 border-t border-slate-200/70 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] flex items-center justify-between text-[11px] text-[#64748B] dark:text-slate-400 shrink-0">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Lock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                Role-Protected Consoles
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsMobilePortalsOpen(false)}
+                className="font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
       {/* Clerk Auth Modal */}
       <ClerkModal isOpen={isClerkOpen} onClose={() => setIsClerkOpen(false)} />
 
-      {/* Super Admin Root Login Modal */}
-      <SuperAdminLoginModal isOpen={isSuperAdminOpen} onClose={() => setIsSuperAdminOpen(false)} />
-
-      {/* Interactive Information & Settings Modals (Portaled to document.body) */}
-      {activeInfoModal && typeof document !== 'undefined' && createPortal(
+      {/* Interactive Information Modals (Portaled to document.body) */}
+      {activeInfoModal && activeInfoModal !== 'settings' && typeof document !== 'undefined' && createPortal(
         <div 
           className="fixed inset-0 z-[11000] flex items-center justify-center bg-black/40 dark:bg-slate-950/75 backdrop-blur-md p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
           onClick={() => setActiveInfoModal(null)}
@@ -1198,7 +1302,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl border border-cyan-500/30 bg-cyan-500/5 flex items-start gap-3">
-                    <FlaskConical className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5" />
+                    <FlaskConical className="w-4 h-4 text-cyan-600 dark:text-cyan-400 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-bold text-slate-900 dark:text-white text-xs">Diagnostic Lab Records</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
@@ -1207,7 +1311,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] flex items-start gap-3">
-                    <PhoneCall className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                    <PhoneCall className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-bold text-slate-900 dark:text-white text-xs">24/7 Emergency Triage Network</p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
@@ -1218,81 +1322,22 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                 </div>
               )}
 
-              {/* 2. Settings Body */}
-              {activeInfoModal === 'settings' && (
-                <div className="space-y-4">
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-xs text-slate-900 dark:text-white">Theme Mode</p>
-                      <p className="text-[11px] text-slate-400">Toggle dark or light theme interface</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setTheme(theme === 'dark' || theme === 'black' ? 'light' : 'dark')}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-white/20 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
-                    >
-                      {theme === 'dark' || theme === 'black' ? 'Switch to Light' : 'Switch to Dark'}
-                    </button>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-xs text-slate-900 dark:text-white">App Lock / Fingerprint</p>
-                      <p className="text-[11px] text-slate-400">
-                        {isBiometricSupported ? 'Biometric biometric security' : 'Unsupported on this device'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleToggleBiometrics}
-                      className={`relative inline-flex h-5.5 w-10 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                        isBiometricEnabled ? 'bg-cyan-500' : 'bg-slate-300 dark:bg-slate-700'
-                      }`}
-                    >
-                      <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
-                        isBiometricEnabled ? 'translate-x-5' : 'translate-x-1'
-                      }`} />
-                    </button>
-                  </div>
-
-                  <div className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-xs text-slate-900 dark:text-white">Data Cache &amp; Storage</p>
-                      <p className="text-[11px] text-slate-400">Clear offline local storage cache</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        try {
-                          localStorage.removeItem('medicare_biometrics_enabled');
-                        } catch {}
-                        setBiometricStatus('Cache reset');
-                        setTimeout(() => setBiometricStatus(''), 2000);
-                      }}
-                      className="px-3 py-1.5 rounded-lg border border-rose-500/30 text-rose-500 text-xs font-bold hover:bg-rose-500/10 cursor-pointer"
-                    >
-                      Reset
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* 3. Help & Support Body */}
+              {/* 2. Support Body */}
               {activeInfoModal === 'support' && (
                 <div className="space-y-3">
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] flex items-center gap-3">
-                    <Mail className="w-5 h-5 text-emerald-500 shrink-0" />
+                    <Mail className="w-5 h-5 text-emerald-600 dark:text-emerald-500 shrink-0" />
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Technical Support Email:</span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase block">Technical Support Email:</span>
                       <a href="mailto:support@medicareplus.health" className="font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
                         support@medicareplus.health
                       </a>
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] flex items-center gap-3">
-                    <PhoneCall className="w-5 h-5 text-cyan-400 shrink-0" />
+                    <PhoneCall className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0" />
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Hospital Helpline (Toll-Free):</span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase block">Hospital Helpline (Toll-Free):</span>
                       <a href="tel:1800-452-9000" className="font-mono font-bold text-slate-900 dark:text-white hover:underline">
                         1800-452-9000 (24/7 Desk)
                       </a>
@@ -1355,6 +1400,18 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
         </div>,
         document.body
       )}
+
+      {/* Unified Multi-Color Hospital Preferences & Security Settings Modal */}
+      <HospitalSettingsModal
+        isOpen={activeInfoModal === 'settings'}
+        onClose={() => setActiveInfoModal(null)}
+        theme={theme}
+        setTheme={setTheme}
+        onOpenBranchSelector={() => setIsBranchSelectorOpen(true)}
+        isBiometricSupported={isBiometricSupported}
+        isBiometricEnabled={isBiometricEnabled}
+        onToggleBiometrics={handleToggleBiometrics}
+      />
     </>
   );
 }
