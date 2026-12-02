@@ -20,6 +20,7 @@ import Register from './pages/Register';
 import './App.css';
 import { setView } from './store/slices/medicareSlice';
 import { handleRedirectResultThunk } from './store/slices/authSlice';
+import { syncGlobalModalScrollLock } from './utils/scrollLock';
 
 function AppContent() {
   const dispatch = useDispatch();
@@ -140,6 +141,45 @@ function AppContent() {
       // Safe fallback in private/restricted browsers
     }
   }, [theme]);
+
+  // Apply saved Console Accent Color theme on initial load
+  useEffect(() => {
+    try {
+      const savedAccent = localStorage.getItem('medicare_accent_color') || 'emerald';
+      document.documentElement.setAttribute('data-accent', savedAccent);
+    } catch {
+      document.documentElement.setAttribute('data-accent', 'emerald');
+    }
+  }, []);
+
+  // Freeze background document scrolling whenever any popup/modal/drawer is open
+  useEffect(() => {
+    if (typeof document === 'undefined' || !document.body) return undefined;
+    let rafId = null;
+    const scheduleSync = () => {
+      syncGlobalModalScrollLock();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        syncGlobalModalScrollLock();
+      });
+    };
+
+    scheduleSync();
+    const observer = new MutationObserver(scheduleSync);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'aria-hidden', 'aria-modal']
+    });
+
+    return () => {
+      observer.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+      document.documentElement.classList.remove('modal-scroll-locked');
+      document.body.classList.remove('modal-scroll-locked');
+    };
+  }, []);
 
   // Render active panel/page with Role-Based Access Control (RBAC) Protection
   const renderActiveView = () => {
@@ -271,8 +311,30 @@ function AppContent() {
 
   const showLiquidDock = !isAuthScreen;
 
+  // Lock page viewport scrolling on Login / Register / Staff Auth terminals so login stays fixed
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    if (isAuthScreen) {
+      document.documentElement.classList.add('auth-viewport-locked');
+      document.body.classList.add('auth-viewport-locked');
+    } else {
+      document.documentElement.classList.remove('auth-viewport-locked');
+      document.body.classList.remove('auth-viewport-locked');
+    }
+    return () => {
+      document.documentElement.classList.remove('auth-viewport-locked');
+      document.body.classList.remove('auth-viewport-locked');
+    };
+  }, [isAuthScreen]);
+
   return (
-    <div className={`min-h-screen flex flex-col justify-between bg-transparent ${currentView === 'doctor-dashboard' ? 'lg:h-screen lg:max-h-screen lg:overflow-hidden' : ''}`}>
+    <div
+      className={`flex flex-col bg-transparent ${
+        isAuthScreen
+          ? 'h-[100dvh] max-h-[100dvh] overflow-hidden'
+          : `min-h-screen justify-between ${currentView === 'doctor-dashboard' ? 'lg:h-screen lg:max-h-screen lg:overflow-hidden' : ''}`
+      }`}
+    >
       {/* Dynamic Top Navbar */}
       <Navbar 
         currentView={currentView} 
@@ -282,10 +344,14 @@ function AppContent() {
       />
 
       {/* Main Content Area */}
-      <main className={`flex-grow flex flex-col justify-between ${
-        currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''
-      } ${showLiquidDock ? 'pb-24 lg:pb-0' : ''}`}>
-        <div className="flex-grow">
+      <main
+        className={`flex-1 min-h-0 flex flex-col ${
+          isAuthScreen
+            ? 'overflow-hidden'
+            : `justify-between ${currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''} ${showLiquidDock ? 'pb-24 lg:pb-0' : ''}`
+        }`}
+      >
+        <div className={isAuthScreen ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-grow'}>
           {renderActiveView()}
         </div>
 

@@ -20,6 +20,26 @@ import User from '../models/User.js';
 import { DoctorProfile, Service, MedicareAppointment } from '../models/MedicareEntities.js';
 import { tenantScope } from '../middleware/tenantMiddleware.js';
 import SubscriptionPlan, { DEFAULT_PLANS } from '../models/SubscriptionPlan.js';
+import {
+  getStaff,
+  getPatientDashboard,
+  checkInPatient,
+  updateMedicineStock,
+  uploadLabResult,
+  updateAmbulanceStatus
+} from '../controllers/apiController.js';
+import {
+  getDoctors,
+  getServices,
+  updateDoctorSchedule,
+  bookMedicareAppointment,
+  updateAppointmentStatus
+} from '../controllers/medicareController.js';
+import {
+  getHospitalMessages,
+  markHospitalMessageRead
+} from '../controllers/messageController.js';
+import { sandboxDB } from '../controllers/apiController.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'medicare_saas_super_secret_jwt_key_2025_prod_safe';
 
@@ -213,6 +233,101 @@ async function runTenantIsolationSuite() {
   }
   assert(!authorizeSuperAdmin({ user: staffAttemptingSuperAdmin }), 'Staff/Doctor cannot access Super Admin endpoints');
   assert(authorizeSuperAdmin({ user: { role: 'PLATFORM_SUPER_ADMIN' } }), 'Super Admin access granted strictly to PLATFORM_SUPER_ADMIN');
+
+  // --- UNIT TEST 11: Live Middleware & Controller Cross-Hospital Isolation ---
+  console.log('\n👉 TEST 11: Live Controller & Middleware Cross-Tenant Boundary Guards');
+  const makeMockRes = () => {
+    const res = { statusCode: 200, data: null };
+    res.status = (code) => { res.statusCode = code; return res; };
+    res.json = (payload) => { res.data = payload; return res; };
+    return res;
+  };
+
+  // 11.1 Real tenantScope ignores spoofed x-hospital-id header for Hospital B staff
+  const spoofReq = {
+    user: { id: 'usr_doc_sunita', role: 'DOCTOR', hospitalId: 'hosp_cch_2' },
+    headers: { 'x-hospital-id': 'hosp_default_1' },
+    query: { hospitalId: 'hosp_default_1' }
+  };
+  let spoofNext = false;
+  await tenantScope(spoofReq, makeMockRes(), () => { spoofNext = true; });
+  assert(spoofNext && spoofReq.hospitalId === 'hosp_cch_2', 'tenantScope locks Hospital B doctor strictly to hosp_cch_2 despite spoofed header/query');
+
+  // 11.2 Staff / Doctors / Services strictly scoped to requested hospital
+  const resStaffB = makeMockRes();
+  await getStaff({ hospitalId: 'hosp_cch_2' }, resStaffB);
+  assert(
+    Array.isArray(resStaffB.data) && resStaffB.data.every((u) => u.hospitalId === 'hosp_cch_2'),
+    'getStaff(hosp_cch_2) returns ZERO staff from hosp_default_1'
+  );
+
+  const resDocsB = makeMockRes();
+  await getDoctors({ hospitalId: 'hosp_cch_2', query: {}, headers: {} }, resDocsB);
+  assert(
+    Array.isArray(resDocsB.data) && resDocsB.data.length > 0 && resDocsB.data.every((d) => d.hospitalId === 'hosp_cch_2'),
+    'getDoctors(hosp_cch_2) returns only City Care doctors and zero from MediCare Central'
+  );
+
+  const resServNew = makeMockRes();
+  await getServices({ hospitalId: 'hosp_brand_new', query: {}, headers: {} }, resServNew);
+  assert(
+    Array.isArray(resServNew.data) && resServNew.data.length === 0,
+    'getServices(new tenant) exposes zero services from other hospitals'
+  );
+
+  // 11.3 Cross-hospital mutation guards on Doctor Schedule, Beds, Pharmacy, Labs, Ambulances, Appointments
+  const resCrossSched = makeMockRes();
+  await updateDoctorSchedule(
+    { params: { id: 'doc_1' }, body: { availableDays: ['Monday'], availableSlots: ['10:00 AM'] }, hospitalId: 'hosp_cch_2', user: { email: 'sunita.kulkarni@citycare.org' } },
+    resCrossSched
+  );
+  assert(resCrossSched.statusCode === 404, 'Hospital B cannot modify Hospital A doctor schedule');
+
+  const resCrossBed = makeMockRes();
+  await checkInPatient({ body: { bedId: 'bed_1', patientName: 'Intruder' }, hospitalId: 'hosp_cch_2' }, resCrossBed);
+  assert(resCrossBed.statusCode === 404, 'Hospital B cannot check patient into Hospital A bed');
+
+  const resCrossMed = makeMockRes();
+  await updateMedicineStock({ params: { id: 'med_1' }, body: { stockQuantity: 999 }, hospitalId: 'hosp_cch_2' }, resCrossMed);
+  assert(resCrossMed.statusCode === 404, 'Hospital B cannot alter Hospital A medicine inventory');
+
+  const resCrossLab = makeMockRes();
+  await uploadLabResult({ params: { id: 'lab_1' }, body: { results: 'Tampered' }, hospitalId: 'hosp_cch_2' }, resCrossLab);
+  assert(resCrossLab.statusCode === 404, 'Hospital B cannot overwrite Hospital A lab report');
+
+  const resCrossAmb = makeMockRes();
+  await updateAmbulanceStatus({ params: { id: 'amb_1' }, body: { status: 'Offline' }, hospitalId: 'hosp_cch_2' }, resCrossAmb);
+  assert(resCrossAmb.statusCode === 404, 'Hospital B cannot hijack Hospital A ambulance status');
+
+  const resBookA = makeMockRes();
+  await bookMedicareAppointment({
+    body: { doctorId: 'doc_1', doctorName: 'Dr. Shalini Sharma', type: 'Doctor', date: '2026-12-10', slot: '10:30 AM', fees: 150, paymentMethod: 'Cash' },
+    user: { fullName: 'Alice Miller', email: 'alice@example.com' },
+    hospitalId: 'hosp_default_1'
+  }, resBookA);
+  const bookedAppId = resBookA.data?._id;
+  const resCrossApp = makeMockRes();
+  await updateAppointmentStatus({ params: { id: bookedAppId }, body: { status: 'Cancelled' }, hospitalId: 'hosp_cch_2', user: { role: 'HOSPITAL_ADMIN', email: 'admin@citycare.org' } }, resCrossApp);
+  assert(resCrossApp.statusCode === 403, 'Hospital B Admin blocked (403) from cancelling Hospital A appointment');
+
+  // 11.4 Message inbox isolation & Patient privacy isolation
+  sandboxDB.messages.push({ id: 'msg_test_a', hospitalId: 'hosp_default_1', senderName: 'Patient A', message: 'Private Hospital A Note', status: 'Unread' });
+  const resInboxB = makeMockRes();
+  await getHospitalMessages({ hospitalId: 'hosp_cch_2', user: { role: 'HOSPITAL_ADMIN' } }, resInboxB);
+  assert(
+    Array.isArray(resInboxB.data?.messages) && !resInboxB.data.messages.some((m) => m.id === 'msg_test_a'),
+    'Hospital B inbox never receives Hospital A messages'
+  );
+  const resCrossMsg = makeMockRes();
+  await markHospitalMessageRead({ params: { id: 'msg_test_a' }, hospitalId: 'hosp_cch_2', user: { role: 'HOSPITAL_ADMIN' } }, resCrossMsg);
+  assert(resCrossMsg.statusCode === 403, 'Hospital B Admin blocked (403) from marking Hospital A message read');
+
+  const resOtherPat = makeMockRes();
+  await getPatientDashboard({ user: { id: 'usr_pat_other' }, query: {}, headers: {} }, resOtherPat);
+  assert(
+    Array.isArray(resOtherPat.data?.appointments) && resOtherPat.data.appointments.length === 0,
+    'Other patients receive zero leaked appointments from Alice Miller (usr_pat1)'
+  );
 
   console.log('\n======================================================');
   console.log(`📊 SUMMARY: ${passed} PASSED, ${failed} FAILED`);

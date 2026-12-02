@@ -9,7 +9,8 @@ import {
   rejectHospital,
   updateHospitalStatus,
   getSubscriptionPlans,
-  updateHospitalSubscription
+  updateHospitalSubscription,
+  deleteHospital
 } from '../controllers/platformController.js';
 
 const router = express.Router();
@@ -29,5 +30,6 @@ router.put('/hospitals/:id/reject', rejectHospital);
 router.put('/hospitals/:id/status', updateHospitalStatus);
 router.get('/subscriptions', getSubscriptionPlans);
 router.put('/hospitals/:id/subscription', updateHospitalSubscription);
+router.delete('/hospitals/:id', deleteHospital);
 
 export default router;

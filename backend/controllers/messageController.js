@@ -137,20 +137,25 @@ export const sendHospitalMessage = async (req, res) => {
 // 2. Fetch Hospital Inbox Messages (GET /api/messages)
 export const getHospitalMessages = async (req, res) => {
   try {
-    const hospitalId = req.hospitalId || req.headers['x-hospital-id'] || req.user?.hospitalId;
+    const hospitalId = req.hospitalId;
     const isSuper = req.user?.role === 'PLATFORM_SUPER_ADMIN';
 
     if (mongoose.connection.readyState === 1) {
       const query = {};
-      if (!isSuper && hospitalId && mongoose.Types.ObjectId.isValid(hospitalId)) {
-        query.$or = [{ hospitalId }, { hospitalId: null }];
+      if (!isSuper) {
+        if (!hospitalId || !mongoose.Types.ObjectId.isValid(hospitalId)) {
+          return res.json({ messages: [], emailConfigured: isEmailTransportConfigured() });
+        }
+        query.hospitalId = hospitalId;
+      } else if (hospitalId && mongoose.Types.ObjectId.isValid(hospitalId)) {
+        query.hospitalId = hospitalId;
       }
       const messages = await HospitalMessage.find(query).sort({ createdAt: -1 }).limit(50);
       return res.json({ messages, emailConfigured: isEmailTransportConfigured() });
     }
 
-    const list = (sandboxDB.messages || []).filter(
-      (m) => isSuper || !hospitalId || m.hospitalId === hospitalId || !m.hospitalId
+    const list = (sandboxDB.messages || []).filter((m) =>
+      isSuper ? (!hospitalId || m.hospitalId === hospitalId) : Boolean(hospitalId && m.hospitalId === hospitalId)
     );
     return res.json({ messages: list, emailConfigured: isEmailTransportConfigured() });
   } catch (error) {
@@ -163,18 +168,31 @@ export const getHospitalMessages = async (req, res) => {
 export const markHospitalMessageRead = async (req, res) => {
   try {
     const { id } = req.params;
+    const hospitalId = req.hospitalId;
+    const isSuper = req.user?.role === 'PLATFORM_SUPER_ADMIN';
+
     if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(id)) {
-      const updated = await HospitalMessage.findByIdAndUpdate(
-        id,
+      const query = { _id: id };
+      if (!isSuper && hospitalId) {
+        query.hospitalId = hospitalId;
+      }
+      const updated = await HospitalMessage.findOneAndUpdate(
+        query,
         { $set: { status: 'Read' } },
         { new: true }
       );
-      if (!updated) return res.status(404).json({ message: 'Message not found' });
+      if (!updated) return res.status(404).json({ message: 'Message not found in this hospital inbox' });
       return res.json({ messageRecord: updated });
     }
     const found = (sandboxDB.messages || []).find((m) => m._id === id || m.id === id);
-    if (found) found.status = 'Read';
-    return res.json({ messageRecord: found || null });
+    if (!found) {
+      return res.status(404).json({ message: 'Message not found' });
+    }
+    if (!isSuper && hospitalId && found.hospitalId && found.hospitalId.toString() !== hospitalId.toString()) {
+      return res.status(403).json({ message: 'Access denied: Message belongs to another hospital.' });
+    }
+    found.status = 'Read';
+    return res.json({ messageRecord: found });
   } catch (error) {
     console.error('Mark Message Read Error:', error);
     return res.status(500).json({ message: 'Failed to update message status.' });

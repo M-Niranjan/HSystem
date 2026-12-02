@@ -16,6 +16,40 @@ import {
 
 const isDBConnected = () => mongoose.connection.readyState === 1;
 
+const calculateAgeFromDob = (dobStr) => {
+  if (!dobStr || typeof dobStr !== 'string') return null;
+  const parsed = new Date(dobStr);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const now = new Date();
+  let years = now.getFullYear() - parsed.getFullYear();
+  const monthDiff = now.getMonth() - parsed.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < parsed.getDate())) {
+    years -= 1;
+  }
+  return years >= 0 && years <= 130 ? years : null;
+};
+
+const deriveDobFromAge = (ageVal, existingDob) => {
+  const parsedAge = Number(ageVal);
+  if (!Number.isFinite(parsedAge) || parsedAge < 0 || parsedAge > 130) {
+    return existingDob || '1990-04-12';
+  }
+  const intAge = Math.round(parsedAge);
+  const now = new Date();
+  let monthDay = '01-01';
+  let birthYear = now.getFullYear() - intAge;
+  if (existingDob && /^\d{4}-\d{2}-\d{2}$/.test(existingDob)) {
+    const [, mm, dd] = existingDob.split('-');
+    monthDay = `${mm}-${dd}`;
+    const m = parseInt(mm, 10) - 1;
+    const d = parseInt(dd, 10);
+    if (now.getMonth() < m || (now.getMonth() === m && now.getDate() < d)) {
+      birthYear -= 1;
+    }
+  }
+  return `${Math.max(1900, birthYear)}-${monthDay}`;
+};
+
 // --- FALLBACK IN-MEMORY SANDBOX DATABASE ---
 export const unifiedSandboxDB = {
   patients: [
@@ -610,6 +644,71 @@ export const resolvePatientProfile = async (user) => {
   }
 };
 
+const resolvePatientAge = (patient) => {
+  const dobAge = calculateAgeFromDob(patient?.dateOfBirth);
+  if (Number.isFinite(Number(patient?.age))) {
+    return Number(patient.age);
+  }
+  return dobAge ?? 36;
+};
+
+const buildPatientOverview = (patient, extras = {}) => ({
+  globalPatientId: patient.globalPatientId,
+  fullName: patient.fullName,
+  profilePhoto: patient.profilePhoto || '',
+  phone: patient.phone || '',
+  dateOfBirth: patient.dateOfBirth,
+  age: resolvePatientAge(patient),
+  gender: patient.gender,
+  bloodGroup: patient.bloodGroup,
+  allergies: patient.allergies,
+  medicalConditions: patient.medicalConditions,
+  emergencyContact: patient.emergencyContact,
+  identification: patient.identification,
+  ...extras
+});
+
+const applyPatientProfileUpdates = (patient, body) => {
+  const {
+    fullName,
+    profilePhoto,
+    bloodGroup,
+    allergies,
+    medicalConditions,
+    emergencyContact,
+    identification,
+    dateOfBirth,
+    age,
+    gender,
+    phone,
+    address,
+    city
+  } = body;
+
+  if (fullName) patient.fullName = fullName;
+  if (profilePhoto !== undefined) patient.profilePhoto = profilePhoto;
+  if (bloodGroup) patient.bloodGroup = bloodGroup;
+  if (allergies) patient.allergies = allergies;
+  if (medicalConditions) patient.medicalConditions = medicalConditions;
+  if (emergencyContact) patient.emergencyContact = emergencyContact;
+  if (identification) patient.identification = identification;
+
+  const hasExplicitAge = age !== undefined && age !== null && age !== '' && Number.isFinite(Number(age));
+  if (dateOfBirth) {
+    patient.dateOfBirth = dateOfBirth;
+    patient.age = hasExplicitAge ? Math.round(Number(age)) : (calculateAgeFromDob(dateOfBirth) ?? patient.age);
+  } else if (hasExplicitAge) {
+    const cleanAge = Math.max(0, Math.min(130, Math.round(Number(age))));
+    patient.age = cleanAge;
+    patient.dateOfBirth = deriveDobFromAge(cleanAge, patient.dateOfBirth);
+  }
+
+  if (gender) patient.gender = gender;
+  if (phone !== undefined) patient.phone = phone;
+  if (address !== undefined) patient.address = address;
+  if (city !== undefined) patient.city = city;
+};
+
 // 1. GET /api/patient/global-profile
 export const getGlobalPatientProfile = async (req, res) => {
   try {
@@ -629,8 +728,10 @@ export const getGlobalPatientProfile = async (req, res) => {
       }
     }
 
+    const baseObj = patient.toObject ? patient.toObject() : patient;
     res.json({
-      ...patient.toObject ? patient.toObject() : patient,
+      ...baseObj,
+      age: resolvePatientAge(baseObj),
       totalLinkedHospitals: linkedHospitalCount,
       lastConsultationDate
     });
@@ -643,40 +744,26 @@ export const getGlobalPatientProfile = async (req, res) => {
 export const updateGlobalPatientProfile = async (req, res) => {
   try {
     const patient = await resolvePatientProfile(req.user);
-    const { fullName, profilePhoto, bloodGroup, allergies, medicalConditions, emergencyContact, identification, dateOfBirth, gender, phone, address, city } = req.body;
+    applyPatientProfileUpdates(patient, req.body);
 
     if (isDBConnected()) {
-      if (fullName) patient.fullName = fullName;
-      if (profilePhoto !== undefined) patient.profilePhoto = profilePhoto;
-      if (bloodGroup) patient.bloodGroup = bloodGroup;
-      if (allergies) patient.allergies = allergies;
-      if (medicalConditions) patient.medicalConditions = medicalConditions;
-      if (emergencyContact) patient.emergencyContact = emergencyContact;
-      if (identification) patient.identification = identification;
-      if (dateOfBirth) patient.dateOfBirth = dateOfBirth;
-      if (gender) patient.gender = gender;
-      if (phone) patient.phone = phone;
-      if (address) patient.address = address;
-      if (city) patient.city = city;
-
       await patient.save();
-      res.json(patient);
-    } else {
-      if (fullName) patient.fullName = fullName;
-      if (profilePhoto !== undefined) patient.profilePhoto = profilePhoto;
-      if (bloodGroup) patient.bloodGroup = bloodGroup;
-      if (allergies) patient.allergies = allergies;
-      if (medicalConditions) patient.medicalConditions = medicalConditions;
-      if (emergencyContact) patient.emergencyContact = emergencyContact;
-      if (identification) patient.identification = identification;
-      if (dateOfBirth) patient.dateOfBirth = dateOfBirth;
-      if (gender) patient.gender = gender;
-      if (phone) patient.phone = phone;
-      if (address) patient.address = address;
-      if (city) patient.city = city;
-
-      res.json(patient);
+      if (req.user?.id || req.user?._id) {
+        const userDoc = await User.findById(req.user._id || req.user.id);
+        if (userDoc) {
+          if (req.body.fullName) userDoc.fullName = req.body.fullName;
+          if (req.body.gender) userDoc.gender = req.body.gender;
+          if (req.body.phone !== undefined) userDoc.phoneNumber = req.body.phone;
+          await userDoc.save();
+        }
+      }
     }
+
+    const updatedObj = patient.toObject ? patient.toObject() : patient;
+    res.json({
+      ...updatedObj,
+      age: resolvePatientAge(updatedObj)
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -886,21 +973,11 @@ export const getUnifiedDashboard = async (req, res) => {
       });
 
       res.json({
-        overview: {
-          globalPatientId,
-          fullName: patient.fullName,
-          dateOfBirth: patient.dateOfBirth,
-          age: new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear(),
-          gender: patient.gender,
-          bloodGroup: patient.bloodGroup,
-          allergies: patient.allergies,
-          medicalConditions: patient.medicalConditions,
-          emergencyContact: patient.emergencyContact,
-          identification: patient.identification,
+        overview: buildPatientOverview(patient, {
           currentMedications: activeMedications,
           totalLinkedHospitals: linkedHospitals.length,
           lastConsultationDate: medicalRecords.length > 0 ? medicalRecords[0].recordDate : 'None'
-        },
+        }),
         linkedHospitals,
         medicalRecords,
         prescriptions,
@@ -947,21 +1024,11 @@ export const getUnifiedDashboard = async (req, res) => {
       });
 
       res.json({
-        overview: {
-          globalPatientId,
-          fullName: patient.fullName,
-          dateOfBirth: patient.dateOfBirth,
-          age: new Date().getFullYear() - new Date(patient.dateOfBirth).getFullYear(),
-          gender: patient.gender,
-          bloodGroup: patient.bloodGroup,
-          allergies: patient.allergies,
-          medicalConditions: patient.medicalConditions,
-          emergencyContact: patient.emergencyContact,
-          identification: patient.identification,
+        overview: buildPatientOverview(patient, {
           currentMedications: patient.currentMedications || [],
           totalLinkedHospitals: memberships.length,
           lastConsultationDate: medicalRecords.length > 0 ? medicalRecords[0].recordDate : 'None'
-        },
+        }),
         linkedHospitals: memberships,
         medicalRecords,
         prescriptions,

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { logout } from '../store/slices/authSlice';
+import { acquireManualScrollLock } from '../utils/scrollLock';
 import { 
   LayoutDashboard, Users, FolderHeart, CalendarRange, 
   Stethoscope, FileText, FlaskConical, Pill, BedDouble, 
@@ -27,14 +28,10 @@ export default function Sidebar({ activeTab, setActiveTab, isOpen = false, onClo
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Lock body scroll when mobile sidebar drawer is open
+  // Lock background scroll when mobile sidebar drawer is open
   useEffect(() => {
     if (isOpen) {
-      const originalOverflow = window.getComputedStyle(document.body).overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = originalOverflow;
-      };
+      return acquireManualScrollLock();
     }
   }, [isOpen]);
 

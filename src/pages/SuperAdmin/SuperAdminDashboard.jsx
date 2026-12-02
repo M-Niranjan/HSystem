@@ -19,6 +19,7 @@ import {
   MapPin,
   Plus,
   X,
+  Trash2,
   AlertTriangle as AlertIcon,
   Loader2
 } from 'lucide-react';
@@ -29,11 +30,12 @@ import {
   rejectHospitalThunk, 
   updateHospitalStatusThunk, 
   updateHospitalSubscriptionThunk,
+  deleteHospitalThunk,
   setFilterStatus,
   setSearchTerm
 } from '../../store/slices/platformSlice';
 import { logout, superAdminLoginThunk } from '../../store/slices/authSlice';
-import { setView, fetchPublicHospitalsThunk } from '../../store/slices/medicareSlice';
+import { setView, fetchPublicHospitalsThunk, triggerToast } from '../../store/slices/medicareSlice';
 import '../Login.css';
 
 const TENANT_AVATAR_GRADIENTS = [
@@ -75,6 +77,7 @@ export default function SuperAdminDashboard() {
   const [rejectReason, setRejectReason] = useState('');
   const [planModalHospital, setPlanModalHospital] = useState(null);
   const [newPlan, setNewPlan] = useState('PROFESSIONAL');
+  const [deleteModalHospital, setDeleteModalHospital] = useState(null);
 
   // In-page Super Admin Login states when not authenticated as platform_super_admin
   const [saEmail, setSaEmail] = useState('');
@@ -106,7 +109,7 @@ export default function SuperAdminDashboard() {
 
   if (!isSuperAdmin) {
     return (
-      <div className="login-page-bg relative min-h-[calc(100vh-64px)] w-full flex items-center justify-center p-4">
+      <div className="login-page-bg relative h-full min-h-full w-full flex items-center justify-center p-4">
         <div className="glass-perspective-container max-w-md w-full animate-blur-clear relative z-10">
           <form onSubmit={handleSuperAdminSubmit} className="crystal-card p-8 sm:p-10 text-left space-y-5">
             <div className="text-center space-y-3">
@@ -240,6 +243,26 @@ export default function SuperAdminDashboard() {
     await dispatch(updateHospitalSubscriptionThunk({ id: planModalHospital._id, plan: newPlan }));
     setPlanModalHospital(null);
     dispatch(fetchPlatformDashboardThunk());
+  };
+
+  const handleConfirmDeleteHospital = async () => {
+    if (!deleteModalHospital) return;
+    const target = deleteModalHospital;
+    const hospTitle = target.name || target.hospitalName || 'Hospital';
+    try {
+      await dispatch(deleteHospitalThunk(target)).unwrap();
+      if (
+        selectedHospital &&
+        (selectedHospital._id === target._id || selectedHospital.hospitalCode === target.hospitalCode)
+      ) {
+        setSelectedHospital(null);
+      }
+      setDeleteModalHospital(null);
+      dispatch(triggerToast(`Removed '${hospTitle}' from the platform directory.`, 'info'));
+      dispatch(fetchPlatformDashboardThunk());
+    } catch (err) {
+      dispatch(triggerToast(err || `Failed to remove '${hospTitle}'.`, 'error'));
+    }
   };
 
   const handleLogout = () => {
@@ -564,7 +587,7 @@ export default function SuperAdminDashboard() {
           {/* Floating Frosted Glass Tenant Rows */}
           <div className="space-y-2.5">
             {/* Desktop Column Eyebrows (exact shared track alignment with rows below) */}
-            <div className="hidden lg:grid lg:grid-cols-[minmax(175px,2.2fr)_minmax(110px,1.15fr)_110px_104px_minmax(135px,1.4fr)_144px] lg:items-center lg:gap-3 px-4 sm:px-5 py-2 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <div className="hidden lg:grid lg:grid-cols-[minmax(175px,2.2fr)_minmax(110px,1.15fr)_110px_104px_minmax(135px,1.4fr)_176px] lg:items-center lg:gap-3 px-4 sm:px-5 py-2 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
               <div>Hospital &amp; Code</div>
               <div>Location</div>
               <div>Tier</div>
@@ -597,7 +620,7 @@ export default function SuperAdminDashboard() {
                 return (
                   <div
                     key={hosp._id || hosp.hospitalCode}
-                    className="group relative rounded-2xl bg-white/65 dark:bg-white/[0.035] hover:bg-white/95 dark:hover:bg-white/[0.075] border border-slate-200/80 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/22 backdrop-blur-xl px-4 sm:px-5 py-3.5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.09)] hover:-translate-y-[1px] transition-all duration-200 grid grid-cols-1 lg:grid-cols-[minmax(175px,2.2fr)_minmax(110px,1.15fr)_110px_104px_minmax(135px,1.4fr)_144px] items-start lg:items-center gap-3 text-xs"
+                    className="group relative rounded-2xl bg-white/65 dark:bg-white/[0.035] hover:bg-white/95 dark:hover:bg-white/[0.075] border border-slate-200/80 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/22 backdrop-blur-xl px-4 sm:px-5 py-3.5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.09)] hover:-translate-y-[1px] transition-all duration-200 grid grid-cols-1 lg:grid-cols-[minmax(175px,2.2fr)_minmax(110px,1.15fr)_110px_104px_minmax(135px,1.4fr)_176px] items-start lg:items-center gap-3 text-xs"
                   >
                     {/* 1. Hospital & Code */}
                     <div className="flex items-center gap-3 min-w-0">
@@ -721,6 +744,15 @@ export default function SuperAdminDashboard() {
                       >
                         <Eye className="w-3.5 h-3.5" />
                       </button>
+
+                      <button
+                        onClick={() => setDeleteModalHospital(hosp)}
+                        disabled={actionLoading}
+                        className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 transition cursor-pointer shadow-xs"
+                        title="Remove Hospital Permanently"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   </div>
                 );
@@ -793,7 +825,19 @@ export default function SuperAdminDashboard() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex justify-between items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedHospital;
+                  setSelectedHospital(null);
+                  setDeleteModalHospital(target);
+                }}
+                className="px-4 py-2.5 rounded-xl bg-rose-500/12 hover:bg-rose-500/22 border border-rose-500/30 text-rose-600 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove Hospital</span>
+              </button>
               <button
                 onClick={() => setSelectedHospital(null)}
                 className="px-5 py-2.5 rounded-xl bg-slate-200/80 dark:bg-white/[0.08] hover:bg-slate-300/80 dark:hover:bg-white/[0.14] border border-slate-300/60 dark:border-white/10 text-slate-800 dark:text-white text-xs font-bold transition cursor-pointer"
@@ -898,6 +942,56 @@ export default function SuperAdminDashboard() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Remove Hospital Confirmation Modal (Apple Glass) */}
+      {deleteModalHospital && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-slate-950/75 backdrop-blur-xl p-4 animate-in fade-in duration-200"
+          onClick={() => setDeleteModalHospital(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white/90 dark:bg-[#0d1424]/88 backdrop-blur-3xl border border-white/80 dark:border-white/15 p-6 space-y-4 animate-in zoom-in-95 duration-200 shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 text-rose-500">
+              <div className="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Remove Registered Hospital</h3>
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                  {deleteModalHospital.hospitalCode} • {deleteModalHospital.city || 'Campus'}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              This registered hospital remains permanently active in the system until removed here. Removing{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {deleteModalHospital.name || deleteModalHospital.hospitalName}
+              </strong>{' '}
+              will permanently delete it from the branch selector, Super Admin directory, and tenant records.
+            </p>
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteModalHospital(null)}
+                className="px-4 py-2 rounded-xl bg-slate-200/80 dark:bg-white/[0.08] hover:bg-slate-300/80 dark:hover:bg-white/[0.14] text-slate-700 dark:text-slate-300 text-xs font-semibold cursor-pointer"
+              >
+                Keep Hospital
+              </button>
+              <button
+                type="button"
+                disabled={actionLoading}
+                onClick={handleConfirmDeleteHospital}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shadow-md shadow-rose-600/25"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Remove Permanently</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

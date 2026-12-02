@@ -39,12 +39,14 @@ import {
   ChevronRight,
   Shield,
   Stethoscope,
-  Activity
+  Activity,
+  Pencil
 } from 'lucide-react';
+import EditProfileModal from '../components/EditProfileModal';
 
 export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
   const dispatch = useDispatch();
-  const { unifiedDashboard, loading } = useSelector(state => state.data);
+  const { unifiedDashboard, globalProfile, loading } = useSelector(state => state.data);
   const { user } = useSelector(state => state.auth);
   const { patientDashboardTab, publicHospitals } = useSelector(state => state.medicare);
 
@@ -164,8 +166,8 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
       .catch((err) => dispatch(triggerToast(err || 'Linking failed', 'error')));
   };
 
-  // Safe Fallback Data
-  const overview = unifiedDashboard?.overview || {
+  // Safe Fallback Data merged cleanly with live profile edits
+  const fallbackOverview = {
     globalPatientId: user?.globalPatientId || 'MED-PAT-0001',
     fullName: user?.fullName || 'Rahul Sharma',
     dateOfBirth: '1990-04-12',
@@ -182,6 +184,43 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
     ],
     totalLinkedHospitals: 3,
     lastConsultationDate: '2026-05-28'
+  };
+
+  const mergedBase = {
+    ...fallbackOverview,
+    ...(globalProfile || {}),
+    ...(unifiedDashboard?.overview || {})
+  };
+
+  const resolvedDob = user?.dateOfBirth || mergedBase.dateOfBirth || fallbackOverview.dateOfBirth;
+  const computeAgeFromDob = (dobStr) => {
+    if (!dobStr) return null;
+    const d = new Date(dobStr);
+    if (Number.isNaN(d.getTime())) return null;
+    const now = new Date();
+    let years = now.getFullYear() - d.getFullYear();
+    const mDiff = now.getMonth() - d.getMonth();
+    if (mDiff < 0 || (mDiff === 0 && now.getDate() < d.getDate())) years -= 1;
+    return years >= 0 && years <= 130 ? years : null;
+  };
+
+  const resolvedAge =
+    user?.age !== undefined && user?.age !== null && user?.age !== ''
+      ? Number(user.age)
+      : mergedBase.age !== undefined && mergedBase.age !== null && mergedBase.age !== ''
+        ? Number(mergedBase.age)
+        : (computeAgeFromDob(resolvedDob) ?? 36);
+
+  const overview = {
+    ...mergedBase,
+    ...(user?.globalPatientId ? { globalPatientId: user.globalPatientId } : {}),
+    ...(user?.fullName ? { fullName: user.fullName } : {}),
+    ...(user?.profilePhoto ? { profilePhoto: user.profilePhoto } : {}),
+    ...(user?.bloodGroup ? { bloodGroup: user.bloodGroup } : {}),
+    dateOfBirth: resolvedDob,
+    age: resolvedAge,
+    ...(user?.profileUpdatedAt && user?.gender ? { gender: user.gender } : {}),
+    ...(user?.emergencyContact ? { emergencyContact: user.emergencyContact } : {})
   };
 
   const linkedHospitals = unifiedDashboard?.linkedHospitals || [];
@@ -275,9 +314,18 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
                 </div>
 
                 <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span><strong className="text-slate-800 dark:text-slate-200">{overview.age || 36} Yrs</strong> ({overview.gender})</span>
+                  <span><strong className="text-slate-800 dark:text-slate-200">{overview.age ?? 36} Yrs</strong> ({overview.gender})</span>
                   <span aria-hidden="true">•</span>
                   <span>Blood: <strong className="text-rose-600 dark:text-rose-400 font-bold">{overview.bloodGroup}</strong></span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModal('editProfile')}
+                    className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-900/[0.05] hover:bg-emerald-500/15 dark:bg-white/[0.07] dark:hover:bg-emerald-500/20 border border-slate-200/80 dark:border-white/15 text-[10px] font-bold text-slate-600 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300 transition cursor-pointer"
+                    title="Edit Age, Blood Group & Profile"
+                  >
+                    <Pencil className="w-2.5 h-2.5" />
+                    <span>Edit Profile</span>
+                  </button>
                 </p>
               </div>
             </div>
@@ -1571,6 +1619,12 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
           </div>
         </div>
       )}
+
+      {/* 6. EDIT PROFILE MODAL */}
+      <EditProfileModal
+        isOpen={activeModal === 'editProfile'}
+        onClose={() => setActiveModal(null)}
+      />
 
     </div>
   );

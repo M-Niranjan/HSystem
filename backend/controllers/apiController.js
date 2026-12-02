@@ -16,6 +16,7 @@ import {
 } from '../models/HospitalEntities.js';
 import { Patient, HospitalMembership } from '../models/UnifiedPatientEntities.js';
 import { unifiedSandboxDB } from './unifiedPatientController.js';
+import { hydrateSandboxStore, saveSandboxStore } from '../utils/sandboxStore.js';
 
 // --- JWT Token Generator with Multi-Tenant Hospital Context ---
 const generateToken = (user) => {
@@ -152,16 +153,22 @@ export const sandboxDB = {
     { id: 'amb_2', hospitalId: 'hosp_default_1', vehicleNumber: 'AMB-8832', driverName: 'Gary Driver', driverPhone: '+15550199', status: 'Available' }
   ],
   notifications: [],
-  messages: []
+  messages: [],
+  removedHospitalIds: []
 };
 
-// Encrypt default passwords for sandbox users
+// Load persisted sandbox hospitals & users from disk so registrations survive restarts until deleted
+hydrateSandboxStore(sandboxDB);
+
+// Encrypt default passwords only for baseline seed users that lack a stored password hash
 const hashSandboxPasswords = async () => {
   const salt = await bcrypt.genSalt(10);
   const hash = await bcrypt.hash('password', salt);
   const adminHash = await bcrypt.hash('admin123', salt);
   sandboxDB.users.forEach(u => {
-    u.password = (u.role === 'admin' || u.role === 'HOSPITAL_ADMIN') ? adminHash : hash;
+    if (!u.password) {
+      u.password = (u.role === 'admin' || u.role === 'HOSPITAL_ADMIN') ? adminHash : hash;
+    }
   });
 };
 hashSandboxPasswords();
@@ -398,6 +405,7 @@ export const registerUser = async (req, res) => {
       status: 'active'
     };
     sandboxDB.users.push(newUser);
+    saveSandboxStore(sandboxDB);
 
     if (globalPatId) {
       unifiedSandboxDB.patients.push({
@@ -519,6 +527,36 @@ export const loginUser = async (req, res) => {
 
     if (user.status === 'suspended' || user.status === 'disabled') {
       return res.status(403).json({ message: `Access denied. Your account is ${user.status}.` });
+    }
+    if (user.status === 'pending') {
+      return res.status(403).json({ message: 'Access denied. Your account registration is pending administrator approval.' });
+    }
+
+    const normRole = (user.role || '').toUpperCase();
+    if (!['PATIENT', 'PLATFORM_SUPER_ADMIN'].includes(normRole) && user.hospitalId) {
+      if (Array.isArray(sandboxDB.removedHospitalIds) && sandboxDB.removedHospitalIds.includes(user.hospitalId)) {
+        return res.status(403).json({ message: 'Access denied. This hospital has been removed.' });
+      }
+      const hosp = sandboxDB.hospitals.find(
+        (h) => h._id === user.hospitalId || h.id === user.hospitalId
+      );
+      if (hosp) {
+        if (hosp.status === 'PENDING') {
+          return res.status(403).json({
+            message: `Access denied. Hospital '${hosp.hospitalName}' registration is pending Super Admin approval.`
+          });
+        }
+        if (hosp.status === 'SUSPENDED') {
+          return res.status(403).json({
+            message: `Access denied. Hospital '${hosp.hospitalName}' has been suspended. Please contact platform support.`
+          });
+        }
+        if (hosp.status === 'REJECTED') {
+          return res.status(403).json({
+            message: `Access denied. Hospital '${hosp.hospitalName}' application was rejected.`
+          });
+        }
+      }
     }
 
     const matchedPat = unifiedSandboxDB.patients.find(p => p.email === user.email);
@@ -708,7 +746,10 @@ export const addPrescription = async (req, res) => {
     sandboxDB.prescriptions.push(newPres);
 
     if (appointmentId) {
-      const app = sandboxDB.appointments.find(a => a.id === appointmentId);
+      const targetHosp = hospitalId || 'hosp_default_1';
+      const app = sandboxDB.appointments.find(
+        (a) => (a.id === appointmentId || a._id === appointmentId) && a.hospitalId === targetHosp
+      );
       if (app) {
         app.status = 'Completed';
         app.paymentStatus = 'Paid';
@@ -763,12 +804,17 @@ export const requestLabTest = async (req, res) => {
 
 export const getPatientDashboard = async (req, res) => {
   const patId = req.user.id || req.user._id;
+  const requestedHospitalId = req.query.hospitalId || req.headers['x-hospital-id'] || null;
 
   if (isDBConnected()) {
     try {
-      const apps = await Appointment.find({ patient: patId });
-      const pres = await Prescription.find({ patient: patId });
-      const labs = await LabReport.find({ patient: patId });
+      const query = { patient: patId };
+      if (requestedHospitalId && mongoose.Types.ObjectId.isValid(requestedHospitalId)) {
+        query.hospitalId = requestedHospitalId;
+      }
+      const apps = await Appointment.find(query);
+      const pres = await Prescription.find(query);
+      const labs = await LabReport.find(query);
 
       res.json({
         appointments: apps,
@@ -779,9 +825,11 @@ export const getPatientDashboard = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const apps = sandboxDB.appointments.filter(a => a.patientId === patId || a.patientId === 'usr_pat1');
-    const pres = sandboxDB.prescriptions.filter(p => p.patientId === patId || p.patientId === 'usr_pat1');
-    const labs = sandboxDB.labReports.filter(l => l.patientId === patId || l.patientId === 'usr_pat1');
+    const matchesPatient = (item) => item.patientId === patId;
+    const matchesHospital = (item) => !requestedHospitalId || item.hospitalId === requestedHospitalId;
+    const apps = sandboxDB.appointments.filter(a => matchesPatient(a) && matchesHospital(a));
+    const pres = sandboxDB.prescriptions.filter(p => matchesPatient(p) && matchesHospital(p));
+    const labs = sandboxDB.labReports.filter(l => matchesPatient(l) && matchesHospital(l));
 
     res.json({
       appointments: apps,
@@ -839,7 +887,9 @@ export const bookAppointment = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
+    const targetHosp = hospitalId || 'hosp_default_1';
     const overlap = sandboxDB.appointments.some(a => 
+      a.hospitalId === targetHosp &&
       a.doctorId === doctorId && 
       a.date === date && 
       a.slot === slot && 
@@ -904,13 +954,22 @@ export const cancelAppointment = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const app = sandboxDB.appointments.find(a => a.id === id);
-    if (app) {
-      app.status = 'Cancelled';
-      res.json(app);
-    } else {
-      res.status(404).json({ message: 'Appointment not found' });
+    const app = sandboxDB.appointments.find(a => a.id === id || a._id === id);
+    if (!app) {
+      return res.status(404).json({ message: 'Appointment not found' });
     }
+    if (userRole === 'PATIENT') {
+      if (app.patientId && app.patientId !== userId) {
+        return res.status(403).json({ message: 'You are only authorized to cancel your own appointments.' });
+      }
+    } else {
+      const targetHosp = hospitalId || 'hosp_default_1';
+      if (app.hospitalId && app.hospitalId.toString() !== targetHosp.toString()) {
+        return res.status(403).json({ message: 'Access denied: Appointment belongs to another hospital.' });
+      }
+    }
+    app.status = 'Cancelled';
+    res.json(app);
   }
 };
 
@@ -962,13 +1021,14 @@ export const checkInPatient = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const bed = sandboxDB.bedRooms.find(b => b.id === bedId);
+    const targetHosp = hospitalId || 'hosp_default_1';
+    const bed = sandboxDB.bedRooms.find(b => (b.id === bedId || b._id === bedId) && b.hospitalId === targetHosp);
     if (bed) {
       bed.status = 'Occupied';
       bed.patientName = patientName;
       res.json(bed);
     } else {
-      res.status(404).json({ message: 'Bed not found' });
+      res.status(404).json({ message: 'Bed not found in this hospital' });
     }
   }
 };
@@ -990,13 +1050,14 @@ export const checkOutPatient = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const bed = sandboxDB.bedRooms.find(b => b.id === bedId);
+    const targetHosp = hospitalId || 'hosp_default_1';
+    const bed = sandboxDB.bedRooms.find(b => (b.id === bedId || b._id === bedId) && b.hospitalId === targetHosp);
     if (bed) {
       bed.status = 'Available';
       bed.patientName = null;
       res.json(bed);
     } else {
-      res.status(404).json({ message: 'Bed not found' });
+      res.status(404).json({ message: 'Bed not found in this hospital' });
     }
   }
 };
@@ -1037,12 +1098,13 @@ export const updateMedicineStock = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const med = sandboxDB.medicines.find(m => m.id === id);
+    const targetHosp = hospitalId || 'hosp_default_1';
+    const med = sandboxDB.medicines.find(m => (m.id === id || m._id === id) && m.hospitalId === targetHosp);
     if (med) {
       med.stockQuantity = Number(stockQuantity);
       res.json(med);
     } else {
-      res.status(404).json({ message: 'Medicine not found' });
+      res.status(404).json({ message: 'Medicine not found in this hospital inventory' });
     }
   }
 };
@@ -1150,13 +1212,14 @@ export const uploadLabResult = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const report = sandboxDB.labReports.find(l => l.id === id);
+    const targetHosp = hospitalId || 'hosp_default_1';
+    const report = sandboxDB.labReports.find(l => (l.id === id || l._id === id) && l.hospitalId === targetHosp);
     if (report) {
       report.results = results;
       report.status = 'Completed';
       res.json(report);
     } else {
-      res.status(404).json({ message: 'Lab report not found' });
+      res.status(404).json({ message: 'Lab report not found in this hospital' });
     }
   }
 };
@@ -1245,12 +1308,13 @@ export const updateAmbulanceStatus = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const amb = sandboxDB.ambulances.find(a => a.id === id);
+    const targetHosp = hospitalId || 'hosp_default_1';
+    const amb = sandboxDB.ambulances.find(a => (a.id === id || a._id === id) && a.hospitalId === targetHosp);
     if (amb) {
       amb.status = status;
       res.json(amb);
     } else {
-      res.status(404).json({ message: 'Ambulance vehicle not found' });
+      res.status(404).json({ message: 'Ambulance vehicle not found in this hospital fleet' });
     }
   }
 };

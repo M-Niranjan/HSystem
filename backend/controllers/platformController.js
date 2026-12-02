@@ -4,9 +4,22 @@ import bcrypt from 'bcryptjs';
 import Hospital from '../models/Hospital.js';
 import SubscriptionPlan from '../models/SubscriptionPlan.js';
 import User from '../models/User.js';
-import { DoctorProfile, MedicareAppointment } from '../models/MedicareEntities.js';
-import { Appointment } from '../models/HospitalEntities.js';
+import { DoctorProfile, Service, MedicareAppointment } from '../models/MedicareEntities.js';
+import {
+  Appointment,
+  Department,
+  Medicine,
+  LabReport,
+  BedRoom,
+  EmergencyCase,
+  Ambulance,
+  Notification,
+  HospitalMessage,
+  Prescription
+} from '../models/HospitalEntities.js';
+import { HospitalMembership } from '../models/UnifiedPatientEntities.js';
 import { sandboxDB } from './apiController.js';
+import { saveSandboxStore } from '../utils/sandboxStore.js';
 
 // --- Token Generator Helper ---
 const generatePlatformToken = (user) => {
@@ -335,6 +348,7 @@ export const approveHospital = async (req, res) => {
         });
       }
       logPlatformActivity('Hospital Approved', `${hosp.hospitalName} (${hosp.hospitalCode})`, req.user?.fullName);
+      saveSandboxStore(sandboxDB);
       return res.json({ message: `Hospital '${hosp.hospitalName}' approved and activated successfully.`, hospital: hosp });
     }
   } catch (error) {
@@ -386,6 +400,7 @@ export const rejectHospital = async (req, res) => {
         });
       }
       logPlatformActivity('Hospital Rejected', `${hosp.hospitalName}`, req.user?.fullName);
+      saveSandboxStore(sandboxDB);
       return res.json({ message: `Hospital '${hosp.hospitalName}' rejected.`, hospital: hosp });
     }
   } catch (error) {
@@ -446,6 +461,7 @@ export const updateHospitalStatus = async (req, res) => {
         });
       }
       logPlatformActivity(`Hospital ${status}`, `${hosp.hospitalName} (${hosp.hospitalCode})`, req.user?.fullName);
+      saveSandboxStore(sandboxDB);
       return res.json({ message: `Hospital '${hosp.hospitalName}' status updated to ${status}.`, hospital: hosp });
     }
   } catch (error) {
@@ -508,10 +524,99 @@ export const updateHospitalSubscription = async (req, res) => {
       if (subscriptionPlan) hosp.subscriptionPlan = subscriptionPlan;
       if (subscriptionStatus) hosp.subscriptionStatus = subscriptionStatus;
       logPlatformActivity('Subscription Updated', `${hosp.hospitalName} -> Plan: ${hosp.subscriptionPlan}`, req.user?.fullName);
+      saveSandboxStore(sandboxDB);
       return res.json({ message: `Subscription for '${hosp.hospitalName}' updated to ${hosp.subscriptionPlan}.`, hospital: hosp });
     }
   } catch (error) {
     console.error('Update Hospital Subscription Error:', error);
     return res.status(500).json({ message: 'Failed to update hospital subscription' });
+  }
+};
+
+// 10. Permanently Remove / Delete a Hospital Tenant (Platform Super Admin Only)
+export const deleteHospital = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(id)) {
+      const hospital = await Hospital.findById(id);
+      if (!hospital) {
+        return res.status(404).json({ message: 'Hospital not found' });
+      }
+
+      const hospitalLabel = `${hospital.hospitalName} (${hospital.hospitalCode})`;
+      const hospId = hospital._id;
+
+      await Promise.all([
+        Hospital.deleteOne({ _id: hospId }),
+        User.deleteMany({ hospitalId: hospId, role: { $ne: 'PLATFORM_SUPER_ADMIN' } }),
+        DoctorProfile.deleteMany({ hospitalId: hospId }),
+        Service.deleteMany({ hospitalId: hospId }),
+        MedicareAppointment.deleteMany({ hospitalId: hospId }),
+        Appointment.deleteMany({ hospitalId: hospId }),
+        Department.deleteMany({ hospitalId: hospId }),
+        Medicine.deleteMany({ hospitalId: hospId }),
+        LabReport.deleteMany({ hospitalId: hospId }),
+        BedRoom.deleteMany({ hospitalId: hospId }),
+        EmergencyCase.deleteMany({ hospitalId: hospId }),
+        Ambulance.deleteMany({ hospitalId: hospId }),
+        Prescription.deleteMany({ hospitalId: hospId }),
+        Notification.deleteMany({ hospitalId: hospId }),
+        HospitalMessage.deleteMany({ hospitalId: hospId }),
+        HospitalMembership.deleteMany({ hospitalId: hospId })
+      ]);
+
+      logPlatformActivity('Hospital Removed', hospitalLabel, req.user?.fullName);
+
+      return res.json({
+        success: true,
+        removedId: id,
+        hospitalCode: hospital.hospitalCode,
+        message: `Hospital '${hospital.hospitalName}' has been permanently removed by Platform Admin.`
+      });
+    } else {
+      const idx = sandboxDB.hospitals.findIndex((h) => h._id === id || h.id === id || h.hospitalCode === id);
+      if (idx === -1) {
+        return res.status(404).json({ message: 'Hospital not found' });
+      }
+
+      const [removed] = sandboxDB.hospitals.splice(idx, 1);
+      if (!Array.isArray(sandboxDB.removedHospitalIds)) {
+        sandboxDB.removedHospitalIds = [];
+      }
+      [removed._id, removed.id, removed.hospitalCode].filter(Boolean).forEach((key) => {
+        if (!sandboxDB.removedHospitalIds.includes(String(key))) {
+          sandboxDB.removedHospitalIds.push(String(key));
+        }
+      });
+
+      const removedAdminEmail = removed.adminInfo?.email?.toLowerCase();
+      sandboxDB.users = sandboxDB.users.filter((u) => {
+        if (u.role === 'PLATFORM_SUPER_ADMIN') return true;
+        if (u.hospitalId && (u.hospitalId === removed._id || u.hospitalId === removed.id)) return false;
+        if (removedAdminEmail && u.email?.toLowerCase() === removedAdminEmail && u.role === 'HOSPITAL_ADMIN') return false;
+        return true;
+      });
+      sandboxDB.appointments = sandboxDB.appointments.filter((a) => a.hospitalId !== removed._id && a.hospitalId !== removed.id);
+      sandboxDB.departments = sandboxDB.departments.filter((d) => d.hospitalId !== removed._id && d.hospitalId !== removed.id);
+      sandboxDB.medicines = sandboxDB.medicines.filter((m) => m.hospitalId !== removed._id && m.hospitalId !== removed.id);
+      sandboxDB.bedRooms = sandboxDB.bedRooms.filter((b) => b.hospitalId !== removed._id && b.hospitalId !== removed.id);
+      sandboxDB.emergencyCases = sandboxDB.emergencyCases.filter((e) => e.hospitalId !== removed._id && e.hospitalId !== removed.id);
+      sandboxDB.ambulances = sandboxDB.ambulances.filter((a) => a.hospitalId !== removed._id && a.hospitalId !== removed.id);
+      sandboxDB.messages = (sandboxDB.messages || []).filter((m) => m.hospitalId !== removed._id && m.hospitalId !== removed.id);
+
+      logPlatformActivity('Hospital Removed', `${removed.hospitalName} (${removed.hospitalCode})`, req.user?.fullName);
+      saveSandboxStore(sandboxDB);
+
+      return res.json({
+        success: true,
+        removedId: removed._id || id,
+        hospitalCode: removed.hospitalCode,
+        message: `Hospital '${removed.hospitalName}' has been permanently removed by Platform Admin.`
+      });
+    }
+  } catch (error) {
+    console.error('Delete Hospital Error:', error);
+    return res.status(500).json({ message: 'Failed to remove hospital' });
   }
 };

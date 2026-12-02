@@ -455,6 +455,7 @@ export default function PatientPortal() {
 
     const record = {
       id: inquiryId,
+      hospitalId: selectedHospital?._id || 'hosp_default_1',
       channel: contactChannel,
       name: trimmedName,
       email: trimmedEmail,

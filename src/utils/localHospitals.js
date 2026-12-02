@@ -1,5 +1,6 @@
 const LOCAL_HOSPITALS_KEY = 'sh_local_hospitals';
 const PENDING_NOTICE_KEY = 'sh_pending_hospital_notices';
+const REMOVED_HOSPITALS_KEY = 'sh_removed_hospital_ids';
 
 export const DEFAULT_SEEDED_HOSPITALS = [
   {
@@ -94,13 +95,35 @@ const normalizeHospitalRecord = (h) => {
   };
 };
 
+export const getRemovedHospitalIds = () => {
+  try {
+    const raw = localStorage.getItem(REMOVED_HOSPITALS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const isHospitalRemoved = (h, removedSet) => {
+  if (!h || !removedSet || removedSet.size === 0) return false;
+  return (
+    (h._id && removedSet.has(String(h._id))) ||
+    (h.id && removedSet.has(String(h.id))) ||
+    (h.hospitalCode && removedSet.has(String(h.hospitalCode)))
+  );
+};
+
 export const getLocalHospitals = () => {
+  const removedSet = new Set(getRemovedHospitalIds());
   try {
     const raw = localStorage.getItem(LOCAL_HOSPITALS_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map(normalizeHospitalRecord).filter(Boolean);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map(normalizeHospitalRecord)
+          .filter((h) => Boolean(h) && !isHospitalRemoved(h, removedSet));
       }
     }
     const legacy = localStorage.getItem('sh_public_hospitals');
@@ -113,15 +136,168 @@ export const getLocalHospitals = () => {
             merged.push(seed);
           }
         });
-        saveLocalHospitals(merged);
-        return merged.map(normalizeHospitalRecord).filter(Boolean);
+        const cleanMerged = merged.filter((h) => Boolean(h) && !isHospitalRemoved(h, removedSet));
+        saveLocalHospitals(cleanMerged);
+        return cleanMerged.map(normalizeHospitalRecord).filter(Boolean);
       }
     }
   } catch {
     // Ignore storage read errors
   }
-  saveLocalHospitals(DEFAULT_SEEDED_HOSPITALS);
-  return DEFAULT_SEEDED_HOSPITALS;
+  const initial = DEFAULT_SEEDED_HOSPITALS.filter((h) => !isHospitalRemoved(h, removedSet));
+  saveLocalHospitals(initial);
+  return initial;
+};
+
+export const upsertLocalHospital = (hospital, { persistedOffline } = {}) => {
+  if (!hospital) return;
+  const normalized = normalizeHospitalRecord({
+    ...hospital,
+    ...(persistedOffline !== undefined ? { persistedOffline } : {})
+  });
+  try {
+    // If re-registered, ensure its keys are no longer blocked by removed list
+    const removed = getRemovedHospitalIds().filter(
+      (k) =>
+        k !== String(normalized._id) &&
+        k !== String(normalized.id) &&
+        k !== String(normalized.hospitalCode)
+    );
+    localStorage.setItem(REMOVED_HOSPITALS_KEY, JSON.stringify(removed));
+  } catch {
+    // Ignore
+  }
+  const current = getLocalHospitals();
+  const idx = current.findIndex(
+    (h) =>
+      (h._id && normalized._id && h._id === normalized._id) ||
+      (h.hospitalCode && normalized.hospitalCode && h.hospitalCode === normalized.hospitalCode)
+  );
+  let next;
+  if (idx >= 0) {
+    next = current.map((h, i) => (i === idx ? { ...h, ...normalized } : h));
+  } else {
+    next = [normalized, ...current];
+  }
+  saveLocalHospitals(next);
+};
+
+export const mergeServerHospitalsWithLocal = (serverList = [], { onlyActive = false } = {}) => {
+  const removedSet = new Set(getRemovedHospitalIds());
+  const cleanServer = (Array.isArray(serverList) ? serverList : [])
+    .map(normalizeHospitalRecord)
+    .filter((h) => Boolean(h) && !isHospitalRemoved(h, removedSet));
+
+  const localList = getLocalHospitals();
+  const offlineExtras = localList.filter((loc) => {
+    if (!loc?.persistedOffline) return false;
+    if (isHospitalRemoved(loc, removedSet)) return false;
+    if (onlyActive && loc.status !== 'ACTIVE') return false;
+    return !cleanServer.some(
+      (srv) =>
+        (srv._id && loc._id && srv._id === loc._id) ||
+        (srv.hospitalCode && loc.hospitalCode && srv.hospitalCode === loc.hospitalCode) ||
+        (srv.email && loc.email && srv.email.toLowerCase() === loc.email.toLowerCase())
+    );
+  });
+
+  const merged = [...offlineExtras, ...cleanServer];
+
+  if (!onlyActive) {
+    // Refresh full local cache when fetched from full admin directory
+    saveLocalHospitals(merged);
+  } else {
+    // Merge active server entries into local store while retaining local pending/other records
+    const combinedFull = [...offlineExtras];
+    cleanServer.forEach((srv) => {
+      const existingLocal = localList.find(
+        (l) =>
+          (l._id && srv._id && l._id === srv._id) ||
+          (l.hospitalCode && srv.hospitalCode && l.hospitalCode === srv.hospitalCode)
+      );
+      combinedFull.push({ ...(existingLocal || {}), ...srv });
+    });
+    localList.forEach((loc) => {
+      if (isHospitalRemoved(loc, removedSet)) return;
+      const already = combinedFull.some(
+        (c) =>
+          (c._id && loc._id && c._id === loc._id) ||
+          (c.hospitalCode && loc.hospitalCode && c.hospitalCode === loc.hospitalCode)
+      );
+      if (!already && (loc.persistedOffline || loc.status === 'PENDING' || loc.status === 'SUSPENDED')) {
+        combinedFull.push(loc);
+      }
+    });
+    saveLocalHospitals(combinedFull);
+  }
+
+  return merged;
+};
+
+export const deleteOfflineHospital = (targetIdOrHospital) => {
+  const targetId =
+    typeof targetIdOrHospital === 'string'
+      ? targetIdOrHospital
+      : targetIdOrHospital?._id || targetIdOrHospital?.id || targetIdOrHospital?.hospitalCode;
+  if (!targetId) return null;
+
+  const list = getLocalHospitals();
+  const target = list.find(
+    (h) => h._id === targetId || h.id === targetId || h.hospitalCode === targetId
+  ) || (typeof targetIdOrHospital === 'object' ? targetIdOrHospital : null);
+
+  const next = list.filter(
+    (h) => h._id !== targetId && h.id !== targetId && h.hospitalCode !== targetId && (!target?.hospitalCode || h.hospitalCode !== target.hospitalCode)
+  );
+  saveLocalHospitals(next);
+
+  try {
+    const removedIds = getRemovedHospitalIds();
+    const keysToRecord = [targetId, target?._id, target?.id, target?.hospitalCode].filter(Boolean).map(String);
+    const updatedRemoved = Array.from(new Set([...removedIds, ...keysToRecord]));
+    localStorage.setItem(REMOVED_HOSPITALS_KEY, JSON.stringify(updatedRemoved));
+
+    const notices = getPendingHospitalNotices().filter(
+      (n) => !keysToRecord.includes(String(n._id)) && !keysToRecord.includes(String(n.hospitalCode))
+    );
+    localStorage.setItem(PENDING_NOTICE_KEY, JSON.stringify(notices));
+
+    const rawOverrides = localStorage.getItem('sh_hospital_contact_overrides');
+    if (rawOverrides) {
+      const ovMap = JSON.parse(rawOverrides);
+      keysToRecord.forEach((k) => delete ovMap[k]);
+      localStorage.setItem('sh_hospital_contact_overrides', JSON.stringify(ovMap));
+    }
+
+    const rawSelected = localStorage.getItem('sh_selected_hospital');
+    if (rawSelected) {
+      const sel = JSON.parse(rawSelected);
+      if (
+        sel &&
+        (keysToRecord.includes(String(sel._id)) || keysToRecord.includes(String(sel.hospitalCode)))
+      ) {
+        const nextActive = next.find((h) => h.status === 'ACTIVE') || null;
+        if (nextActive) {
+          localStorage.setItem('sh_selected_hospital', JSON.stringify(nextActive));
+        } else {
+          localStorage.removeItem('sh_selected_hospital');
+        }
+      }
+    }
+
+    const adminEmail = target?.adminInfo?.email?.toLowerCase();
+    if (adminEmail) {
+      const mockUsers = JSON.parse(localStorage.getItem('sh_mock_users') || '[]');
+      const filteredUsers = mockUsers.filter(
+        (u) => !(u.email?.toLowerCase() === adminEmail && (u.role === 'hospital_admin' || u.role === 'HOSPITAL_ADMIN' || u.role === 'admin'))
+      );
+      localStorage.setItem('sh_mock_users', JSON.stringify(filteredUsers));
+    }
+  } catch {
+    // Ignore storage issues
+  }
+
+  return target || { _id: targetId };
 };
 
 export const saveLocalHospitals = (list) => {
@@ -201,6 +377,7 @@ export const registerLocalHospitalOffline = (payload) => {
       phone: (payload.adminPhone || '').trim()
     },
     status: 'PENDING',
+    persistedOffline: true,
     statusReason: 'Awaiting Super Admin approval',
     subscriptionPlan: payload.subscriptionPlan || 'PROFESSIONAL',
     subscriptionStatus: 'TRIAL',

@@ -13,6 +13,7 @@ import {
 } from '../models/HospitalEntities.js';
 import { logPlatformActivity } from './platformController.js';
 import { sandboxDB } from './apiController.js';
+import { saveSandboxStore } from '../utils/sandboxStore.js';
 
 const HOSPITAL_TYPE_MAP = {
   'Multi-Specialty': 'Multispecialty Hospital',
@@ -324,6 +325,7 @@ export const registerHospital = async (req, res) => {
         hospitalId: hospId,
         status: 'pending'
       });
+      saveSandboxStore(sandboxDB);
 
       logPlatformActivity('New Hospital Application (Sandbox)', `${hospitalName} (${hCode})`, 'Public Intake');
       return res.status(201).json({
@@ -427,18 +429,14 @@ export const getHospitalBySlug = async (req, res) => {
 
       return res.json({ hospital });
     } else {
-      return res.json({
-        hospital: {
-          _id: 'hosp_default_1',
-          hospitalName: 'MediCare+ Central Hospital',
-          hospitalCode: 'MED-001',
-          slug: 'medicare-central',
-          city: 'Metro City',
-          state: 'Central',
-          hospitalType: 'Multispecialty Hospital',
-          logo: '/hospital_default.png'
-        }
-      });
+      const targetSlug = (slug || '').toLowerCase();
+      const matched = sandboxDB.hospitals.find(
+        (h) => h.slug?.toLowerCase() === targetSlug && h.status === 'ACTIVE'
+      );
+      if (!matched) {
+        return res.status(404).json({ message: 'Active hospital not found with this identifier' });
+      }
+      return res.json({ hospital: matched });
     }
   } catch (error) {
     console.error('Get Hospital By Slug Error:', error);
@@ -470,21 +468,18 @@ export const getHospitalProfile = async (req, res) => {
         }
       });
     } else {
+      const targetId = hospitalId || 'hosp_default_1';
+      const sandboxHosp =
+        sandboxDB.hospitals.find((h) => h._id === targetId || h.id === targetId || h.hospitalCode === targetId) ||
+        (req.isPlatformSuperAdmin ? sandboxDB.hospitals.find((h) => h.status === 'ACTIVE') || sandboxDB.hospitals[0] : null);
+      if (!sandboxHosp) {
+        return res.status(404).json({ message: 'Hospital profile not found' });
+      }
       return res.json({
         hospital: {
-          _id: hospitalId || 'hosp_default_1',
-          name: 'MediCare+ Central Hospital',
-          hospitalName: 'MediCare+ Central Hospital',
-          hospitalCode: 'MED-001',
-          email: 'support@medicareplus.health',
-          contactEmail: 'support@medicareplus.health',
-          phone: '1800-452-9000',
-          address: '100 Medical Center Blvd',
-          city: 'Metro City',
-          state: 'Central',
-          postalCode: '110001',
-          status: 'ACTIVE',
-          subscriptionPlan: 'ENTERPRISE'
+          ...sandboxHosp,
+          name: sandboxHosp.hospitalName || sandboxHosp.name,
+          contactEmail: sandboxHosp.email || sandboxHosp.contactEmail
         }
       });
     }
@@ -610,19 +605,28 @@ export const updateHospitalProfile = async (req, res) => {
         }
       }
 
+      const idx = sandboxDB.hospitals.findIndex((h) => h._id === targetId || h.id === targetId);
+      const existingSandbox = idx >= 0 ? sandboxDB.hospitals[idx] : {};
+      const updatedSandbox = {
+        ...existingSandbox,
+        _id: targetId,
+        ...(hospitalName ? { name: hospitalName.trim(), hospitalName: hospitalName.trim() } : {}),
+        ...(requestedEmail ? { email: requestedEmail, contactEmail: requestedEmail } : {}),
+        ...(requestedPhone ? { phone: requestedPhone } : {}),
+        ...(address ? { address: address.toString().trim() } : {}),
+        ...(city ? { city: city.toString().trim() } : {}),
+        ...(state ? { state: state.toString().trim() } : {}),
+        ...(postalCode ? { postalCode: postalCode.toString().trim() } : {})
+      };
+      if (idx >= 0) {
+        sandboxDB.hospitals[idx] = updatedSandbox;
+        saveSandboxStore(sandboxDB);
+      }
+
       return res.json({
         success: true,
         message: 'Hospital contact details updated (sandbox mode)',
-        hospital: {
-          _id: targetId,
-          ...(hospitalName ? { name: hospitalName.trim(), hospitalName: hospitalName.trim() } : {}),
-          ...(requestedEmail ? { email: requestedEmail, contactEmail: requestedEmail } : {}),
-          ...(requestedPhone ? { phone: requestedPhone } : {}),
-          ...(address ? { address: address.toString().trim() } : {}),
-          ...(city ? { city: city.toString().trim() } : {}),
-          ...(state ? { state: state.toString().trim() } : {}),
-          ...(postalCode ? { postalCode: postalCode.toString().trim() } : {})
-        }
+        hospital: updatedSandbox
       });
     }
   } catch (error) {
@@ -692,20 +696,34 @@ export const getHospitalDashboardStats = async (req, res) => {
         }
       });
     } else {
-      // Sandbox fallback metrics
+      const targetHosp = hospitalId || 'hosp_default_1';
+      const today = new Date().toISOString().split('T')[0];
+      const staffRoles = ['receptionist', 'nurse', 'pharmacist', 'lab_technician'];
+      const totalDoctors = sandboxDB.users.filter((u) => u.hospitalId === targetHosp && u.role?.toLowerCase() === 'doctor').length;
+      const totalStaff = sandboxDB.users.filter((u) => u.hospitalId === targetHosp && staffRoles.includes(u.role?.toLowerCase())).length;
+      const apps = sandboxDB.appointments.filter((a) => a.hospitalId === targetHosp);
+      const todayAppointments = apps.filter((a) => a.date === today).length;
+      const availableBeds = sandboxDB.bedRooms.filter((b) => b.hospitalId === targetHosp && b.status === 'Available').length;
+      const occupiedBeds = sandboxDB.bedRooms.filter((b) => b.hospitalId === targetHosp && b.status === 'Occupied').length;
+      const lowStockMedicines = sandboxDB.medicines.filter((m) => m.hospitalId === targetHosp && m.stockQuantity <= (m.lowStockLimit || 10)).length;
+      const pendingLabReports = sandboxDB.labReports.filter((l) => l.hospitalId === targetHosp && l.status === 'Pending').length;
+      const emergencyCases = sandboxDB.emergencyCases.filter((e) => e.hospitalId === targetHosp && e.status !== 'Discharged').length;
+      const hospitalRevenue = apps.filter((a) => a.status === 'Completed' || a.paymentStatus === 'Paid').reduce((sum, a) => sum + (Number(a.fees) || 0), 0);
+      const departmentsCount = sandboxDB.departments.filter((d) => d.hospitalId === targetHosp).length;
+
       return res.json({
         kpis: {
-          totalDoctors: 6,
-          totalStaff: 4,
-          totalAppointments: 18,
-          todayAppointments: 4,
-          availableBeds: 3,
-          occupiedBeds: 1,
-          lowStockMedicines: 1,
-          pendingLabReports: 2,
-          emergencyCases: 1,
-          hospitalRevenue: 2850,
-          departmentsCount: 5
+          totalDoctors,
+          totalStaff,
+          totalAppointments: apps.length,
+          todayAppointments,
+          availableBeds,
+          occupiedBeds,
+          lowStockMedicines,
+          pendingLabReports,
+          emergencyCases,
+          hospitalRevenue,
+          departmentsCount
         }
       });
     }

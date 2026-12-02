@@ -22,6 +22,7 @@ import ClerkModal from './ClerkModal';
 import HospitalSelector from './HospitalSelector';
 import HospitalSettingsModal from './HospitalSettingsModal';
 import EditProfileModal from './EditProfileModal';
+import { acquireManualScrollLock } from '../utils/scrollLock';
 import { 
   Menu, 
   X, 
@@ -228,16 +229,12 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isMobileMenuOpen, isMobilePortalsOpen]);
 
-  // Lock background body scroll when mobile drawer is open, then restore on close
+  // Lock background body & html scroll when mobile drawer or portals dialog is open
   useEffect(() => {
-    if (isMobileMenuOpen) {
-      const originalOverflow = window.getComputedStyle(document.body).overflow;
-      document.body.style.overflow = 'hidden';
-      return () => {
-        document.body.style.overflow = originalOverflow;
-      };
+    if (isMobileMenuOpen || isMobilePortalsOpen) {
+      return acquireManualScrollLock();
     }
-  }, [isMobileMenuOpen]);
+  }, [isMobileMenuOpen, isMobilePortalsOpen]);
 
   // Sync active header section ('home' | 'doctors' | 'services') while scrolling on the home page
   useEffect(() => {
@@ -725,12 +722,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
 
       {/* 2. Slide-In Popup Drawer from the Right (Mobile & Desktop) */}
       <aside 
-        className={`mobile-menu-drawer w-[290px] xs:w-[330px] sm:w-[360px] max-w-[85vw] bg-white dark:bg-[#090b14] border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col justify-between transition-transform duration-300 ease-out select-none motion-reduce:transition-none ${
-          isMobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+        className={`mobile-menu-drawer overscroll-contain w-[290px] xs:w-[330px] sm:w-[360px] max-w-[85vw] bg-white dark:bg-[#090b14] border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col justify-between transition-transform duration-300 ease-out select-none motion-reduce:transition-none ${
+          isMobileMenuOpen ? 'translate-x-0 pointer-events-auto' : 'translate-x-full pointer-events-none'
         }`}
         onClick={(e) => e.stopPropagation()}
         aria-label="Navigation Drawer"
-        aria-modal="true"
+        aria-hidden={!isMobileMenuOpen}
+        aria-modal={isMobileMenuOpen ? 'true' : undefined}
         role="dialog"
       >
         {/* Top Header Profile Section: Conditional Authenticated vs Guest Mode */}

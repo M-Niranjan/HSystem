@@ -3,7 +3,8 @@ import axios from 'axios';
 import { getApiUrl } from '../../utils/api';
 import {
   DEFAULT_SEEDED_HOSPITALS,
-  getOfflineActiveHospitalsPayload
+  getOfflineActiveHospitalsPayload,
+  mergeServerHospitalsWithLocal
 } from '../../utils/localHospitals';
 import {
   buildDuplicateConflictPayload,
@@ -67,7 +68,7 @@ const FALLBACK_DOCTORS = [
     reviews: [{ name: "Jessica Alba", rating: 5, comment: "Attentive, empathetic, and highly professional!" }]
   },
   {
-    _id: "doc_6", id: "doc_6",
+    _id: "doc_6", id: "doc_6", hospitalId: "hosp_default_1",
     name: "Dr. Sanjay Gupta", specialty: "Dermatologist", gender: "Male", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
     image: "/doctor_sanjay_gupta.jpg",
     email: "sanjay.gupta@medicare.com",
@@ -75,6 +76,26 @@ const FALLBACK_DOCTORS = [
     availableDays: ["Wednesday", "Friday"],
     availableSlots: ["10:00 AM", "11:30 AM", "01:30 PM", "03:00 PM"],
     reviews: [{ name: "Bruce Wayne", rating: 4.5, comment: "Excellent treatment for skin rashes." }]
+  },
+  {
+    _id: "doc_cch_1", id: "doc_cch_1", hospitalId: "hosp_cch_2",
+    name: "Dr. Sunita Kulkarni", specialty: "Endocrinology", gender: "Female", rating: 4.9, reviewsCount: 89, successRate: "97%", fees: 200,
+    image: "/doctor_female_default.jpg",
+    email: "sunita.kulkarni@citycare.org",
+    bio: "Senior Endocrinologist & Diabetologist serving patients at City Care Hospital, Bengaluru.",
+    availableDays: ["Monday", "Wednesday", "Friday"],
+    availableSlots: ["09:30 AM", "11:00 AM", "03:00 PM"],
+    reviews: []
+  },
+  {
+    _id: "doc_amh_1", id: "doc_amh_1", hospitalId: "hosp_amh_3",
+    name: "Dr. Meera Nambiar", specialty: "Pulmonology", gender: "Female", rating: 4.9, reviewsCount: 112, successRate: "98%", fees: 220,
+    image: "/doctor_female_default.jpg",
+    email: "meera.nambiar@apollomulti.org",
+    bio: "Lead Pulmonology & Allergy Specialist at Apollo Multispeciality Hospital, Chennai.",
+    availableDays: ["Tuesday", "Thursday", "Saturday"],
+    availableSlots: ["10:00 AM", "12:00 PM", "04:00 PM"],
+    reviews: []
   }
 ];
 
@@ -350,7 +371,7 @@ const clearHospitalOverride = (hospital) => {
 const mergeHospitalOverride = (hospital) => {
   if (!hospital) return hospital;
   const map = readHospitalOverrides();
-  const ov = (hospital._id && map[hospital._id]) || (hospital.hospitalCode && map[hospital.hospitalCode]) || map.hosp_default_1;
+  const ov = (hospital._id && map[hospital._id]) || (hospital.hospitalCode && map[hospital.hospitalCode]);
   if (!ov) return hospital;
   return {
     ...hospital,
@@ -444,21 +465,25 @@ export const fetchPublicHospitalsThunk = createAsyncThunk(
       const list = Array.isArray(response.data) 
         ? response.data 
         : (response.data?.hospitals || []);
-      const normalized = list.map(h => ({
-        ...h,
-        name: h.name || h.hospitalName || 'Hospital',
-        hospitalName: h.hospitalName || h.name || 'Hospital',
-        email: h.email || h.contactEmail || '',
-        contactEmail: h.contactEmail || h.email || ''
-      }));
+      const normalized = mergeServerHospitalsWithLocal(
+        list.map(h => ({
+          ...h,
+          name: h.name || h.hospitalName || 'Hospital',
+          hospitalName: h.hospitalName || h.name || 'Hospital',
+          email: h.email || h.contactEmail || '',
+          contactEmail: h.contactEmail || h.email || ''
+        })),
+        { onlyActive: true }
+      );
+      const offlinePending = getOfflineActiveHospitalsPayload()?.pendingCount || 0;
       return {
         hospitals: normalized,
-        pendingCount: response.data?.pendingCount || 0
+        pendingCount: Math.max(response.data?.pendingCount || 0, offlinePending)
       };
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback public hospitals list:', error.message);
       const offline = getOfflineActiveHospitalsPayload();
-      const baseList = offline.hospitals?.length ? offline.hospitals : DEFAULT_SEEDED_HOSPITALS;
+      const baseList = offline.hospitals?.length ? offline.hospitals : [];
       return {
         hospitals: baseList.map(mergeHospitalOverride),
         pendingCount: offline.pendingCount || 0
@@ -594,27 +619,31 @@ export const fetchDoctorsThunk = createAsyncThunk(
   'medicare/fetchDoctors',
   async (targetHospitalId, { getState }) => {
     const state = getState();
-    const hospId = targetHospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId;
+    const hospId = targetHospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId || 'hosp_default_1';
     let docs;
     try {
-      const url = hospId ? `${API_URL}/doctors?hospitalId=${hospId}` : `${API_URL}/doctors`;
+      const url = `${API_URL}/doctors?hospitalId=${hospId}`;
       const response = await axios.get(url, getAuthHeaders(hospId));
-      docs = Array.isArray(response.data) ? [...response.data] : [...FALLBACK_DOCTORS];
+      docs = Array.isArray(response.data) ? [...response.data] : [];
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback local doctors list:', error.message);
       const localDocs = localStorage.getItem('sh_doctors');
-      docs = localDocs ? JSON.parse(localDocs) : [...FALLBACK_DOCTORS];
+      const rawDocs = localDocs ? JSON.parse(localDocs) : FALLBACK_DOCTORS;
+      docs = rawDocs.filter((d) => (d.hospitalId || 'hosp_default_1') === hospId);
     }
 
-    // Also include any doctors onboarded locally in sh_mock_users
+    // Strictly merge ONLY doctors belonging to the active hospital (never cross-tenant leak)
     try {
       const mockUsers = JSON.parse(localStorage.getItem('sh_mock_users') || '[]');
-      const mockDoctors = mockUsers.filter(u => u.role === 'doctor');
+      const mockDoctors = mockUsers.filter(
+        (u) => u.role === 'doctor' && (u.hospitalId || 'hosp_default_1') === hospId
+      );
       for (const md of mockDoctors) {
         if (!docs.some(d => d.email?.toLowerCase() === md.email?.toLowerCase())) {
           docs.push({
             _id: md.id || md.uid,
             id: md.id || md.uid,
+            hospitalId: hospId,
             name: md.fullName,
             specialty: md.specialization || md.department || 'General Medicine',
             fees: md.fees || 150,
@@ -638,17 +667,22 @@ export const fetchDoctorsThunk = createAsyncThunk(
 
 export const onboardDoctorThunk = createAsyncThunk(
   'medicare/onboardDoctor',
-  async (docData, { rejectWithValue, dispatch }) => {
+  async (docData, { rejectWithValue, dispatch, getState }) => {
+    const state = getState();
+    const hospId = docData.hospitalId || state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
+    const scopedPayload = { ...docData, hospitalId: hospId };
     try {
-      const response = await axios.post(`${API_URL}/doctors/onboard`, docData, getAuthHeaders());
-      dispatch(fetchDoctorsThunk());
+      const response = await axios.post(`${API_URL}/doctors/onboard`, scopedPayload, getAuthHeaders(hospId));
+      dispatch(fetchDoctorsThunk(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, onboarding doctor in local storage...');
         const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
         const cleanDocEmail = (docData.email || '').trim().toLowerCase();
-        const duplicateDoc = cleanDocEmail && doctors.find((d) => (d.email || '').toLowerCase() === cleanDocEmail);
+        const duplicateDoc = cleanDocEmail && doctors.find(
+          (d) => (d.hospitalId || 'hosp_default_1') === hospId && (d.email || '').toLowerCase() === cleanDocEmail
+        );
         if (duplicateDoc) {
           const popupPayload = buildDuplicateConflictPayload({
             section: 'Admin Staff & Doctor Onboarding',
@@ -662,14 +696,15 @@ export const onboardDoctorThunk = createAsyncThunk(
         const newDoc = {
           _id: `doc_${Date.now()}`,
           id: `doc_${Date.now()}`,
-          ...docData,
+          ...scopedPayload,
+          hospitalId: hospId,
           rating: 5.0,
           reviewsCount: 0,
           reviews: []
         };
         doctors.push(newDoc);
         localStorage.setItem('sh_doctors', JSON.stringify(doctors));
-        dispatch(fetchDoctorsThunk());
+        dispatch(fetchDoctorsThunk(hospId));
         return newDoc;
       }
       const dupPayload = extractAxiosDuplicatePayload(error, 'Admin Staff & Doctor Onboarding');
@@ -683,18 +718,22 @@ export const onboardDoctorThunk = createAsyncThunk(
 
 export const pruneDoctorThunk = createAsyncThunk(
   'medicare/pruneDoctor',
-  async (docId, { rejectWithValue, dispatch }) => {
+  async (docId, { rejectWithValue, dispatch, getState }) => {
+    const state = getState();
+    const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
-      const response = await axios.delete(`${API_URL}/doctors/${docId}`, getAuthHeaders());
-      dispatch(fetchDoctorsThunk());
+      const response = await axios.delete(`${API_URL}/doctors/${docId}`, getAuthHeaders(hospId));
+      dispatch(fetchDoctorsThunk(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, pruning doctor in local storage...');
         const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
-        const filtered = doctors.filter(d => d._id !== docId && d.id !== docId);
+        const filtered = doctors.filter(
+          (d) => !((d._id === docId || d.id === docId) && (d.hospitalId || 'hosp_default_1') === hospId)
+        );
         localStorage.setItem('sh_doctors', JSON.stringify(filtered));
-        dispatch(fetchDoctorsThunk());
+        dispatch(fetchDoctorsThunk(hospId));
         return { id: docId };
       }
       return rejectWithValue(error.response?.data?.message || 'Pruning doctor profile failed');
@@ -704,20 +743,24 @@ export const pruneDoctorThunk = createAsyncThunk(
 
 export const updateDoctorScheduleThunk = createAsyncThunk(
   'medicare/updateDoctorSchedule',
-  async ({ id, availableDays, availableSlots }, { rejectWithValue, dispatch }) => {
+  async ({ id, availableDays, availableSlots }, { rejectWithValue, dispatch, getState }) => {
+    const state = getState();
+    const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
-      const response = await axios.put(`${API_URL}/doctors/schedule/${id}`, { availableDays, availableSlots }, getAuthHeaders());
-      dispatch(fetchDoctorsThunk());
+      const response = await axios.put(`${API_URL}/doctors/schedule/${id}`, { availableDays, availableSlots }, getAuthHeaders(hospId));
+      dispatch(fetchDoctorsThunk(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, updating doctor schedule in local storage...');
         const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
         const updated = doctors.map(d => 
-          (d._id === id || d.id === id) ? { ...d, availableDays, availableSlots } : d
+          ((d._id === id || d.id === id) && (d.hospitalId || 'hosp_default_1') === hospId)
+            ? { ...d, availableDays, availableSlots }
+            : d
         );
         localStorage.setItem('sh_doctors', JSON.stringify(updated));
-        dispatch(fetchDoctorsThunk());
+        dispatch(fetchDoctorsThunk(hospId));
         return { id, availableDays, availableSlots };
       }
       return rejectWithValue(error.response?.data?.message || 'Updating doctor schedule failed');
@@ -727,20 +770,24 @@ export const updateDoctorScheduleThunk = createAsyncThunk(
 
 export const updateDoctorFeesThunk = createAsyncThunk(
   'medicare/updateDoctorFees',
-  async ({ id, fees }, { rejectWithValue, dispatch }) => {
+  async ({ id, fees }, { rejectWithValue, dispatch, getState }) => {
+    const state = getState();
+    const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
-      const response = await axios.put(`${API_URL}/doctors/fees/${id}`, { fees }, getAuthHeaders());
-      dispatch(fetchDoctorsThunk());
+      const response = await axios.put(`${API_URL}/doctors/fees/${id}`, { fees }, getAuthHeaders(hospId));
+      dispatch(fetchDoctorsThunk(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, updating doctor fees in local storage...');
         const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
         const updated = doctors.map(d => 
-          (d._id === id || d.id === id) ? { ...d, fees: Number(fees) } : d
+          ((d._id === id || d.id === id) && (d.hospitalId || 'hosp_default_1') === hospId)
+            ? { ...d, fees: Number(fees) }
+            : d
         );
         localStorage.setItem('sh_doctors', JSON.stringify(updated));
-        dispatch(fetchDoctorsThunk());
+        dispatch(fetchDoctorsThunk(hospId));
         return { id, fees };
       }
       return rejectWithValue(error.response?.data?.message || 'Updating doctor fees failed');
@@ -752,15 +799,16 @@ export const fetchServicesThunk = createAsyncThunk(
   'medicare/fetchServices',
   async (targetHospitalId, { getState }) => {
     const state = getState();
-    const hospId = targetHospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId;
+    const hospId = targetHospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId || 'hosp_default_1';
     try {
-      const url = hospId ? `${API_URL}/services?hospitalId=${hospId}` : `${API_URL}/services`;
+      const url = `${API_URL}/services?hospitalId=${hospId}`;
       const response = await axios.get(url, getAuthHeaders(hospId));
       return response.data;
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback local services list:', error.message);
       const localServices = localStorage.getItem('sh_services');
-      return localServices ? JSON.parse(localServices) : FALLBACK_SERVICES;
+      const rawServices = localServices ? JSON.parse(localServices) : FALLBACK_SERVICES;
+      return rawServices.filter((s) => (s.hospitalId || 'hosp_default_1') === hospId);
     }
   }
 );
@@ -769,17 +817,19 @@ export const onboardServiceThunk = createAsyncThunk(
   'medicare/onboardService',
   async (servData, { rejectWithValue, dispatch, getState }) => {
     const state = getState();
-    const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id;
+    const hospId = servData.hospitalId || state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
-      const response = await axios.post(`${API_URL}/services/onboard`, servData, getAuthHeaders(hospId));
-      dispatch(fetchServicesThunk());
+      const response = await axios.post(`${API_URL}/services/onboard`, { ...servData, hospitalId: hospId }, getAuthHeaders(hospId));
+      dispatch(fetchServicesThunk(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, onboarding service in local storage...');
         const services = JSON.parse(localStorage.getItem('sh_services') || JSON.stringify(FALLBACK_SERVICES));
         const cleanName = (servData.name || '').trim();
-        const existingServ = services.find((s) => (s.name || '').trim().toLowerCase() === cleanName.toLowerCase());
+        const existingServ = services.find(
+          (s) => (s.hospitalId || 'hosp_default_1') === hospId && (s.name || '').trim().toLowerCase() === cleanName.toLowerCase()
+        );
         if (existingServ) {
           const popupPayload = buildDuplicateConflictPayload({
             section: 'Diagnostic Services Management',
@@ -794,11 +844,12 @@ export const onboardServiceThunk = createAsyncThunk(
           _id: `serv_${Date.now()}`,
           id: `serv_${Date.now()}`,
           ...servData,
+          hospitalId: hospId,
           name: cleanName
         };
         services.push(newServ);
         localStorage.setItem('sh_services', JSON.stringify(services));
-        dispatch(fetchServicesThunk());
+        dispatch(fetchServicesThunk(hospId));
         return newServ;
       }
       const dupPayload = extractAxiosDuplicatePayload(error, 'Diagnostic Services Management');
@@ -812,15 +863,23 @@ export const onboardServiceThunk = createAsyncThunk(
 
 export const fetchPatientAppointmentsThunk = createAsyncThunk(
   'medicare/fetchPatientAppointments',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, getState }) => {
+    const state = getState();
+    const hospId = state.medicare?.selectedHospital?._id;
+    const patEmail = (state.auth?.user?.email || '').toLowerCase();
     try {
-      const response = await axios.get(`${API_URL}/appointments/patient`, getAuthHeaders());
+      const url = hospId ? `${API_URL}/appointments/patient?hospitalId=${hospId}` : `${API_URL}/appointments/patient`;
+      const response = await axios.get(url, getAuthHeaders(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, loading patient appointments from local storage...');
         const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
-        return appointments;
+        return appointments.filter((a) => {
+          const emailOk = !patEmail || (a.patientEmail || '').toLowerCase() === patEmail;
+          const hospOk = !hospId || (a.hospitalId || 'hosp_default_1') === hospId;
+          return emailOk && hospOk;
+        });
       }
       return rejectWithValue(error.response?.data?.message || 'Failed to load patient appointments');
     }
@@ -829,15 +888,26 @@ export const fetchPatientAppointmentsThunk = createAsyncThunk(
 
 export const fetchDoctorAppointmentsThunk = createAsyncThunk(
   'medicare/fetchDoctorAppointments',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, getState }) => {
+    const state = getState();
+    const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
+    const docEmail = (state.auth?.user?.email || '').toLowerCase();
+    const docName = (state.auth?.user?.fullName || '').toLowerCase();
     try {
-      const response = await axios.get(`${API_URL}/appointments/doctor`, getAuthHeaders());
+      const response = await axios.get(`${API_URL}/appointments/doctor`, getAuthHeaders(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, loading doctor appointments from local storage...');
         const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
-        return appointments;
+        return appointments.filter((a) => {
+          if ((a.hospitalId || 'hosp_default_1') !== hospId) return false;
+          if (!docEmail && !docName) return true;
+          return (
+            (a.doctorEmail && a.doctorEmail.toLowerCase() === docEmail) ||
+            (a.doctorName && a.doctorName.toLowerCase() === docName)
+          );
+        });
       }
       return rejectWithValue(error.response?.data?.message || 'Failed to load doctor visit queue');
     }
@@ -922,21 +992,25 @@ export const bookMedicareAppointmentThunk = createAsyncThunk(
 
 export const updateAppointmentStatusThunk = createAsyncThunk(
   'medicare/updateStatus',
-  async ({ id, status }, { rejectWithValue }) => {
+  async ({ id, status }, { rejectWithValue, getState }) => {
+    const state = getState();
+    const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
-      const response = await axios.put(`${API_URL}/appointments/status/${id}`, { status }, getAuthHeaders());
+      const response = await axios.put(`${API_URL}/appointments/status/${id}`, { status }, getAuthHeaders(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
         console.warn('Backend offline, updating appointment status in local storage...');
         const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
         const updated = appointments.map(a => 
-          (a._id === id || a.id === id) ? { ...a, status } : a
+          ((a._id === id || a.id === id) && (a.hospitalId || 'hosp_default_1') === hospId)
+            ? { ...a, status }
+            : a
         );
         localStorage.setItem('sh_appointments', JSON.stringify(updated));
         
-        const appointment = appointments.find(a => a._id === id || a.id === id);
-        return { ...appointment, status };
+        const appointment = updated.find(a => a._id === id || a.id === id);
+        return appointment || { _id: id, status };
       }
       return rejectWithValue(error.response?.data?.message || 'Failed to update status');
     }
@@ -945,20 +1019,27 @@ export const updateAppointmentStatusThunk = createAsyncThunk(
 
 export const fetchMedicareAdminStatsThunk = createAsyncThunk(
   'medicare/fetchAdminStats',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, getState }) => {
+    const state = getState();
+    const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
-      const response = await axios.get(`${API_URL}/admin/stats`, getAuthHeaders());
+      const response = await axios.get(`${API_URL}/admin/stats`, getAuthHeaders(hospId));
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
-        console.warn('Backend offline, generating mock admin stats...');
-        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]');
+        console.warn('Backend offline, generating scoped mock admin stats...');
+        const appointments = JSON.parse(localStorage.getItem('sh_appointments') || '[]')
+          .filter((a) => (a.hospitalId || 'hosp_default_1') === hospId);
+        const docs = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS))
+          .filter((d) => (d.hospitalId || 'hosp_default_1') === hospId);
         return {
           appointments,
-          doctorsCount: FALLBACK_DOCTORS.length,
-          patientsCount: 15,
+          totalActiveDoctors: docs.length,
+          doctorsCount: docs.length,
+          totalRegisteredUsers: new Set(appointments.map((a) => (a.patientEmail || '').toLowerCase()).filter(Boolean)).size,
+          combinedEarnings: appointments.filter((a) => a.status === 'Completed' || a.paymentStatus === 'Paid').reduce((sum, a) => sum + (Number(a.fees) || 0), 0),
           revenue: appointments.reduce((sum, a) => sum + (a.fees || 0), 0),
-          queriesCount: 8
+          queriesCount: 0
         };
       }
       return rejectWithValue(error.response?.data?.message || 'Failed to load admin metrics');
@@ -1028,7 +1109,7 @@ const medicareSlice = createSlice({
         if (!state.selectedHospital && list.length > 0) {
           state.selectedHospital = list[0];
           localStorage.setItem('sh_selected_hospital', JSON.stringify(list[0]));
-        } else if (state.selectedHospital && list.length > 0) {
+        } else if (state.selectedHospital) {
           const fresh = list.find(
             (h) =>
               (h._id && state.selectedHospital._id && h._id === state.selectedHospital._id) ||
@@ -1037,6 +1118,12 @@ const medicareSlice = createSlice({
           if (fresh) {
             state.selectedHospital = { ...state.selectedHospital, ...fresh };
             localStorage.setItem('sh_selected_hospital', JSON.stringify(state.selectedHospital));
+          } else if (list.length > 0) {
+            state.selectedHospital = list[0];
+            localStorage.setItem('sh_selected_hospital', JSON.stringify(list[0]));
+          } else {
+            state.selectedHospital = null;
+            localStorage.removeItem('sh_selected_hospital');
           }
         }
       })
@@ -1076,6 +1163,11 @@ const medicareSlice = createSlice({
       .addCase(fetchMedicareAdminStatsThunk.fulfilled, (state, action) => {
         state.loading = false;
         state.adminStats = action.payload;
+      })
+      .addCase('auth/logout', (state) => {
+        state.appointments = [];
+        state.adminStats = null;
+        state.bookingSuccess = false;
       })
       .addCase(fetchHospitalProfileThunk.fulfilled, (state, action) => {
         state.loading = false;

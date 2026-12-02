@@ -8,7 +8,10 @@ import {
   getOfflinePlatformHospitals,
   updateOfflineHospitalStatus,
   updateOfflineHospitalSubscription,
-  getLocalHospitals
+  getLocalHospitals,
+  upsertLocalHospital,
+  deleteOfflineHospital,
+  mergeServerHospitalsWithLocal
 } from '../../utils/localHospitals';
 
 const API_URL = getApiUrl();
@@ -78,7 +81,26 @@ export const fetchHospitalsThunk = createAsyncThunk(
         ...getAuthHeaders(),
         params: { status, search, page }
       });
-      return response.data;
+      const serverHospitals = Array.isArray(response.data?.hospitals) ? response.data.hospitals : [];
+      const mergedAll = mergeServerHospitalsWithLocal(serverHospitals, { onlyActive: false });
+      const filteredMerged = mergedAll.filter((h) => {
+        if (status && status !== 'ALL' && h.status !== status.toUpperCase()) return false;
+        if (search) {
+          const q = search.toLowerCase();
+          return (
+            (h.hospitalName || h.name || '').toLowerCase().includes(q) ||
+            (h.hospitalCode || '').toLowerCase().includes(q) ||
+            (h.city || '').toLowerCase().includes(q) ||
+            (h.email || '').toLowerCase().includes(q)
+          );
+        }
+        return true;
+      });
+      return {
+        ...response.data,
+        hospitals: filteredMerged,
+        total: filteredMerged.length
+      };
     } catch (error) {
       if (isNetworkOfflineError(error)) {
         return getOfflinePlatformHospitals({ status, search });
@@ -111,6 +133,9 @@ export const approveHospitalThunk = createAsyncThunk(
   async (id, { rejectWithValue, dispatch }) => {
     try {
       const response = await axios.put(`${API_URL}/platform/hospitals/${id}/approve`, {}, getAuthHeaders());
+      if (response.data?.hospital) {
+        upsertLocalHospital(response.data.hospital, { persistedOffline: false });
+      }
       dispatch(fetchPlatformDashboardThunk());
       dispatch(fetchHospitalsThunk());
       dispatch(fetchPublicHospitalsThunk());
@@ -134,6 +159,9 @@ export const rejectHospitalThunk = createAsyncThunk(
   async ({ id, reason }, { rejectWithValue, dispatch }) => {
     try {
       const response = await axios.put(`${API_URL}/platform/hospitals/${id}/reject`, { reason }, getAuthHeaders());
+      if (response.data?.hospital) {
+        upsertLocalHospital(response.data.hospital, { persistedOffline: false });
+      }
       dispatch(fetchPlatformDashboardThunk());
       dispatch(fetchHospitalsThunk());
       dispatch(fetchPublicHospitalsThunk());
@@ -157,6 +185,9 @@ export const updateHospitalStatusThunk = createAsyncThunk(
   async ({ id, status, reason }, { rejectWithValue, dispatch }) => {
     try {
       const response = await axios.put(`${API_URL}/platform/hospitals/${id}/status`, { status, reason }, getAuthHeaders());
+      if (response.data?.hospital) {
+        upsertLocalHospital(response.data.hospital, { persistedOffline: false });
+      }
       dispatch(fetchPlatformDashboardThunk());
       dispatch(fetchHospitalsThunk());
       dispatch(fetchPublicHospitalsThunk());
@@ -170,6 +201,37 @@ export const updateHospitalStatusThunk = createAsyncThunk(
         return { message: `Hospital status updated to ${status}.`, hospital };
       }
       return rejectWithValue(error.response?.data?.message || 'Failed to update hospital status');
+    }
+  }
+);
+
+// 7. Permanently Remove / Delete Hospital (Platform Super Admin Only)
+export const deleteHospitalThunk = createAsyncThunk(
+  'platform/deleteHospital',
+  async (hospitalOrId, { rejectWithValue, dispatch }) => {
+    const id = typeof hospitalOrId === 'string'
+      ? hospitalOrId
+      : (hospitalOrId?._id || hospitalOrId?.id || hospitalOrId?.hospitalCode);
+    try {
+      const response = await axios.delete(`${API_URL}/platform/hospitals/${id}`, getAuthHeaders());
+      deleteOfflineHospital(hospitalOrId);
+      dispatch(fetchPlatformDashboardThunk());
+      dispatch(fetchHospitalsThunk());
+      dispatch(fetchPublicHospitalsThunk());
+      return { ...response.data, removedId: id };
+    } catch (error) {
+      if (isNetworkOfflineError(error) || error?.response?.status === 404) {
+        const removed = deleteOfflineHospital(hospitalOrId);
+        dispatch(fetchPlatformDashboardThunk());
+        dispatch(fetchHospitalsThunk());
+        dispatch(fetchPublicHospitalsThunk());
+        return {
+          success: true,
+          removedId: id,
+          message: `Hospital '${removed?.hospitalName || removed?.name || 'Branch'}' permanently removed by Admin.`
+        };
+      }
+      return rejectWithValue(error.response?.data?.message || 'Failed to remove hospital');
     }
   }
 );
@@ -310,6 +372,25 @@ const platformSlice = createSlice({
         state.actionSuccess = action.payload.message;
       })
       .addCase(updateHospitalStatusThunk.rejected, (state, action) => {
+        state.actionLoading = false;
+        state.error = action.payload;
+      })
+      // Delete / Remove Hospital
+      .addCase(deleteHospitalThunk.pending, (state) => {
+        state.actionLoading = true;
+      })
+      .addCase(deleteHospitalThunk.fulfilled, (state, action) => {
+        state.actionLoading = false;
+        state.actionSuccess = action.payload?.message || 'Hospital permanently removed.';
+        const removedId = action.payload?.removedId;
+        if (removedId && Array.isArray(state.hospitals)) {
+          state.hospitals = state.hospitals.filter(
+            (h) => h._id !== removedId && h.id !== removedId && h.hospitalCode !== removedId
+          );
+          state.total = state.hospitals.length;
+        }
+      })
+      .addCase(deleteHospitalThunk.rejected, (state, action) => {
         state.actionLoading = false;
         state.error = action.payload;
       })

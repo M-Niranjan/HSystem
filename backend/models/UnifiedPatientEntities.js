@@ -37,6 +37,11 @@ const patientSchema = new mongoose.Schema({
     type: String, 
     required: true // e.g. "1990-04-12"
   },
+  age: {
+    type: Number,
+    min: 0,
+    max: 130
+  },
   gender: { 
     type: String, 
     enum: ['Male', 'Female', 'Other'], 

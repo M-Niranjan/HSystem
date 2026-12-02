@@ -69,6 +69,26 @@ const sandboxDB = {
       availableDays: ["Wednesday", "Friday"],
       availableSlots: ["10:00 AM", "11:30 AM", "01:30 PM", "03:00 PM"],
       reviews: [{ name: "Bruce Wayne", rating: 4.5, comment: "Excellent treatment for skin rashes." }]
+    },
+    {
+      _id: "doc_cch_1", id: "doc_cch_1", hospitalId: "hosp_cch_2",
+      name: "Dr. Sunita Kulkarni", specialty: "Endocrinology", gender: "Female", rating: 4.9, reviewsCount: 89, successRate: "97%", fees: 200,
+      image: "/doctor_female_default.jpg",
+      email: "sunita.kulkarni@citycare.org",
+      bio: "Senior Endocrinologist & Diabetologist serving patients at City Care Hospital, Bengaluru.",
+      availableDays: ["Monday", "Wednesday", "Friday"],
+      availableSlots: ["09:30 AM", "11:00 AM", "03:00 PM"],
+      reviews: []
+    },
+    {
+      _id: "doc_amh_1", id: "doc_amh_1", hospitalId: "hosp_amh_3",
+      name: "Dr. Meera Nambiar", specialty: "Pulmonology", gender: "Female", rating: 4.9, reviewsCount: 112, successRate: "98%", fees: 220,
+      image: "/doctor_female_default.jpg",
+      email: "meera.nambiar@apollomulti.org",
+      bio: "Lead Pulmonology & Allergy Specialist at Apollo Multispeciality Hospital, Chennai.",
+      availableDays: ["Tuesday", "Thursday", "Saturday"],
+      availableSlots: ["10:00 AM", "12:00 PM", "04:00 PM"],
+      reviews: []
     }
   ],
   services: [
@@ -315,21 +335,18 @@ export const getDoctors = async (req, res) => {
 
   if (isDBConnected()) {
     try {
-      const query = {};
-      if (hospitalId && mongoose.Types.ObjectId.isValid(hospitalId)) {
-        query.hospitalId = hospitalId;
+      if (hospitalId && !mongoose.Types.ObjectId.isValid(hospitalId)) {
+        return res.json([]);
       }
+      const query = hospitalId ? { hospitalId } : {};
       const docs = await DoctorProfile.find(query);
       res.json(docs);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    if (hospitalId) {
-      res.json(sandboxDB.doctors.filter(d => d.hospitalId === hospitalId || !d.hospitalId));
-    } else {
-      res.json(sandboxDB.doctors);
-    }
+    const targetHosp = hospitalId || 'hosp_default_1';
+    res.json(sandboxDB.doctors.filter(d => d.hospitalId === targetHosp));
   }
 };
 
@@ -483,26 +500,30 @@ export const updateDoctorSchedule = async (req, res) => {
     try {
       const query = { _id: id };
       if (hospitalId) query.hospitalId = hospitalId;
+      if (req.user?.email) query.email = req.user.email.toLowerCase();
 
       const doc = await DoctorProfile.findOneAndUpdate(
         query,
         { availableDays, availableSlots },
         { new: true }
       );
-      if (!doc) return res.status(404).json({ message: 'Doctor profile not found' });
+      if (!doc) return res.status(404).json({ message: 'Doctor profile not found in this hospital or unauthorized' });
       res.json(doc);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const doc = sandboxDB.doctors.find(d => d.id === id || d._id === id);
-    if (doc) {
-      doc.availableDays = availableDays;
-      doc.availableSlots = availableSlots;
-      res.json(doc);
-    } else {
-      res.status(404).json({ message: 'Doctor not found in sandbox' });
+    const targetHosp = hospitalId || 'hosp_default_1';
+    const doc = sandboxDB.doctors.find(d => (d.id === id || d._id === id) && d.hospitalId === targetHosp);
+    if (!doc) {
+      return res.status(404).json({ message: 'Doctor profile not found in this hospital' });
     }
+    if (req.user?.email && doc.email && doc.email.toLowerCase() !== req.user.email.toLowerCase()) {
+      return res.status(403).json({ message: 'Access denied: Cannot modify another doctor schedule.' });
+    }
+    doc.availableDays = availableDays;
+    doc.availableSlots = availableSlots;
+    res.json(doc);
   }
 };
 
@@ -515,25 +536,29 @@ export const updateDoctorFees = async (req, res) => {
     try {
       const query = { _id: id };
       if (hospitalId) query.hospitalId = hospitalId;
+      if (req.user?.email) query.email = req.user.email.toLowerCase();
 
       const doc = await DoctorProfile.findOneAndUpdate(
         query,
         { fees: Number(fees) },
         { new: true }
       );
-      if (!doc) return res.status(404).json({ message: 'Doctor profile not found' });
+      if (!doc) return res.status(404).json({ message: 'Doctor profile not found in this hospital or unauthorized' });
       res.json(doc);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const doc = sandboxDB.doctors.find(d => d.id === id || d._id === id);
-    if (doc) {
-      doc.fees = Number(fees);
-      res.json(doc);
-    } else {
-      res.status(404).json({ message: 'Doctor not found in sandbox' });
+    const targetHosp = hospitalId || 'hosp_default_1';
+    const doc = sandboxDB.doctors.find(d => (d.id === id || d._id === id) && d.hospitalId === targetHosp);
+    if (!doc) {
+      return res.status(404).json({ message: 'Doctor profile not found in this hospital' });
     }
+    if (req.user?.email && doc.email && doc.email.toLowerCase() !== req.user.email.toLowerCase()) {
+      return res.status(403).json({ message: 'Access denied: Cannot modify another doctor consultation fee.' });
+    }
+    doc.fees = Number(fees);
+    res.json(doc);
   }
 };
 
@@ -544,21 +569,18 @@ export const getServices = async (req, res) => {
 
   if (isDBConnected()) {
     try {
-      const query = {};
-      if (hospitalId && mongoose.Types.ObjectId.isValid(hospitalId)) {
-        query.hospitalId = hospitalId;
+      if (hospitalId && !mongoose.Types.ObjectId.isValid(hospitalId)) {
+        return res.json([]);
       }
+      const query = hospitalId ? { hospitalId } : {};
       const servs = await Service.find(query);
       res.json(servs);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    if (hospitalId) {
-      res.json(sandboxDB.services.filter(s => s.hospitalId === hospitalId || !s.hospitalId));
-    } else {
-      res.json(sandboxDB.services);
-    }
+    const targetHosp = hospitalId || 'hosp_default_1';
+    res.json(sandboxDB.services.filter(s => s.hospitalId === targetHosp));
   }
 };
 
@@ -877,6 +899,8 @@ export const updateAppointmentStatus = async (req, res) => {
         if (status !== 'Cancelled') {
           return res.status(400).json({ message: 'Patients can only cancel appointments.' });
         }
+      } else if (hospitalId && app.hospitalId && app.hospitalId.toString() !== hospitalId.toString()) {
+        return res.status(403).json({ message: 'Access denied: Appointment belongs to another hospital.' });
       }
 
       app.status = status;
@@ -893,7 +917,16 @@ export const updateAppointmentStatus = async (req, res) => {
 export const getMedicareAdminStats = async (req, res) => {
   const hospitalId = req.hospitalId;
 
-  if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
+  if (isDBConnected()) {
+    if (!mongoose.Types.ObjectId.isValid(hospitalId)) {
+      return res.json({
+        totalRegisteredUsers: 0,
+        totalActiveDoctors: 0,
+        combinedEarnings: 0,
+        platformAppointments: 0,
+        appointments: []
+      });
+    }
     try {
       const [totalDocs, totalApps, apps] = await Promise.all([
         DoctorProfile.countDocuments({ hospitalId }),

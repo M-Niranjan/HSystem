@@ -222,7 +222,7 @@ export default function HospitalSelector({
 
         {/* Floating Bento Hospital Cards List */}
         <div 
-          className="overflow-y-auto hide-scrollbar p-3.5 sm:p-4 space-y-3 flex-1"
+          className="overflow-y-auto overscroll-contain hide-scrollbar p-3.5 sm:p-4 space-y-3 flex-1"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {filteredHospitals.length === 0 ? (

@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import Hospital from '../models/Hospital.js';
+import { sandboxDB } from '../controllers/apiController.js';
 
 /**
  * Centralized Multi-Tenant Scoping Middleware
@@ -71,8 +72,21 @@ export const tenantScope = async (req, res, next) => {
       req.hospital = hospital;
       req.hospitalId = hospital._id;
     } else {
-      // String ID / sandbox fallback
-      req.hospitalId = targetHospitalId;
+      // Sandbox / string ID tenant verification (prevent removed, pending, or suspended tenant access)
+      const targetStr = targetHospitalId.toString();
+      if (Array.isArray(sandboxDB.removedHospitalIds) && sandboxDB.removedHospitalIds.includes(targetStr)) {
+        return res.status(404).json({ message: 'Hospital not found or has been removed.' });
+      }
+      const sandboxHospital = (sandboxDB.hospitals || []).find(
+        (h) => h._id === targetStr || h.id === targetStr || h.hospitalCode === targetStr
+      );
+      if (sandboxHospital && sandboxHospital.status !== 'ACTIVE') {
+        return res.status(403).json({
+          message: `Access denied. Hospital account status is ${sandboxHospital.status}. ${sandboxHospital.statusReason || 'Please contact platform administration.'}`
+        });
+      }
+      req.hospital = sandboxHospital || null;
+      req.hospitalId = sandboxHospital ? sandboxHospital._id : targetHospitalId;
     }
 
     next();

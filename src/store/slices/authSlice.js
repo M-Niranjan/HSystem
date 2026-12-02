@@ -11,7 +11,8 @@ import { auth, db } from '../../utils/firebase';
 import {
   isNetworkOfflineError,
   registerLocalHospitalOffline,
-  rememberRecentRegistration
+  rememberRecentRegistration,
+  upsertLocalHospital
 } from '../../utils/localHospitals';
 import { 
   signInWithEmailAndPassword, 
@@ -64,18 +65,18 @@ const initialState = {
 
 // Known baseline hospital accounts for robust fallback / offline sandbox
 const BASELINE_USERS = [
-  { email: 'admin@medicare.com', role: 'admin', status: 'active', fullName: 'Super Administrator', department: 'Management', employeeId: 'ADM-001' },
-  { email: 'shalini.sharma@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Shalini Sharma', department: 'Cardiology', specialization: 'Cardiology', employeeId: 'DOC-101' },
-  { email: 'rajesh.malhotra@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Rajesh Malhotra', department: 'Neurology', specialization: 'Neurology', employeeId: 'DOC-102' },
-  { email: 'ananya.sen@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Ananya Sen', department: 'Pediatrics', specialization: 'Pediatrics', employeeId: 'DOC-103' },
-  { email: 'amit.verma@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Amit Verma', department: 'General Medicine', specialization: 'General Physician', employeeId: 'DOC-104' },
-  { email: 'divya.patel@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Divya Patel', department: 'Gynecology', specialization: 'Gynecologist', employeeId: 'DOC-105' },
-  { email: 'sanjay.gupta@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Sanjay Gupta', department: 'Dermatology', specialization: 'Dermatologist', employeeId: 'DOC-106' },
-  { email: 'nurse.sarah@medicare.com', role: 'nurse', status: 'active', fullName: 'Sarah Jenkins, RN', department: 'ICU Ward', employeeId: 'NUR-201' },
-  { email: 'recep@medicare.com', role: 'receptionist', status: 'active', fullName: 'John Receptionist', department: 'Front Desk', employeeId: 'REC-301' },
-  { email: 'pharm@medicare.com', role: 'pharmacist', status: 'active', fullName: 'Mary Pharmacist', department: 'Pharmacy', employeeId: 'PHM-401' },
-  { email: 'lab@medicare.com', role: 'lab_technician', status: 'active', fullName: 'David Labtech', department: 'Diagnostic Lab', employeeId: 'LAB-501' },
-  { email: 'alice@example.com', role: 'patient', status: 'active', fullName: 'Alice Miller', department: '', employeeId: 'PAT-901' }
+  { email: 'admin@medicare.com', role: 'admin', status: 'active', fullName: 'Super Administrator', department: 'Management', employeeId: 'ADM-001', hospitalId: 'hosp_default_1' },
+  { email: 'shalini.sharma@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Shalini Sharma', department: 'Cardiology', specialization: 'Cardiology', employeeId: 'DOC-101', hospitalId: 'hosp_default_1' },
+  { email: 'rajesh.malhotra@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Rajesh Malhotra', department: 'Neurology', specialization: 'Neurology', employeeId: 'DOC-102', hospitalId: 'hosp_default_1' },
+  { email: 'ananya.sen@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Ananya Sen', department: 'Pediatrics', specialization: 'Pediatrics', employeeId: 'DOC-103', hospitalId: 'hosp_default_1' },
+  { email: 'amit.verma@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Amit Verma', department: 'General Medicine', specialization: 'General Physician', employeeId: 'DOC-104', hospitalId: 'hosp_default_1' },
+  { email: 'divya.patel@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Divya Patel', department: 'Gynecology', specialization: 'Gynecologist', employeeId: 'DOC-105', hospitalId: 'hosp_default_1' },
+  { email: 'sanjay.gupta@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Sanjay Gupta', department: 'Dermatology', specialization: 'Dermatologist', employeeId: 'DOC-106', hospitalId: 'hosp_default_1' },
+  { email: 'nurse.sarah@medicare.com', role: 'nurse', status: 'active', fullName: 'Sarah Jenkins, RN', department: 'ICU Ward', employeeId: 'NUR-201', hospitalId: 'hosp_default_1' },
+  { email: 'recep@medicare.com', role: 'receptionist', status: 'active', fullName: 'John Receptionist', department: 'Front Desk', employeeId: 'REC-301', hospitalId: 'hosp_default_1' },
+  { email: 'pharm@medicare.com', role: 'pharmacist', status: 'active', fullName: 'Mary Pharmacist', department: 'Pharmacy', employeeId: 'PHM-401', hospitalId: 'hosp_default_1' },
+  { email: 'lab@medicare.com', role: 'lab_technician', status: 'active', fullName: 'David Labtech', department: 'Diagnostic Lab', employeeId: 'LAB-501', hospitalId: 'hosp_default_1' },
+  { email: 'alice@example.com', role: 'patient', status: 'active', fullName: 'Alice Miller', department: '', employeeId: 'PAT-901', hospitalId: 'hosp_default_1' }
 ];
 
 // Helper: Ensure user record exists in Firestore users collection
@@ -155,6 +156,7 @@ export const registerHospitalThunk = createAsyncThunk(
       const response = await axios.post(`${API_URL}/hospitals/register`, formData);
       if (response.data?.hospital) {
         rememberRecentRegistration(response.data.hospital);
+        upsertLocalHospital(response.data.hospital, { persistedOffline: false });
       }
       return response.data;
     } catch (error) {
@@ -209,6 +211,13 @@ export const loginUserThunk = createAsyncThunk(
           email: apiRes.data.email,
           role: apiRes.data.role,
           fullName: apiRes.data.fullName,
+          phoneNumber: apiRes.data.phoneNumber,
+          gender: apiRes.data.gender,
+          profilePhoto: apiRes.data.profilePhoto,
+          bloodGroup: apiRes.data.bloodGroup,
+          dateOfBirth: apiRes.data.dateOfBirth,
+          age: apiRes.data.age,
+          globalPatientId: apiRes.data.globalPatientId,
           hospitalId: apiRes.data.hospitalId,
           status: apiRes.data.status,
           token: apiRes.data.token
@@ -362,6 +371,13 @@ export const loginUserThunk = createAsyncThunk(
         hospitalCode: userProfile.hospitalCode || '',
         phoneNumber: userProfile.phoneNumber || '',
         gender: userProfile.gender || 'Other',
+        ...(userProfile.profilePhoto ? { profilePhoto: userProfile.profilePhoto } : {}),
+        ...(userProfile.bloodGroup ? { bloodGroup: userProfile.bloodGroup } : {}),
+        ...(userProfile.dateOfBirth ? { dateOfBirth: userProfile.dateOfBirth } : {}),
+        ...(userProfile.age !== undefined ? { age: userProfile.age } : {}),
+        ...(userProfile.globalPatientId ? { globalPatientId: userProfile.globalPatientId } : {}),
+        ...(userProfile.emergencyContact ? { emergencyContact: userProfile.emergencyContact } : {}),
+        ...(userProfile.profileUpdatedAt ? { profileUpdatedAt: userProfile.profileUpdatedAt } : {}),
         token: userToken
       };
 
@@ -551,20 +567,52 @@ export const forgotPasswordThunk = createAsyncThunk(
   }
 );
 
-// 4. Admin Fetch All Hospital Employees Thunk
+// 4. Admin Fetch Hospital Employees Thunk (Strictly Scoped to Active Hospital Tenant)
 export const fetchEmployeesThunk = createAsyncThunk(
   'auth/fetchEmployees',
-  async (_, { rejectWithValue }) => {
+  async (_, { rejectWithValue, getState }) => {
     try {
+      const state = getState();
+      const targetHospitalId =
+        state.auth?.user?.hospitalId ||
+        state.medicare?.selectedHospital?._id ||
+        'hosp_default_1';
+      const token = state.auth?.token || (typeof localStorage !== 'undefined' ? localStorage.getItem('sh_token') : null);
       const employees = [];
-      
-      // Query Cloud Firestore users collection
+
+      // 1. Attempt tenant-scoped backend API staff fetch
+      if (token) {
+        try {
+          const apiRes = await axios.get(`${API_URL}/admin/staff`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'x-hospital-id': targetHospitalId
+            }
+          });
+          if (Array.isArray(apiRes.data)) {
+            apiRes.data.forEach((emp) => {
+              if (!emp.hospitalId || emp.hospitalId === targetHospitalId) {
+                employees.push({ id: emp._id || emp.id, ...emp });
+              }
+            });
+          }
+        } catch {
+          // Continue with Firestore / local tenant cache
+        }
+      }
+
+      // 2. Query Cloud Firestore users collection scoped strictly by hospitalId
       if (db) {
         try {
           const querySnap = await getDocs(collection(db, 'users'));
           querySnap.forEach(docSnap => {
             const data = docSnap.data();
-            if (data.role !== 'patient') {
+            const docHosp = data.hospitalId || 'hosp_default_1';
+            if (
+              data.role !== 'patient' &&
+              docHosp === targetHospitalId &&
+              !employees.some((e) => (e.email || '').toLowerCase() === (data.email || '').toLowerCase())
+            ) {
               employees.push({ id: docSnap.id, ...data });
             }
           });
@@ -573,16 +621,32 @@ export const fetchEmployeesThunk = createAsyncThunk(
         }
       }
 
-      // Merge with baseline staff for zero-downtime display
-      BASELINE_USERS.filter(u => u.role !== 'patient').forEach(base => {
-        if (!employees.some(e => e.email.toLowerCase() === base.email.toLowerCase())) {
-          employees.push({
-            id: `usr_${base.employeeId}`,
-            uid: `usr_${base.employeeId}`,
-            ...base
+      // 3. Merge locally onboarded employees belonging ONLY to this hospital
+      try {
+        const mockUsers = JSON.parse(localStorage.getItem('sh_mock_users') || '[]');
+        mockUsers
+          .filter((u) => u.role !== 'patient' && (u.hospitalId || 'hosp_default_1') === targetHospitalId)
+          .forEach((loc) => {
+            if (!employees.some((e) => (e.email || '').toLowerCase() === (loc.email || '').toLowerCase())) {
+              employees.push({ id: loc.id || loc.uid, ...loc });
+            }
           });
-        }
-      });
+      } catch {
+        // Ignore storage errors
+      }
+
+      // 4. Only include BASELINE_USERS when managing MediCare+ Central Hospital (hosp_default_1)
+      if (targetHospitalId === 'hosp_default_1') {
+        BASELINE_USERS.filter(u => u.role !== 'patient' && (u.hospitalId || 'hosp_default_1') === targetHospitalId).forEach(base => {
+          if (!employees.some(e => e.email.toLowerCase() === base.email.toLowerCase())) {
+            employees.push({
+              id: `usr_${base.employeeId}`,
+              uid: `usr_${base.employeeId}`,
+              ...base
+            });
+          }
+        });
+      }
 
       return employees;
     } catch (err) {
@@ -598,6 +662,11 @@ export const onboardEmployeeThunk = createAsyncThunk(
     try {
       const state = getState();
       const adminEmail = state.auth.user?.email || 'admin@medicare.com';
+      const targetHospitalId =
+        employeeData.hospitalId ||
+        state.auth.user?.hospitalId ||
+        state.medicare?.selectedHospital?._id ||
+        'hosp_default_1';
       const cleanEmail = (employeeData.email || '').trim().toLowerCase();
       const cleanEmpId = (employeeData.employeeId || '').trim().toUpperCase();
       const cleanPhone = (employeeData.phoneNumber || '').trim();
@@ -619,7 +688,7 @@ export const onboardEmployeeThunk = createAsyncThunk(
           field: samePass ? 'Email & Password' : 'Email Address',
           value: cleanEmail,
           message: samePass
-            ? `Employee account "${cleanEmail}" with this exact password already exists in the hospital directory.`
+            ? `Employee account "${cleanEmail}" with this exact password already exists in the platform.`
             : `Employee email "${cleanEmail}" already exists for ${dupEmailUser.fullName || 'another staff member'}.`
         });
         dispatch(showDuplicatePopup(popupPayload));
@@ -628,7 +697,9 @@ export const onboardEmployeeThunk = createAsyncThunk(
 
       if (cleanEmpId) {
         const dupIdUser = combinedPool.find(
-          (u) => (u.employeeId || '').trim().toUpperCase() === cleanEmpId
+          (u) =>
+            (u.hospitalId || 'hosp_default_1') === targetHospitalId &&
+            (u.employeeId || '').trim().toUpperCase() === cleanEmpId
         );
         if (dupIdUser) {
           const popupPayload = buildDuplicateConflictPayload({
@@ -682,6 +753,7 @@ export const onboardEmployeeThunk = createAsyncThunk(
       const newRecord = {
         uid: tempUid,
         id: tempUid,
+        hospitalId: targetHospitalId,
         email: cleanEmail,
         fullName: employeeData.fullName,
         role: employeeData.role,
@@ -705,10 +777,11 @@ export const onboardEmployeeThunk = createAsyncThunk(
       if (db) {
         try {
           await setDoc(doc(db, 'users', tempUid), { ...newRecord, demoPassword: null });
-          // If role is doctor, also add to doctors collection
+          // If role is doctor, also add to doctors collection scoped by hospitalId
           if (employeeData.role === 'doctor') {
             await setDoc(doc(db, 'doctors', tempUid), {
               _id: tempUid,
+              hospitalId: targetHospitalId,
               name: employeeData.fullName,
               specialty: employeeData.specialization || employeeData.department || 'General Medicine',
               gender: employeeData.gender || 'Male',
@@ -953,6 +1026,7 @@ const authSlice = createSlice({
       state.role = null;
       state.status = null;
       state.isAuthenticated = false;
+      state.employees = [];
       state.error = null;
       localStorage.removeItem('sh_user');
       localStorage.removeItem('sh_token');
@@ -969,6 +1043,17 @@ const authSlice = createSlice({
       };
       try {
         localStorage.setItem('sh_user', JSON.stringify(state.user));
+        const mockUsersRaw = localStorage.getItem('sh_mock_users');
+        if (mockUsersRaw && state.user.email) {
+          const mockUsers = JSON.parse(mockUsersRaw);
+          if (Array.isArray(mockUsers)) {
+            const targetEmail = state.user.email.toLowerCase();
+            const updatedMockUsers = mockUsers.map((u) =>
+              (u.email || '').toLowerCase() === targetEmail ? { ...u, ...action.payload } : u
+            );
+            localStorage.setItem('sh_mock_users', JSON.stringify(updatedMockUsers));
+          }
+        }
       } catch {
         // Safe fallback in restricted browsers
       }

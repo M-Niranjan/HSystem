@@ -54,11 +54,39 @@ const ACCENT_PALETTES = [
     glow: '0 8px 20px -4px rgba(99, 102, 241, 0.45)'
   },
   {
+    id: 'violet',
+    label: 'Royal Amethyst',
+    hex: '#a855f7',
+    gradient: 'linear-gradient(135deg, #c084fc 0%, #7e22ce 100%)',
+    glow: '0 8px 20px -4px rgba(168, 85, 247, 0.45)'
+  },
+  {
     id: 'rose',
-    label: 'Red',
+    label: 'Crimson Rose',
     hex: '#f43f5e',
     gradient: 'linear-gradient(135deg, #f43f5e 0%, #dc2626 100%)',
     glow: '0 8px 20px -4px rgba(244, 63, 94, 0.45)'
+  },
+  {
+    id: 'coral',
+    label: 'Sunset Coral',
+    hex: '#f97316',
+    gradient: 'linear-gradient(135deg, #fb923c 0%, #ea580c 100%)',
+    glow: '0 8px 20px -4px rgba(249, 115, 22, 0.45)'
+  },
+  {
+    id: 'amber',
+    label: 'Champagne Gold',
+    hex: '#f59e0b',
+    gradient: 'linear-gradient(135deg, #fbbf24 0%, #b45309 100%)',
+    glow: '0 8px 20px -4px rgba(245, 158, 11, 0.45)'
+  },
+  {
+    id: 'titanium',
+    label: 'Apple Titanium',
+    hex: '#64748b',
+    gradient: 'linear-gradient(135deg, #cbd5e1 0%, #334155 100%)',
+    glow: '0 8px 20px -4px rgba(100, 116, 139, 0.45)'
   }
 ];
 
@@ -343,12 +371,21 @@ export default function HospitalSettingsModal({
             </div>
 
             {/* Accent Color Swatches */}
-            <div className="pt-2.5 border-t border-amber-200/60 dark:border-white/10 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-bold text-[#172033] dark:text-white">
-                <Palette className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                <span>Console Accent Color</span>
+            <div className="pt-3 border-t border-amber-200/60 dark:border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold text-[#172033] dark:text-white">
+                  <Palette className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Console Accent Color</span>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/80 dark:bg-white/[0.08] border border-amber-200/70 dark:border-white/15 text-[#172033] dark:text-slate-100 shadow-2xs shrink-0">
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundImage: activePalette.gradient }}
+                  />
+                  <span>{activePalette.label}</span>
+                </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
                 {ACCENT_PALETTES.map((palette) => {
                   const selected = palette.id === accentId;
                   return (
@@ -359,16 +396,16 @@ export default function HospitalSettingsModal({
                       title={`${palette.label} Theme`}
                       aria-label={`Select ${palette.label} theme color`}
                       style={{
-                        backgroundColor: palette.hex,
+                        backgroundImage: palette.gradient,
                         boxShadow: selected
-                          ? `0 0 0 2px ${isDark ? '#0c101d' : '#ffffff'}, 0 0 0 4px ${palette.hex}`
-                          : undefined
+                          ? `0 0 0 2px ${isDark ? '#0c101d' : '#ffffff'}, 0 0 0 4px ${palette.hex}, ${palette.glow}`
+                          : palette.glow
                       }}
-                      className={`w-6 h-6 rounded-full flex items-center justify-center transition cursor-pointer ${
-                        selected ? 'scale-110' : 'opacity-80 hover:opacity-100 hover:scale-105'
+                      className={`w-7 h-7 rounded-full flex items-center justify-center transition cursor-pointer border border-white/30 ${
+                        selected ? 'scale-110' : 'opacity-85 hover:opacity-100 hover:scale-105'
                       }`}
                     >
-                      {selected && <Check className="w-3.5 h-3.5 text-white stroke-[3]" />}
+                      {selected && <Check className="w-3.5 h-3.5 text-white drop-shadow stroke-[3]" />}
                     </button>
                   );
                 })}

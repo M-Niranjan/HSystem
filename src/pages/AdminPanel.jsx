@@ -122,15 +122,21 @@ export default function AdminPanel() {
   const [inboxMessages, setInboxMessages] = useState([]);
   const [loadingInbox, setLoadingInbox] = useState(false);
 
-  // Load baseline data on mount
-  useEffect(() => {
-    dispatch(fetchDoctorsThunk());
-    dispatch(fetchServicesThunk());
-  }, [dispatch]);
-
   const isAdmin = ['admin', 'hospital_admin', 'platform_super_admin'].includes((role || '').toLowerCase());
+  const isPlatformAdmin = (role || '').toLowerCase() === 'platform_super_admin';
+  const adminHospitalId = (!isPlatformAdmin && user?.hospitalId)
+    ? user.hospitalId
+    : (selectedHospital?._id || user?.hospitalId || 'hosp_default_1');
 
-  // Load admin statistics and employee directory only when authenticated as admin
+  // Load baseline data scoped strictly to the Admin's hospital
+  useEffect(() => {
+    if (isAuthenticated && isAdmin) {
+      dispatch(fetchDoctorsThunk(adminHospitalId));
+      dispatch(fetchServicesThunk(adminHospitalId));
+    }
+  }, [dispatch, isAuthenticated, isAdmin, adminHospitalId]);
+
+  // Load admin statistics and employee directory strictly scoped to this hospital tenant
   useEffect(() => {
     if (isAuthenticated && isAdmin) {
       dispatch(fetchEmployeesThunk());
@@ -144,31 +150,36 @@ export default function AdminPanel() {
           const res = await axios.get(`${ADMIN_API_URL}/messages`, {
             headers: {
               ...(token ? { Authorization: `Bearer ${token}` } : {}),
-              ...(selectedHospital?._id ? { 'x-hospital-id': selectedHospital._id } : {})
+              ...(adminHospitalId ? { 'x-hospital-id': adminHospitalId } : {})
             }
           });
           if (Array.isArray(res.data?.messages)) {
-            serverMessages = res.data.messages;
+            serverMessages = res.data.messages.filter(
+              (m) => !m.hospitalId || m.hospitalId === adminHospitalId
+            );
           }
         } catch {
           // Fallback to local inquiries store
         }
         try {
           const localInq = JSON.parse(localStorage.getItem('medicare_inquiries') || '[]');
-          const mappedLocal = (Array.isArray(localInq) ? localInq : []).map((inq) => ({
-            _id: inq.id,
-            id: inq.id,
-            senderName: inq.name,
-            senderEmail: inq.email || '',
-            recipientName: inq.doctor || 'General Support Desk',
-            recipientEmail: inq.targetEmail || '',
-            subject: `MediCare+ Inquiry [${inq.id}]`,
-            message: inq.message,
-            channel: inq.channel || 'email',
-            emailDelivered: Boolean(inq.emailDelivered),
-            status: 'Unread',
-            createdAt: inq.createdAt
-          }));
+          const mappedLocal = (Array.isArray(localInq) ? localInq : [])
+            .filter((inq) => (inq.hospitalId || 'hosp_default_1') === adminHospitalId)
+            .map((inq) => ({
+              _id: inq.id,
+              id: inq.id,
+              hospitalId: inq.hospitalId || adminHospitalId,
+              senderName: inq.name,
+              senderEmail: inq.email || '',
+              recipientName: inq.doctor || 'General Support Desk',
+              recipientEmail: inq.targetEmail || '',
+              subject: `MediCare+ Inquiry [${inq.id}]`,
+              message: inq.message,
+              channel: inq.channel || 'email',
+              emailDelivered: Boolean(inq.emailDelivered),
+              status: 'Unread',
+              createdAt: inq.createdAt
+            }));
           const combined = [...serverMessages];
           mappedLocal.forEach((loc) => {
             if (!combined.some((s) => s.message === loc.message && s.senderName === loc.senderName)) {
@@ -184,12 +195,12 @@ export default function AdminPanel() {
       };
       loadInbox();
     }
-  }, [dispatch, isAuthenticated, isAdmin, selectedHospital?._id]);
+  }, [dispatch, isAuthenticated, isAdmin, adminHospitalId]);
 
-  // Load/sync editable hospital profile whenever admin authenticates or active hospital changes
+  // Load/sync editable hospital profile strictly for the Admin's hospital
   useEffect(() => {
     if (isAuthenticated && isAdmin) {
-      dispatch(fetchHospitalProfileThunk(selectedHospital?._id))
+      dispatch(fetchHospitalProfileThunk(adminHospitalId))
         .unwrap()
         .then((hosp) => {
           if (hosp) {
@@ -205,7 +216,7 @@ export default function AdminPanel() {
           // Keep defaults / selectedHospital values
         });
     }
-  }, [dispatch, isAuthenticated, isAdmin, selectedHospital?._id]);
+  }, [dispatch, isAuthenticated, isAdmin, adminHospitalId]);
 
   const handleSignOut = () => {
     dispatch(logout());
@@ -272,6 +283,7 @@ export default function AdminPanel() {
     const finalImage = empImage || defaultGenderImage;
 
     const payload = {
+      hospitalId: adminHospitalId,
       fullName: empName,
       role: empRole,
       department: empDepartment,
@@ -291,9 +303,10 @@ export default function AdminPanel() {
     dispatch(onboardEmployeeThunk(payload))
       .unwrap()
       .then(() => {
-        // If employee is a doctor, also onboard directly into doctors directory
+        // If employee is a doctor, also onboard directly into doctors directory for this hospital
         if (empRole === 'doctor') {
           dispatch(onboardDoctorThunk({
+            hospitalId: adminHospitalId,
             name: empName,
             gender: empGender,
             specialty: empSpecialty || empDepartment,
@@ -308,7 +321,7 @@ export default function AdminPanel() {
         }
 
         dispatch(triggerToast(`Successfully onboarded ${empName} as ${empRole.toUpperCase()} (${empStatus})!`, 'success'));
-        dispatch(fetchDoctorsThunk());
+        dispatch(fetchDoctorsThunk(adminHospitalId));
         dispatch(fetchEmployeesThunk());
         dispatch(fetchMedicareAdminStatsThunk());
 

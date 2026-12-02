@@ -90,7 +90,7 @@ export default function AdminLoginTerminal({ onLoginSuccess }) {
   };
 
   return (
-    <div className="login-page-bg relative min-h-[calc(100vh-64px)] w-full flex items-center justify-center p-4">
+    <div className="login-page-bg relative h-full min-h-full w-full flex items-center justify-center p-4">
       <div className="glass-perspective-container max-w-md w-full animate-blur-clear relative z-10">
         <form onSubmit={handleAdminSubmit} className="crystal-card p-8 sm:p-10 text-left space-y-6">
           

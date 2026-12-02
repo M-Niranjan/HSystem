@@ -17,12 +17,46 @@ import {
   Check
 } from 'lucide-react';
 import { updateAuthUser } from '../store/slices/authSlice';
-import { updateGlobalPatientProfileThunk } from '../store/slices/dataSlice';
+import { updateGlobalPatientProfileThunk, patchPatientOverview } from '../store/slices/dataSlice';
 import { triggerToast } from '../store/slices/medicareSlice';
 import { addNotification } from '../utils/notifications';
 
 const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 const GENDERS = ['Male', 'Female', 'Other'];
+
+const calculateAgeFromDob = (dobStr) => {
+  if (!dobStr || typeof dobStr !== 'string') return '';
+  const parsed = new Date(dobStr);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const now = new Date();
+  let years = now.getFullYear() - parsed.getFullYear();
+  const monthDiff = now.getMonth() - parsed.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < parsed.getDate())) {
+    years -= 1;
+  }
+  return years >= 0 && years <= 130 ? years : '';
+};
+
+const deriveDobFromAge = (ageVal, existingDob) => {
+  const parsedAge = Number(ageVal);
+  if (!Number.isFinite(parsedAge) || parsedAge < 0 || parsedAge > 130) {
+    return existingDob || '';
+  }
+  const intAge = Math.round(parsedAge);
+  const now = new Date();
+  let monthDay = '01-01';
+  let birthYear = now.getFullYear() - intAge;
+  if (existingDob && /^\d{4}-\d{2}-\d{2}$/.test(existingDob)) {
+    const [, mm, dd] = existingDob.split('-');
+    monthDay = `${mm}-${dd}`;
+    const m = parseInt(mm, 10) - 1;
+    const d = parseInt(dd, 10);
+    if (now.getMonth() < m || (now.getMonth() === m && now.getDate() < d)) {
+      birthYear -= 1;
+    }
+  }
+  return `${Math.max(1900, birthYear)}-${monthDay}`;
+};
 
 const compressImageToDataUrl = (file, maxSize = 256) =>
   new Promise((resolve, reject) => {
@@ -56,7 +90,7 @@ export default function EditProfileModal({ isOpen, onClose }) {
   const { user, role } = useSelector((state) => state.auth);
   const { unifiedDashboard, globalProfile } = useSelector((state) => state.data);
 
-  const normRole = (role || '').toLowerCase();
+  const normRole = (role || user?.role || '').toLowerCase();
   const isPatient = normRole === 'patient' || !normRole;
   const overview = useMemo(
     () => unifiedDashboard?.overview || globalProfile || null,
@@ -69,6 +103,7 @@ export default function EditProfileModal({ isOpen, onClose }) {
   const [gender, setGender] = useState('Male');
   const [bloodGroup, setBloodGroup] = useState('B+');
   const [dateOfBirth, setDateOfBirth] = useState('');
+  const [age, setAge] = useState('');
   const [emergencyName, setEmergencyName] = useState('');
   const [emergencyPhone, setEmergencyPhone] = useState('');
   const [saving, setSaving] = useState(false);
@@ -98,14 +133,24 @@ export default function EditProfileModal({ isOpen, onClose }) {
   // Populate fields strictly on open transition so user typing is never overwritten
   useEffect(() => {
     if (isOpen && !wasOpenRef.current) {
+      const initialDob = user?.dateOfBirth || overview?.dateOfBirth || '';
+      const computedAge = calculateAgeFromDob(initialDob);
+      const initialAge =
+        user?.age !== undefined && user?.age !== null && user?.age !== ''
+          ? user.age
+          : overview?.age !== undefined && overview?.age !== null && overview?.age !== ''
+            ? overview.age
+            : computedAge;
+
       setProfilePhoto(user?.profilePhoto || user?.photoURL || overview?.profilePhoto || '');
       setFullName(user?.fullName || overview?.fullName || '');
       setPhone(user?.phoneNumber || overview?.phone || '');
       setGender(user?.gender || overview?.gender || 'Male');
       setBloodGroup(user?.bloodGroup || overview?.bloodGroup || 'B+');
-      setDateOfBirth(user?.dateOfBirth || overview?.dateOfBirth || '');
-      setEmergencyName(overview?.emergencyContact?.name || '');
-      setEmergencyPhone(overview?.emergencyContact?.phone || '');
+      setDateOfBirth(initialDob);
+      setAge(initialAge !== '' && initialAge !== null && initialAge !== undefined ? String(initialAge) : '');
+      setEmergencyName(user?.emergencyContact?.name || overview?.emergencyContact?.name || '');
+      setEmergencyPhone(user?.emergencyContact?.phone || overview?.emergencyContact?.phone || '');
     }
     if (!isOpen && wasOpenRef.current) {
       stopCamera();
@@ -233,6 +278,24 @@ export default function EditProfileModal({ isOpen, onClose }) {
     }
   };
 
+  const handleAgeChange = (rawVal) => {
+    setAge(rawVal);
+    if (rawVal === '') return;
+    const parsed = Number(rawVal);
+    if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 130) {
+      const derivedDob = deriveDobFromAge(parsed, dateOfBirth);
+      if (derivedDob) setDateOfBirth(derivedDob);
+    }
+  };
+
+  const handleDobChange = (nextDob) => {
+    setDateOfBirth(nextDob);
+    const computed = calculateAgeFromDob(nextDob);
+    if (computed !== '') {
+      setAge(String(computed));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     const trimmedName = fullName.trim();
@@ -241,17 +304,52 @@ export default function EditProfileModal({ isOpen, onClose }) {
       return;
     }
 
+    const numericAge = age !== '' && Number.isFinite(Number(age))
+      ? Math.max(0, Math.min(130, Math.round(Number(age))))
+      : calculateAgeFromDob(dateOfBirth);
+    const resolvedAge = numericAge !== '' && numericAge !== null && numericAge !== undefined ? numericAge : undefined;
+    const resolvedDob = dateOfBirth || (resolvedAge !== undefined ? deriveDobFromAge(resolvedAge, '') : '');
+    const emergencyContactPayload = (emergencyName.trim() || emergencyPhone.trim())
+      ? {
+          name: emergencyName.trim() || user?.emergencyContact?.name || overview?.emergencyContact?.name || 'Emergency Contact',
+          relationship: user?.emergencyContact?.relationship || overview?.emergencyContact?.relationship || 'Family',
+          phone: emergencyPhone.trim() || user?.emergencyContact?.phone || overview?.emergencyContact?.phone || ''
+        }
+      : undefined;
+
     setSaving(true);
     const updatedAuthFields = {
       fullName: trimmedName,
       profilePhoto,
       phoneNumber: phone.trim(),
       gender,
-      ...(isPatient ? { bloodGroup, dateOfBirth } : {})
+      profileUpdatedAt: Date.now(),
+      ...(isPatient
+        ? {
+            bloodGroup,
+            dateOfBirth: resolvedDob,
+            ...(resolvedAge !== undefined ? { age: resolvedAge } : {}),
+            ...(emergencyContactPayload ? { emergencyContact: emergencyContactPayload } : {})
+          }
+        : {})
     };
 
-    // Always update Redux auth user + localStorage immediately
+    // Always update Redux auth user + localStorage + patient overview immediately
     dispatch(updateAuthUser(updatedAuthFields));
+    if (isPatient) {
+      dispatch(
+        patchPatientOverview({
+          fullName: trimmedName,
+          profilePhoto,
+          phone: phone.trim(),
+          gender,
+          bloodGroup,
+          dateOfBirth: resolvedDob,
+          ...(resolvedAge !== undefined ? { age: resolvedAge } : {}),
+          ...(emergencyContactPayload ? { emergencyContact: emergencyContactPayload } : {})
+        })
+      );
+    }
 
     // Persist clinical profile fields if signed in as a patient and backend is reachable
     if (isPatient) {
@@ -263,20 +361,13 @@ export default function EditProfileModal({ isOpen, onClose }) {
             phone: phone.trim(),
             gender,
             bloodGroup,
-            dateOfBirth,
-            ...(emergencyName.trim() || emergencyPhone.trim()
-              ? {
-                  emergencyContact: {
-                    name: emergencyName.trim() || overview?.emergencyContact?.name || 'Emergency Contact',
-                    relationship: overview?.emergencyContact?.relationship || 'Family',
-                    phone: emergencyPhone.trim() || overview?.emergencyContact?.phone || ''
-                  }
-                }
-              : {})
+            dateOfBirth: resolvedDob,
+            ...(resolvedAge !== undefined ? { age: resolvedAge } : {}),
+            ...(emergencyContactPayload ? { emergencyContact: emergencyContactPayload } : {})
           })
         ).unwrap();
       } catch {
-        // Offline / demo session: local auth state already persisted cleanly
+        // Offline / demo session: local auth & overview state already persisted cleanly
       }
     }
 
@@ -584,16 +675,40 @@ export default function EditProfileModal({ isOpen, onClose }) {
 
                 <div>
                   <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                    <User className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>Age (Years)</span>
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0"
+                      max="130"
+                      value={age}
+                      onChange={(e) => handleAgeChange(e.target.value)}
+                      placeholder="e.g. 36"
+                      className="w-full pl-3.5 pr-12 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition"
+                    />
+                    <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400">
+                      Yrs
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
                     <Calendar className="w-3.5 h-3.5 text-emerald-500" />
                     <span>Date of Birth</span>
                   </label>
-                  <input
-                    type="date"
-                    value={dateOfBirth}
-                    onChange={(e) => setDateOfBirth(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition"
-                  />
+                  <span className="text-[10px] font-medium text-slate-400">Synced with Age</span>
                 </div>
+                <input
+                  type="date"
+                  value={dateOfBirth}
+                  onChange={(e) => handleDobChange(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition"
+                />
               </div>
 
               <div className="p-3 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] space-y-2.5">

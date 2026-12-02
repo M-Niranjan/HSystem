@@ -72,7 +72,7 @@ export default function StaffPortal() {
   // IF NOT AUTHENTICATED OR NOT A STAFF MEMBER -> RENDER STAFF LOGIN TERMINAL
   if (!isAuthenticated || !isStaffRole) {
     return (
-      <div className="login-page-bg relative min-h-[calc(100vh-64px)] w-full flex items-center justify-center p-4">
+      <div className="login-page-bg relative h-full min-h-full w-full flex items-center justify-center p-4">
         <div className="glass-perspective-container max-w-md w-full animate-blur-clear relative z-10">
           <form onSubmit={handleStaffLogin} className="crystal-card p-8 sm:p-10 text-left space-y-6">
             

@@ -6,11 +6,24 @@ import { extractAxiosDuplicatePayload } from '../../utils/duplicatePopup';
 
 const API_URL = getApiUrl();
 
-const getAuthHeaders = () => {
+const getAuthHeaders = (explicitHospitalId) => {
   const token = localStorage.getItem('sh_token');
+  let hospitalId = explicitHospitalId;
+  if (!hospitalId) {
+    try {
+      const rawUser = localStorage.getItem('sh_user');
+      const parsedUser = rawUser ? JSON.parse(rawUser) : null;
+      const rawHosp = localStorage.getItem('sh_selected_hospital');
+      const parsedHosp = rawHosp ? JSON.parse(rawHosp) : null;
+      hospitalId = parsedUser?.hospitalId || parsedHosp?._id || '';
+    } catch {
+      hospitalId = '';
+    }
+  }
   return {
     headers: {
-      Authorization: `Bearer ${token}`
+      Authorization: `Bearer ${token}`,
+      ...(hospitalId ? { 'x-hospital-id': hospitalId } : {})
     }
   };
 };
@@ -495,6 +508,22 @@ const dataSlice = createSlice({
     },
     clearDataError: (state) => {
       state.error = null;
+    },
+    patchPatientOverview: (state, action) => {
+      const updates = action.payload || {};
+      state.globalProfile = {
+        ...(state.globalProfile || {}),
+        ...updates
+      };
+      if (state.unifiedDashboard) {
+        state.unifiedDashboard = {
+          ...state.unifiedDashboard,
+          overview: {
+            ...(state.unifiedDashboard.overview || {}),
+            ...updates
+          }
+        };
+      }
     }
   },
   extraReducers: (builder) => {
@@ -587,6 +616,24 @@ const dataSlice = createSlice({
         state.beds = action.payload;
       })
 
+      // Clear tenant-scoped data immediately on logout
+      .addCase('auth/logout', (state) => {
+        state.adminStats = null;
+        state.staff = [];
+        state.doctorDashboard = { appointments: [], totalAppointments: 0, completedAppointments: 0, totalEarnings: 0 };
+        state.patientDashboard = { appointments: [], prescriptions: [], labReports: [] };
+        state.unifiedDashboard = null;
+        state.globalProfile = null;
+        state.linkedHospitals = [];
+        state.crossHospitalRecords = null;
+        state.searchedPatient = null;
+        state.receptionistStats = { occupiedBeds: 0, availableBeds: 0, totalAppointments: 0 };
+        state.pharmacyMeds = [];
+        state.labReports = [];
+        state.emergencyData = { cases: [], ambulances: [] };
+        state.beds = [];
+      })
+
       // General Pending/Rejected matchers (Must be registered AFTER all addCase calls)
       .addMatcher(
         (action) => action.type.endsWith('/pending'),
@@ -605,5 +652,5 @@ const dataSlice = createSlice({
   }
 });
 
-export const { clearBookingState, clearDataError } = dataSlice.actions;
+export const { clearBookingState, clearDataError, patchPatientOverview } = dataSlice.actions;
 export default dataSlice.reducer;
