@@ -22,6 +22,7 @@ import ClerkModal from './ClerkModal';
 import HospitalSelector from './HospitalSelector';
 import HospitalSettingsModal from './HospitalSettingsModal';
 import EditProfileModal from './EditProfileModal';
+import BrandLogo from './BrandLogo';
 import { acquireManualScrollLock } from '../utils/scrollLock';
 import { 
   Menu, 
@@ -81,10 +82,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [activeInfoModal, setActiveInfoModal] = useState(null); // 'about' | 'support' | 'contact' | 'settings' | 'notifications' | null
   const [mobileTab, setMobileTab] = useState(isAuthenticated ? 'my-role' : 'patients'); // 'my-role' | 'patients' | 'portals'
-  const [homeSection, setHomeSection] = useState('home'); // 'home' | 'doctors'
   const [appointmentsTargetView, setAppointmentsTargetView] = useState(null);
-  const isProgrammaticScrollRef = useRef(false);
-  const scrollTimerRef = useRef(null);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isPortalsOpen, setIsPortalsOpen] = useState(false);
   const [isMobilePortalsOpen, setIsMobilePortalsOpen] = useState(false);
@@ -108,11 +106,14 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
       setNotificationsList(getNotifications());
       setUnreadCount(getUnreadNotificationCount());
     };
+    const openBranchSelector = () => setIsBranchSelectorOpen(true);
     window.addEventListener('medicare-biometrics-updated', syncBiometric);
     window.addEventListener('medicare-notifications-updated', syncNotifications);
+    window.addEventListener('medicare-open-branch-selector', openBranchSelector);
     return () => {
       window.removeEventListener('medicare-biometrics-updated', syncBiometric);
       window.removeEventListener('medicare-notifications-updated', syncNotifications);
+      window.removeEventListener('medicare-open-branch-selector', openBranchSelector);
     };
   }, []);
 
@@ -236,42 +237,6 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     }
   }, [isMobileMenuOpen, isMobilePortalsOpen]);
 
-  // Sync active header section ('home' | 'doctors' | 'services') while scrolling on the home page
-  useEffect(() => {
-    const onHomePage = currentView === 'patient-home' || currentView === 'patient-portal' || !currentView;
-    if (!onHomePage) return;
-
-    const handleScroll = () => {
-      if (isProgrammaticScrollRef.current) return;
-      const servicesEl = document.getElementById('home-services-preview');
-      const expertsEl = document.getElementById('experts-grid');
-
-      if (servicesEl) {
-        const sRect = servicesEl.getBoundingClientRect();
-        if (sRect.top <= 240 && sRect.bottom >= 140) {
-          setHomeSection('services');
-          return;
-        }
-      }
-
-      if (expertsEl) {
-        const eRect = expertsEl.getBoundingClientRect();
-        if (eRect.top <= 240 && eRect.bottom >= 140) {
-          setHomeSection('doctors');
-          return;
-        }
-        if (window.scrollY < expertsEl.offsetTop - 220) {
-          setHomeSection('home');
-        }
-      } else {
-        setHomeSection('home');
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [currentView]);
-
   const handleNavClick = (view, elementId = null, keepAppointmentsHighlight = false) => {
     setCurrentView(view);
     if (!keepAppointmentsHighlight) {
@@ -281,15 +246,6 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     setIsPortalsOpen(false);
     setIsMobilePortalsOpen(false);
     setIsProfileDropdownOpen(false);
-
-    if (view === 'patient-home' || view === 'patient-portal') {
-      isProgrammaticScrollRef.current = true;
-      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current);
-      scrollTimerRef.current = setTimeout(() => {
-        isProgrammaticScrollRef.current = false;
-      }, 750);
-      setHomeSection(elementId === 'experts-grid' ? 'doctors' : 'home');
-    }
 
     try {
       const path = view === 'patient-home' ? '/' : `/${view}`;
@@ -363,9 +319,9 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     ((currentView === 'patient-dashboard' || currentView === 'health-record' || currentView === 'my-records') &&
       patientDashboardTab === 'appointments')
       ? 'appointments'
-      : currentView === 'diagnostics' || (isHomeRoute && homeSection === 'services')
+      : currentView === 'diagnostics'
         ? 'services'
-        : currentView === 'doctor-profile' || (isHomeRoute && homeSection === 'doctors')
+        : currentView === 'doctors' || currentView === 'doctor-profile'
           ? 'doctors'
           : isHomeRoute
             ? 'home'
@@ -373,7 +329,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
 
   const handleHeaderTabSelect = (tabId) => {
     if (tabId === 'home') handleNavClick('patient-home');
-    else if (tabId === 'doctors') handleNavClick('patient-home', 'experts-grid');
+    else if (tabId === 'doctors') handleNavClick('doctors');
     else if (tabId === 'services') handleNavClick('diagnostics');
     else if (tabId === 'appointments') handleAppointmentsClick();
   };
@@ -386,16 +342,11 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             
             {/* 1. Brand Logo & Hospital Selector */}
             <div className="flex items-center gap-1.5 xs:gap-2 sm:gap-2.5 shrink-0 min-w-0">
-              <div 
+              <div
                 onClick={() => handleNavClick('patient-home')}
-                className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group shrink-0"
+                className="cursor-pointer group shrink-0"
               >
-                <div className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-emerald-600 text-white font-black text-sm sm:text-base shadow-sm group-hover:scale-105 transition duration-200">
-                  M+
-                </div>
-                <span className="text-xs xs:text-sm sm:text-base xl:text-lg font-black tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
-                  MediCare<span className="text-emerald-500 font-extrabold">+</span>
-                </span>
+                <BrandLogo size="md" />
               </div>
 
               <div className="h-4 sm:h-5 w-px bg-slate-200 dark:bg-white/10 shrink-0 hidden xs:block"></div>
@@ -874,7 +825,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
           {/* 3. Find Doctors */}
           <button
             type="button"
-            onClick={() => handleNavClick('patient-home', 'experts-grid')}
+            onClick={() => handleNavClick('doctors')}
             className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
           >
             <div className="flex items-center gap-4 min-w-0">
@@ -968,7 +919,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
           {/* 8. Departments */}
           <button
             type="button"
-            onClick={() => handleNavClick('patient-home', 'experts-grid')}
+            onClick={() => handleNavClick('doctors')}
             className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
           >
             <div className="flex items-center gap-4 min-w-0">

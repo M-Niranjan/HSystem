@@ -4,6 +4,7 @@ import { loginUserThunk, registerUserThunk } from '../store/slices/authSlice';
 import { triggerToast, showDuplicatePopup } from '../store/slices/medicareSlice';
 import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../utils/duplicatePopup';
 import { X, Mail, User, ShieldCheck } from 'lucide-react';
+import BrandLogo from './BrandLogo';
 
 export default function ClerkModal({ isOpen, onClose }) {
   const dispatch = useDispatch();
@@ -109,10 +110,8 @@ export default function ClerkModal({ isOpen, onClose }) {
         
         {/* Top Header Panel */}
         <div className="bg-slate-50 dark:bg-slate-950/70 px-6 py-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white font-extrabold text-lg shadow-sm">
-              M+
-            </div>
+          <div className="flex items-center gap-2.5">
+            <BrandLogo size="sm" showWordmark={false} />
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white text-sm">Clerk Patient Portal</h3>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 uppercase tracking-widest font-bold">Secured & Sandbox Mode</p>

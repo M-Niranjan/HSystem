@@ -53,10 +53,10 @@ router.get('/patient/dashboard', protect, authorize('PATIENT', 'patient'), getPa
 router.post('/patient/book', protect, authorize('PATIENT', 'patient'), tenantScope, bookAppointment);
 router.put('/patient/cancel/:id', protect, authorize('PATIENT', 'patient', 'DOCTOR', 'doctor', 'HOSPITAL_ADMIN', 'admin'), cancelAppointment);
 
-// --- Receptionist Panel Routes ---
-router.get('/receptionist/stats', protect, authorize('RECEPTIONIST', 'receptionist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, getReceptionistStats);
-router.post('/receptionist/check-in', protect, authorize('RECEPTIONIST', 'receptionist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, checkInPatient);
-router.post('/receptionist/check-out', protect, authorize('RECEPTIONIST', 'receptionist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, checkOutPatient);
+// --- Receptionist & Ward Intake Routes ---
+router.get('/receptionist/stats', protect, authorize('RECEPTIONIST', 'receptionist', 'NURSE', 'nurse', 'HOSPITAL_ADMIN', 'admin'), tenantScope, getReceptionistStats);
+router.post('/receptionist/check-in', protect, authorize('RECEPTIONIST', 'receptionist', 'NURSE', 'nurse', 'HOSPITAL_ADMIN', 'admin'), tenantScope, checkInPatient);
+router.post('/receptionist/check-out', protect, authorize('RECEPTIONIST', 'receptionist', 'NURSE', 'nurse', 'HOSPITAL_ADMIN', 'admin'), tenantScope, checkOutPatient);
 
 // --- Pharmacy Module Routes ---
 router.get('/pharmacy/medicines', protect, tenantScope, getMedicines);

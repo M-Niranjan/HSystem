@@ -37,6 +37,7 @@ export default function Dashboard() {
         return <PharmacyDashboard activeTab={activeTab} />;
       case 'lab_technician':
         return <LabDashboard activeTab={activeTab} />;
+      case 'nurse':
       case 'emergency':
         return <EmergencyDashboard activeTab={activeTab} />;
       default:

@@ -78,6 +78,46 @@ const FALLBACK_DOCTORS = [
     reviews: [{ name: "Bruce Wayne", rating: 4.5, comment: "Excellent treatment for skin rashes." }]
   },
   {
+    _id: "doc_7", id: "doc_7", hospitalId: "hosp_default_1",
+    name: "Dr. Vikram Rathore", specialty: "Orthopedics", gender: "Male", rating: 4.8, reviewsCount: 112, successRate: "97%", fees: 160,
+    image: "/doctor_male_default.jpg",
+    email: "vikram.rathore@medicare.com",
+    bio: "Senior Orthopedic Surgeon specializing in joint replacement, sports injuries, spine care, and fracture rehabilitation.",
+    availableDays: ["Monday", "Wednesday", "Thursday", "Saturday"],
+    availableSlots: ["09:00 AM", "11:00 AM", "02:30 PM", "04:30 PM"],
+    reviews: [{ name: "Karan Mehta", rating: 5, comment: "Recovered mobility quickly after my knee consultation." }]
+  },
+  {
+    _id: "doc_8", id: "doc_8", hospitalId: "hosp_default_1",
+    name: "Dr. Priya Nair", specialty: "Cardiology", gender: "Female", rating: 4.9, reviewsCount: 138, successRate: "98%", fees: 170,
+    image: "/doctor_female_default.jpg",
+    email: "priya.nair@medicare.com",
+    bio: "Non-invasive cardiologist focused on hypertension control, preventive ECG screening, lipid management, and chest pain triage.",
+    availableDays: ["Tuesday", "Thursday", "Friday"],
+    availableSlots: ["09:30 AM", "11:30 AM", "02:00 PM", "04:00 PM"],
+    reviews: [{ name: "Meenakshi Rao", rating: 5, comment: "Thorough cardiac evaluation and clear guidance." }]
+  },
+  {
+    _id: "doc_9", id: "doc_9", hospitalId: "hosp_default_1",
+    name: "Dr. Rohan Deshmukh", specialty: "General Physician", gender: "Male", rating: 4.7, reviewsCount: 156, successRate: "96%", fees: 90,
+    image: "/doctor_male_default.jpg",
+    email: "rohan.deshmukh@medicare.com",
+    bio: "Primary care & internal medicine consultant treating viral fever, cold & cough, sinusitis, digestive issues, and diabetes care.",
+    availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    availableSlots: ["08:30 AM", "10:00 AM", "12:00 PM", "03:00 PM", "05:00 PM"],
+    reviews: [{ name: "Suresh Babu", rating: 5, comment: "Fast recovery plan for seasonal flu and cough." }]
+  },
+  {
+    _id: "doc_10", id: "doc_10", hospitalId: "hosp_default_1",
+    name: "Dr. Kavita Iyer", specialty: "Dermatology", gender: "Female", rating: 4.8, reviewsCount: 94, successRate: "96%", fees: 150,
+    image: "/doctor_female_default.jpg",
+    email: "kavita.iyer@medicare.com",
+    bio: "Consultant dermatologist treating clinical acne, hairfall, scalp wellness, eczema, and chronic skin allergies.",
+    availableDays: ["Monday", "Wednesday", "Saturday"],
+    availableSlots: ["10:30 AM", "12:30 PM", "03:30 PM"],
+    reviews: [{ name: "Nisha Verma", rating: 5, comment: "Effective acne & hair care plan with visible improvement." }]
+  },
+  {
     _id: "doc_cch_1", id: "doc_cch_1", hospitalId: "hosp_cch_2",
     name: "Dr. Sunita Kulkarni", specialty: "Endocrinology", gender: "Female", rating: 4.9, reviewsCount: 89, successRate: "97%", fees: 200,
     image: "/doctor_female_default.jpg",
@@ -88,6 +128,26 @@ const FALLBACK_DOCTORS = [
     reviews: []
   },
   {
+    _id: "doc_cch_2", id: "doc_cch_2", hospitalId: "hosp_cch_2",
+    name: "Dr. Arjun Menon", specialty: "Orthopedics", gender: "Male", rating: 4.8, reviewsCount: 74, successRate: "96%", fees: 180,
+    image: "/doctor_male_default.jpg",
+    email: "arjun.menon@citycare.org",
+    bio: "Orthopedic & Sports Injury specialist focused on joint pain, back alignment, and arthroscopy at City Care Hospital.",
+    availableDays: ["Tuesday", "Thursday", "Saturday"],
+    availableSlots: ["10:00 AM", "12:00 PM", "03:30 PM"],
+    reviews: []
+  },
+  {
+    _id: "doc_cch_3", id: "doc_cch_3", hospitalId: "hosp_cch_2",
+    name: "Dr. Neha Kapoor", specialty: "General Physician", gender: "Female", rating: 4.8, reviewsCount: 105, successRate: "97%", fees: 110,
+    image: "/doctor_female_default.jpg",
+    email: "neha.kapoor@citycare.org",
+    bio: "Family medicine consultant for fever, respiratory infections, thyroid monitoring, and preventive wellness at City Care.",
+    availableDays: ["Monday", "Tuesday", "Wednesday", "Friday"],
+    availableSlots: ["09:00 AM", "11:30 AM", "04:00 PM"],
+    reviews: []
+  },
+  {
     _id: "doc_amh_1", id: "doc_amh_1", hospitalId: "hosp_amh_3",
     name: "Dr. Meera Nambiar", specialty: "Pulmonology", gender: "Female", rating: 4.9, reviewsCount: 112, successRate: "98%", fees: 220,
     image: "/doctor_female_default.jpg",
@@ -95,6 +155,26 @@ const FALLBACK_DOCTORS = [
     bio: "Lead Pulmonology & Allergy Specialist at Apollo Multispeciality Hospital, Chennai.",
     availableDays: ["Tuesday", "Thursday", "Saturday"],
     availableSlots: ["10:00 AM", "12:00 PM", "04:00 PM"],
+    reviews: []
+  },
+  {
+    _id: "doc_amh_2", id: "doc_amh_2", hospitalId: "hosp_amh_3",
+    name: "Dr. Karthik Subramanian", specialty: "Cardiology", gender: "Male", rating: 4.9, reviewsCount: 146, successRate: "98%", fees: 210,
+    image: "/doctor_male_default.jpg",
+    email: "karthik.subramanian@apollomulti.org",
+    bio: "Interventional Cardiologist specializing in echo diagnostics, arrhythmia care, and cardiac rehabilitation.",
+    availableDays: ["Monday", "Wednesday", "Friday"],
+    availableSlots: ["09:30 AM", "11:30 AM", "03:00 PM"],
+    reviews: []
+  },
+  {
+    _id: "doc_amh_3", id: "doc_amh_3", hospitalId: "hosp_amh_3",
+    name: "Dr. Lakshmi Venkat", specialty: "Pediatrics", gender: "Female", rating: 4.9, reviewsCount: 121, successRate: "99%", fees: 140,
+    image: "/doctor_female_default.jpg",
+    email: "lakshmi.venkat@apollomulti.org",
+    bio: "Pediatrician & Immunization specialist caring for infants, children, and adolescents at Apollo Multispeciality.",
+    availableDays: ["Monday", "Tuesday", "Thursday", "Saturday"],
+    availableSlots: ["09:00 AM", "11:00 AM", "02:30 PM"],
     reviews: []
   }
 ];
@@ -316,6 +396,76 @@ const FALLBACK_SERVICES = [
     description: "Structured roadmap for subsequent health monitoring, timeline of future screenings, and routine care intervals.",
     image: "/brain_3d.png",
     checklist: ["Includes schedule suggestions for next 6-12 months.", "Link checkups directly with portal booking.", "Set calendar reminders."]
+  },
+  {
+    _id: "serv_32", id: "serv_32", hospitalId: "hosp_default_1",
+    name: "Brain MRI Scan", category: "Specialized Screenings", fees: 220,
+    description: "High-resolution 3T magnetic resonance brain imaging for migraines, vertigo, and neurological diagnostics.",
+    image: "/brain_3d.png",
+    checklist: ["Remove all metallic jewelry, watches, and cards.", "Inform radiologist about any implants or pacemakers."]
+  },
+  {
+    _id: "serv_33", id: "serv_33", hospitalId: "hosp_default_1",
+    name: "CT Chest & Sinus Scan", category: "Heart & Lung Check-up", fees: 180,
+    description: "Detailed cross-sectional CT scan of lungs, airways, and sinus cavities for fast respiratory diagnosis.",
+    image: "/xray_film_3d.png",
+    checklist: ["Avoid heavy meals 3 hours prior if contrast dye is used.", "Notify technician of allergies or pregnancy."]
+  },
+  {
+    _id: "serv_34", id: "serv_34", hospitalId: "hosp_default_1",
+    name: "Genomic DNA & Carrier Screening", category: "Specialized Screenings", fees: 260,
+    description: "Next-generation DNA sequencing panel assessing inherited cardiac, metabolic, and hereditary risk markers.",
+    image: "/dna_3d.png",
+    checklist: ["No fasting required.", "Avoid eating or drinking 30 mins before buccal/saliva swab."]
+  },
+  {
+    _id: "serv_35", id: "serv_35", hospitalId: "hosp_default_1",
+    name: "Vitamin D & B12 Pathology Panel", category: "Laboratory Tests", fees: 75,
+    description: "Comprehensive blood pathology assay measuring Vitamin D3, Vitamin B12, calcium, and fatigue biomarkers.",
+    image: "/blood_vials_3d.png",
+    checklist: ["Morning sample preferred.", "Stay well hydrated prior to blood draw."]
+  },
+  {
+    _id: "serv_cch_1", id: "serv_cch_1", hospitalId: "hosp_cch_2",
+    name: "Complete Blood Count (CBC) & Pathology", category: "Laboratory Tests", fees: 45,
+    description: "Full hematology blood panel at City Care Hospital laboratory.",
+    image: "/blood_vials_3d.png",
+    checklist: ["No fasting required.", "Hydrate normally prior to draw."]
+  },
+  {
+    _id: "serv_cch_2", id: "serv_cch_2", hospitalId: "hosp_cch_2",
+    name: "Cardiac ECG & Lipid Panel", category: "Heart & Lung Check-up", fees: 95,
+    description: "12-lead ECG heart rhythm evaluation combined with fasting cholesterol screening.",
+    image: "/ecg_chart_3d.png",
+    checklist: ["Fast for 10 hours prior to blood draw.", "Avoid caffeine on test morning."]
+  },
+  {
+    _id: "serv_cch_3", id: "serv_cch_3", hospitalId: "hosp_cch_2",
+    name: "Brain MRI & Neuro Screening", category: "Specialized Screenings", fees: 210,
+    description: "High-definition neurological MRI scan for headache, spine, and nerve evaluations.",
+    image: "/brain_3d.png",
+    checklist: ["Remove metallic accessories before entering MRI bay."]
+  },
+  {
+    _id: "serv_amh_1", id: "serv_amh_1", hospitalId: "hosp_amh_3",
+    name: "Pulmonary Lung & Chest X-Ray Pack", category: "Heart & Lung Check-up", fees: 130,
+    description: "Combined spirometry PFT and digital Chest X-Ray respiratory evaluation at Apollo.",
+    image: "/lungs_3d.png",
+    checklist: ["Avoid inhaler 4 hours before testing if advised."]
+  },
+  {
+    _id: "serv_amh_2", id: "serv_amh_2", hospitalId: "hosp_amh_3",
+    name: "DNA Wellness & Thyroid Screening", category: "Specialized Screenings", fees: 185,
+    description: "Genomic hereditary risk screen paired with T3, T4, and TSH hormone assay.",
+    image: "/dna_3d.png",
+    checklist: ["Morning blood sample recommended."]
+  },
+  {
+    _id: "serv_amh_3", id: "serv_amh_3", hospitalId: "hosp_amh_3",
+    name: "Comprehensive Cardiac Checkup", category: "Laboratory Tests", fees: 140,
+    description: "Full blood panel, HbA1c, lipid profile, and resting ECG wellness package.",
+    image: "/heart_3d.png",
+    checklist: ["Fast 8-10 hours prior; water permitted."]
   }
 ];
 

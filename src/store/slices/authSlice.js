@@ -213,6 +213,8 @@ export const loginUserThunk = createAsyncThunk(
           fullName: apiRes.data.fullName,
           phoneNumber: apiRes.data.phoneNumber,
           gender: apiRes.data.gender,
+          department: apiRes.data.department || '',
+          employeeId: apiRes.data.employeeId || '',
           profilePhoto: apiRes.data.profilePhoto,
           bloodGroup: apiRes.data.bloodGroup,
           dateOfBirth: apiRes.data.dateOfBirth,
@@ -729,8 +731,51 @@ export const onboardEmployeeThunk = createAsyncThunk(
         }
       }
 
+      // Also provision staff/nurse account in Backend API so Staff Portal login succeeds
+      let backendEmployeeId = null;
+      try {
+        const authToken = state.auth?.token || localStorage.getItem('sh_token');
+        const regRes = await axios.post(
+          `${API_URL}/auth/register`,
+          {
+            email: cleanEmail,
+            password: employeeData.password || 'password',
+            role: employeeData.role,
+            fullName: employeeData.fullName,
+            phoneNumber: cleanPhone,
+            gender: employeeData.gender || 'Other',
+            department: employeeData.department || '',
+            specialization: employeeData.specialization || '',
+            employeeId,
+            hospitalId: targetHospitalId,
+            status
+          },
+          authToken
+            ? {
+                headers: {
+                  Authorization: `Bearer ${authToken}`,
+                  'x-hospital-id': targetHospitalId
+                }
+              }
+            : undefined
+        );
+        backendEmployeeId = regRes.data?.id || null;
+      } catch (apiErr) {
+        if (apiErr.response?.status === 409) {
+          const dupPayload = extractAxiosDuplicatePayload(apiErr, 'Admin Staff & Doctor Onboarding');
+          dispatch(showDuplicatePopup(dupPayload || buildDuplicateConflictPayload({
+            section: 'Admin Staff & Doctor Onboarding',
+            field: 'Email Address',
+            value: cleanEmail,
+            message: apiErr.response?.data?.message || `Account "${cleanEmail}" already exists.`
+          })));
+          return rejectWithValue(apiErr.response?.data?.message || 'Duplicate staff account');
+        }
+        console.warn('Backend employee registration notice:', apiErr.message);
+      }
+
       // Pre-provision account in Firebase Auth if temporary password is provided
-      let tempUid = `emp_${Date.now()}`;
+      let tempUid = backendEmployeeId || `emp_${Date.now()}`;
       if (employeeData.password) {
         try {
           const cred = await createUserWithEmailAndPassword(auth, cleanEmail, employeeData.password);

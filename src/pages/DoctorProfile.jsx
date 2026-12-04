@@ -177,10 +177,10 @@ export default function DoctorProfile() {
       <div className="text-center py-20">
         <p className="text-slate-500 font-bold">No doctor selected.</p>
         <button 
-          onClick={() => dispatch(setView('patient-home'))}
+          onClick={() => dispatch(setView('doctors'))}
           className="mt-4 px-4 py-2 bg-teal-600 text-white rounded-xl font-bold shadow cursor-pointer"
         >
-          Go Back Home
+          View All Doctors
         </button>
       </div>
     );
@@ -192,8 +192,8 @@ export default function DoctorProfile() {
       {/* Back navigation button */}
       <div className="flex justify-between items-center">
         <button
-          onClick={() => dispatch(setView('patient-home'))}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:text-teal-600 dark:hover:text-teal-400 shadow-sm transition"
+          onClick={() => dispatch(setView('doctors'))}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:text-teal-600 dark:hover:text-teal-400 shadow-sm transition cursor-pointer"
         >
           <ChevronLeft className="w-4 h-4 text-teal-600" />
           <span>Back to Clinicians Grid</span>

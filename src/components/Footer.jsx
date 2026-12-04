@@ -10,6 +10,7 @@ import {
 import { setView, setPatientDashboardTab, triggerToast } from '../store/slices/medicareSlice';
 import HospitalSettingsModal from './HospitalSettingsModal';
 import HospitalSelector from './HospitalSelector';
+import BrandLogo from './BrandLogo';
 import {
   getNotifications,
   markAllNotificationsRead,
@@ -123,21 +124,11 @@ export default function Footer({ className = '', theme, setTheme }) {
               SECTION 1: BRAND & IDENTITY
              ----------------------------------------------------------------------- */}
           <div className="space-y-4">
-            <div 
+            <div
               onClick={() => handleNavigate('patient-home')}
-              className="flex items-center gap-2.5 cursor-pointer group inline-flex"
+              className="cursor-pointer group inline-flex"
             >
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 text-white font-black text-base shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition duration-200 shrink-0">
-                M+
-              </div>
-              <div>
-                <span className="text-xl font-black font-heading tracking-tight text-slate-900 dark:text-white leading-tight block">
-                  MediCare<span className="text-emerald-500 font-extrabold">+</span>
-                </span>
-                <span className="apple-eyebrow text-[10px] text-emerald-600 dark:text-emerald-400 font-bold block">
-                  Hospital Management System
-                </span>
-              </div>
+              <BrandLogo size="lg" subtitle="Hospital Management System" />
             </div>
 
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -200,7 +191,7 @@ export default function Footer({ className = '', theme, setTheme }) {
                   <li>
                     <button
                       type="button"
-                      onClick={() => handleNavigate('patient-home', 'experts-grid')}
+                      onClick={() => handleNavigate('doctors')}
                       className="hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer flex items-center justify-between w-full text-left"
                     >
                       <span>Doctors &amp; Specialists</span>
@@ -306,7 +297,7 @@ export default function Footer({ className = '', theme, setTheme }) {
                   <li>
                     <button
                       type="button"
-                      onClick={() => handleNavigate('patient-home', 'experts-grid')}
+                      onClick={() => handleNavigate('doctors')}
                       className="hover:text-emerald-600 dark:hover:text-emerald-400 transition cursor-pointer flex items-center justify-between w-full text-left"
                     >
                       <span>Doctors Directory</span>

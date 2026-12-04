@@ -53,11 +53,26 @@ if (dbOnline) {
         { email: 'divya.patel@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Divya Patel', hospitalId: defaultHospitalId, status: 'active' },
         { email: 'sanjay.gupta@medicare.com', password: 'password', role: 'doctor', fullName: 'Dr. Sanjay Gupta', hospitalId: defaultHospitalId, status: 'active' },
         { email: 'alice@example.com', password: 'password', role: 'patient', fullName: 'Alice Miller', hospitalId: defaultHospitalId, status: 'active' },
-        { email: 'recep@medicare.com', password: 'password', role: 'receptionist', fullName: 'John Receptionist', hospitalId: defaultHospitalId, status: 'active' },
-        { email: 'pharm@medicare.com', password: 'password', role: 'pharmacist', fullName: 'Mary Pharmacist', hospitalId: defaultHospitalId, status: 'active' },
-        { email: 'lab@medicare.com', password: 'password', role: 'lab_technician', fullName: 'David Labtech', hospitalId: defaultHospitalId, status: 'active' }
+        { email: 'recep@medicare.com', password: 'password', role: 'receptionist', fullName: 'John Receptionist', department: 'Front Desk', employeeId: 'REC-301', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'pharm@medicare.com', password: 'password', role: 'pharmacist', fullName: 'Mary Pharmacist', department: 'Pharmacy', employeeId: 'PHM-401', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'lab@medicare.com', password: 'password', role: 'lab_technician', fullName: 'David Labtech', department: 'Diagnostic Lab', employeeId: 'LAB-501', hospitalId: defaultHospitalId, status: 'active' },
+        { email: 'nurse.sarah@medicare.com', password: 'password', role: 'nurse', fullName: 'Sarah Jenkins, RN', department: 'ICU Ward', employeeId: 'NUR-201', hospitalId: defaultHospitalId, status: 'active' }
       ]);
       console.log('✅ Users collection seeded.');
+    } else if (defaultHospitalId) {
+      const existingDemoNurse = await User.findOne({ email: 'nurse.sarah@medicare.com' });
+      if (!existingDemoNurse) {
+        await User.create({
+          email: 'nurse.sarah@medicare.com',
+          password: 'password',
+          role: 'nurse',
+          fullName: 'Sarah Jenkins, RN',
+          department: 'ICU Ward',
+          employeeId: 'NUR-201',
+          hospitalId: defaultHospitalId,
+          status: 'active'
+        });
+      }
     }
 
     // 3. Seed default doctor profiles if empty
@@ -120,7 +135,7 @@ if (dbOnline) {
         },
         {
           hospitalId: defaultHospitalId,
-          name: "Dr. Sanjay Gupta", specialty: "Dermatologist", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
+          name: "Dr. Sanjay Gupta", specialty: "Dermatologist", gender: "Male", rating: 4.7, reviewsCount: 84, successRate: "94%", fees: 140,
           image: "/doctor_sanjay_gupta.jpg",
           email: "sanjay.gupta@medicare.com",
           bio: "Dr. Gupta is an expert in clinical dermatology, skin cancer screenings, and advanced cosmetic therapies.",
@@ -130,6 +145,58 @@ if (dbOnline) {
         }
       ]);
       console.log('✅ DoctorProfile collection seeded.');
+    }
+
+    // Ensure extended default testing doctors exist on defaultHospitalId even on pre-seeded DBs
+    if (defaultHospitalId) {
+      const extraSeedDoctors = [
+        {
+          hospitalId: defaultHospitalId,
+          name: "Dr. Vikram Rathore", specialty: "Orthopedics", gender: "Male", rating: 4.8, reviewsCount: 112, successRate: "97%", fees: 160,
+          image: "/doctor_male_default.jpg",
+          email: "vikram.rathore@medicare.com",
+          bio: "Senior Orthopedic Surgeon specializing in joint replacement, sports injuries, spine care, and fracture rehabilitation.",
+          availableDays: ["Monday", "Wednesday", "Thursday", "Saturday"],
+          availableSlots: ["09:00 AM", "11:00 AM", "02:30 PM", "04:30 PM"],
+          reviews: [{ name: "Karan Mehta", rating: 5, comment: "Recovered mobility quickly after my knee consultation." }]
+        },
+        {
+          hospitalId: defaultHospitalId,
+          name: "Dr. Priya Nair", specialty: "Cardiology", gender: "Female", rating: 4.9, reviewsCount: 138, successRate: "98%", fees: 170,
+          image: "/doctor_female_default.jpg",
+          email: "priya.nair@medicare.com",
+          bio: "Non-invasive cardiologist focused on hypertension control, preventive ECG screening, lipid management, and chest pain triage.",
+          availableDays: ["Tuesday", "Thursday", "Friday"],
+          availableSlots: ["09:30 AM", "11:30 AM", "02:00 PM", "04:00 PM"],
+          reviews: [{ name: "Meenakshi Rao", rating: 5, comment: "Thorough cardiac evaluation and clear guidance." }]
+        },
+        {
+          hospitalId: defaultHospitalId,
+          name: "Dr. Rohan Deshmukh", specialty: "General Physician", gender: "Male", rating: 4.7, reviewsCount: 156, successRate: "96%", fees: 90,
+          image: "/doctor_male_default.jpg",
+          email: "rohan.deshmukh@medicare.com",
+          bio: "Primary care & internal medicine consultant treating viral fever, cold & cough, sinusitis, digestive issues, and diabetes care.",
+          availableDays: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+          availableSlots: ["08:30 AM", "10:00 AM", "12:00 PM", "03:00 PM", "05:00 PM"],
+          reviews: [{ name: "Suresh Babu", rating: 5, comment: "Fast recovery plan for seasonal flu and cough." }]
+        },
+        {
+          hospitalId: defaultHospitalId,
+          name: "Dr. Kavita Iyer", specialty: "Dermatology", gender: "Female", rating: 4.8, reviewsCount: 94, successRate: "96%", fees: 150,
+          image: "/doctor_female_default.jpg",
+          email: "kavita.iyer@medicare.com",
+          bio: "Consultant dermatologist treating clinical acne, hairfall, scalp wellness, eczema, and chronic skin allergies.",
+          availableDays: ["Monday", "Wednesday", "Saturday"],
+          availableSlots: ["10:30 AM", "12:30 PM", "03:30 PM"],
+          reviews: [{ name: "Nisha Verma", rating: 5, comment: "Effective acne & hair care plan with visible improvement." }]
+        }
+      ];
+      for (const seedDoc of extraSeedDoctors) {
+        const exists = await DoctorProfile.findOne({ hospitalId: defaultHospitalId, email: seedDoc.email });
+        if (!exists) {
+          await DoctorProfile.create(seedDoc);
+        }
+      }
     }
 
     // 4. Seed default diagnostic services if empty
@@ -382,12 +449,54 @@ if (dbOnline) {
           imagePath = '/brain_3d.png';
         }
 
-        if (service.image !== imagePath) {
+        if (service.image !== imagePath || (!service.hospitalId && defaultHospitalId)) {
           service.image = imagePath;
+          if (!service.hospitalId && defaultHospitalId) {
+            service.hospitalId = defaultHospitalId;
+          }
           await service.save();
         }
       }
       console.log('✅ Synchronized service images in MongoDB.');
+    }
+
+    if (defaultHospitalId) {
+      const extraSeedServices = [
+        {
+          hospitalId: defaultHospitalId,
+          name: "Brain MRI Scan", category: "Specialized Screenings", fees: 220,
+          description: "High-resolution 3T magnetic resonance brain imaging for migraines, vertigo, and neurological diagnostics.",
+          image: "/brain_3d.png",
+          checklist: ["Remove all metallic jewelry, watches, and cards.", "Inform radiologist about any implants or pacemakers."]
+        },
+        {
+          hospitalId: defaultHospitalId,
+          name: "CT Chest & Sinus Scan", category: "Heart & Lung Check-up", fees: 180,
+          description: "Detailed cross-sectional CT scan of lungs, airways, and sinus cavities for fast respiratory diagnosis.",
+          image: "/xray_film_3d.png",
+          checklist: ["Avoid heavy meals 3 hours prior if contrast dye is used.", "Notify technician of allergies or pregnancy."]
+        },
+        {
+          hospitalId: defaultHospitalId,
+          name: "Genomic DNA & Carrier Screening", category: "Specialized Screenings", fees: 260,
+          description: "Next-generation DNA sequencing panel assessing inherited cardiac, metabolic, and hereditary risk markers.",
+          image: "/dna_3d.png",
+          checklist: ["No fasting required.", "Avoid eating or drinking 30 mins before buccal/saliva swab."]
+        },
+        {
+          hospitalId: defaultHospitalId,
+          name: "Vitamin D & B12 Pathology Panel", category: "Laboratory Tests", fees: 75,
+          description: "Comprehensive blood pathology assay measuring Vitamin D3, Vitamin B12, calcium, and fatigue biomarkers.",
+          image: "/blood_vials_3d.png",
+          checklist: ["Morning sample preferred.", "Stay well hydrated prior to blood draw."]
+        }
+      ];
+      for (const extraServ of extraSeedServices) {
+        const exists = await Service.findOne({ hospitalId: defaultHospitalId, name: extraServ.name });
+        if (!exists) {
+          await Service.create(extraServ);
+        }
+      }
     }
   } catch (error) {
     console.error('⚠️ Database Seeding Fail:', error.message);

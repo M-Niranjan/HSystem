@@ -40,7 +40,7 @@ export default function LiquidGlassDock({ currentView, theme }) {
     }
     if (currentView === 'diagnostics') {
       setSelectedSection('services');
-    } else if (currentView === 'doctor-profile') {
+    } else if (currentView === 'doctors' || currentView === 'doctor-profile') {
       setSelectedSection('doctors');
     } else if (PROFILE_VIEWS.includes(currentView)) {
       setSelectedSection('profile');
@@ -82,11 +82,8 @@ export default function LiquidGlassDock({ currentView, theme }) {
     }
 
     if (tabId === 'doctors') {
-      if (currentView !== 'patient-home' && currentView !== 'patient-portal') {
-        pendingSectionRef.current = 'doctors';
-      }
       setSelectedSection('doctors');
-      navigateTo('patient-home', 'experts-grid');
+      navigateTo('doctors');
       return;
     }
 

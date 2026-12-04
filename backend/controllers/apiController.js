@@ -116,9 +116,10 @@ export const sandboxDB = {
     { id: 'usr_pat_rahul', email: 'rahul.sharma@example.com', password: '', role: 'patient', fullName: 'Rahul Sharma', globalPatientId: 'MED-PAT-0001', hospitalId: 'hosp_default_1', status: 'active' },
     { id: 'usr_doc_sunita', email: 'sunita.kulkarni@citycare.org', password: '', role: 'doctor', fullName: 'Dr. Sunita Kulkarni', hospitalId: 'hosp_cch_2', status: 'active' },
     { id: 'usr_doc_meera', email: 'meera.nambiar@apollomulti.org', password: '', role: 'doctor', fullName: 'Dr. Meera Nambiar', hospitalId: 'hosp_amh_3', status: 'active' },
-    { id: 'usr_recep', email: 'recep@medicare.com', password: '', role: 'receptionist', fullName: 'John Receptionist', hospitalId: 'hosp_default_1', status: 'active' },
-    { id: 'usr_pharm', email: 'pharm@medicare.com', password: '', role: 'pharmacist', fullName: 'Mary Pharmacist', hospitalId: 'hosp_default_1', status: 'active' },
-    { id: 'usr_lab', email: 'lab@medicare.com', password: '', role: 'lab_technician', fullName: 'David Labtech', hospitalId: 'hosp_default_1', status: 'active' }
+    { id: 'usr_recep', email: 'recep@medicare.com', password: '', role: 'receptionist', fullName: 'John Receptionist', department: 'Front Desk', employeeId: 'REC-301', hospitalId: 'hosp_default_1', status: 'active' },
+    { id: 'usr_pharm', email: 'pharm@medicare.com', password: '', role: 'pharmacist', fullName: 'Mary Pharmacist', department: 'Pharmacy', employeeId: 'PHM-401', hospitalId: 'hosp_default_1', status: 'active' },
+    { id: 'usr_lab', email: 'lab@medicare.com', password: '', role: 'lab_technician', fullName: 'David Labtech', department: 'Diagnostic Lab', employeeId: 'LAB-501', hospitalId: 'hosp_default_1', status: 'active' },
+    { id: 'usr_nurse1', email: 'nurse.sarah@medicare.com', password: '', role: 'nurse', fullName: 'Sarah Jenkins, RN', department: 'ICU Ward', employeeId: 'NUR-201', hospitalId: 'hosp_default_1', status: 'active' }
   ],
   appointments: [
     { id: 'app_1', hospitalId: 'hosp_default_1', patientId: 'usr_pat1', patientName: 'Alice Miller', doctorId: 'usr_doc1', doctorName: 'Dr. Shalini Sharma', date: '2026-06-18', slot: '10:30 AM', type: 'Doctor', fees: 150, paymentMethod: 'Stripe', paymentStatus: 'Paid', status: 'Confirmed', notes: 'Blood pressure checkup' },
@@ -179,11 +180,24 @@ const isDBConnected = () => mongoose.connection.readyState === 1;
 
 // 1. User Registration (Public Patient Self-Registration OR Hospital Admin Staff Onboarding)
 export const registerUser = async (req, res) => {
-  let { email, password, role, fullName, phoneNumber, gender, department, specialization, employeeId, hospitalId } = req.body;
+  let { email, password, role, fullName, phoneNumber, gender, department, specialization, employeeId, hospitalId, status: requestedStatus } = req.body;
+
+  let callerUser = req.user || null;
+  if (!callerUser && req.headers.authorization?.startsWith('Bearer ')) {
+    const rawToken = req.headers.authorization.split(' ')[1];
+    if (rawToken && rawToken !== 'null' && rawToken !== 'undefined') {
+      try {
+        callerUser = jwt.verify(rawToken, process.env.JWT_SECRET || 'jwt_super_secret_123');
+      } catch {
+        callerUser = null;
+      }
+    }
+  }
 
   // Strict Public Self-Registration vs Staff Onboarding RBAC Enforcement:
   // If caller is authenticated as HOSPITAL_ADMIN, allow onboarding staff for their hospital
-  const isCallerHospitalAdmin = req.user && (req.user.role === 'HOSPITAL_ADMIN' || req.user.role === 'admin');
+  const normCallerRole = (callerUser?.role || '').toUpperCase();
+  const isCallerHospitalAdmin = Boolean(callerUser && ['HOSPITAL_ADMIN', 'ADMIN', 'PLATFORM_SUPER_ADMIN'].includes(normCallerRole));
 
   if (!isCallerHospitalAdmin) {
     // Unauthenticated public users can ONLY register as patients
@@ -191,8 +205,8 @@ export const registerUser = async (req, res) => {
   } else {
     // Staff role must be specified by admin
     if (!role) role = 'staff';
-    // Staff must belong to the admin's hospital
-    hospitalId = req.user.hospitalId;
+    // Staff must belong to the admin's hospital unless super admin specifies one
+    hospitalId = callerUser.hospitalId || hospitalId || req.headers['x-hospital-id'];
   }
 
   if (!email || !password || !fullName) {
@@ -399,10 +413,12 @@ export const registerUser = async (req, res) => {
       fullName: fullName.trim(),
       phoneNumber: cleanPhone,
       gender: gender || 'Other',
+      department: department || '',
+      specialization: specialization || '',
       employeeId: cleanEmpId,
       hospitalId: hospitalId || 'hosp_default_1',
       globalPatientId: globalPatId,
-      status: 'active'
+      status: isCallerHospitalAdmin && requestedStatus ? requestedStatus : 'active'
     };
     sandboxDB.users.push(newUser);
     saveSandboxStore(sandboxDB);
@@ -504,6 +520,8 @@ export const loginUser = async (req, res) => {
         fullName: user.fullName,
         phoneNumber: user.phoneNumber,
         gender: user.gender,
+        department: user.department || '',
+        employeeId: user.employeeId || '',
         hospitalId: user.hospitalId ? user.hospitalId.toString() : null,
         globalPatientId: user.globalPatientId || (user.email.toLowerCase() === 'rahul.sharma@example.com' ? 'MED-PAT-0001' : null),
         status: user.status,
@@ -566,6 +584,10 @@ export const loginUser = async (req, res) => {
       email: user.email,
       role: user.role,
       fullName: user.fullName,
+      phoneNumber: user.phoneNumber || '',
+      gender: user.gender || 'Other',
+      department: user.department || '',
+      employeeId: user.employeeId || '',
       hospitalId: user.hospitalId || 'hosp_default_1',
       globalPatientId: user.globalPatientId || matchedPat?.globalPatientId || (user.email === 'rahul.sharma@example.com' ? 'MED-PAT-0001' : null),
       status: user.status || 'active',
@@ -1275,9 +1297,10 @@ export const createEmergencyCase = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
+    const hId = hospitalId || 'hosp_default_1';
     const emg = {
       id: `emg_${Date.now()}`,
-      hospitalId: hospitalId || 'hosp_default_1',
+      hospitalId: hId,
       patientName,
       severity,
       bedAllocated,
@@ -1286,6 +1309,11 @@ export const createEmergencyCase = async (req, res) => {
       notes: 'Emergency admission intake.'
     };
     sandboxDB.emergencyCases.push(emg);
+    if (ambulanceAssigned) {
+      const targetVehicle = ambulanceAssigned.split('(')[0].trim();
+      const amb = sandboxDB.ambulances.find((a) => a.vehicleNumber === targetVehicle && a.hospitalId === hId);
+      if (amb) amb.status = 'On Duty';
+    }
     res.status(201).json(emg);
   }
 };

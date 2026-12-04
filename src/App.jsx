@@ -7,6 +7,7 @@ import LiquidGlassDock from './components/LiquidGlassDock';
 import DuplicateConflictModal from './components/DuplicateConflictModal';
 
 import PatientPortal from './pages/PatientPortal';
+import DoctorsPage from './pages/DoctorsPage';
 import DoctorProfile from './pages/DoctorProfile';
 import DiagnosticsPage from './pages/DiagnosticsPage';
 import UnifiedPatientDashboard from './pages/UnifiedPatientDashboard';
@@ -40,6 +41,8 @@ function AppContent() {
       dispatch(setView('diagnostics'));
     } else if (path.includes('/doctor-profile')) {
       dispatch(setView('doctor-profile'));
+    } else if (path.includes('/doctors')) {
+      dispatch(setView('doctors'));
     } else if (path.includes('/hospital-registration')) {
       dispatch(setView('hospital-registration'));
     } else if (path.includes('/admin')) {
@@ -188,6 +191,9 @@ function AppContent() {
       case 'patient-portal':
         return <PatientPortal />;
 
+      case 'doctors':
+        return <DoctorsPage />;
+
       case 'doctor-profile':
         return <DoctorProfile />;
 
@@ -267,6 +273,7 @@ function AppContent() {
   };
 
   const isHomePage = !currentView || currentView === 'patient-home' || currentView === 'patient-portal' || ![
+    'doctors',
     'doctor-profile',
     'diagnostics',
     'patient-dashboard',

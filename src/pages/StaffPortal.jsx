@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { loginUserThunk, logout } from '../store/slices/authSlice';
+import { loginUserThunk, logout, clearError } from '../store/slices/authSlice';
 import { triggerToast, setView } from '../store/slices/medicareSlice';
 import ReceptionistDashboard from './Dashboards/ReceptionistDashboard';
 import PharmacyDashboard from './Dashboards/PharmacyDashboard';
@@ -43,6 +43,20 @@ export default function StaffPortal() {
     if (norm === 'nurse') return 'emergency';
     return 'reception';
   });
+
+  useEffect(() => {
+    const norm = (role || '').toLowerCase();
+    if (norm === 'pharmacist') setActiveModule('pharmacy');
+    else if (norm === 'lab_technician') setActiveModule('lab');
+    else if (norm === 'nurse') setActiveModule('emergency');
+    else if (norm === 'receptionist') setActiveModule('reception');
+  }, [role]);
+
+  const handleSelectDemoStaff = (demoEmail, demoPassword = 'password') => {
+    if (error) dispatch(clearError());
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+  };
 
   const handleStaffLogin = (e) => {
     e.preventDefault();
@@ -95,7 +109,10 @@ export default function StaffPortal() {
                   type="email"
                   required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    if (error) dispatch(clearError());
+                    setEmail(e.target.value);
+                  }}
                   placeholder="employee@medicare.com"
                   className="glass-input"
                   autoComplete="off"
@@ -109,7 +126,10 @@ export default function StaffPortal() {
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      if (error) dispatch(clearError());
+                      setPassword(e.target.value);
+                    }}
                     placeholder="Enter password"
                     className="glass-input pr-10"
                     autoComplete="new-password"
@@ -157,10 +177,7 @@ export default function StaffPortal() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setEmail('recep@medicare.com');
-                    setPassword('password');
-                  }}
+                  onClick={() => handleSelectDemoStaff('recep@medicare.com')}
                   className="px-2 py-1.5 bg-white dark:bg-white/10 hover:bg-teal-50 dark:hover:bg-white/20 border border-slate-200 dark:border-white/10 rounded-lg text-[10px] text-left text-slate-800 dark:text-white font-bold transition truncate cursor-pointer"
                   title="John Receptionist (Front Desk)"
                 >
@@ -168,10 +185,7 @@ export default function StaffPortal() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setEmail('pharm@medicare.com');
-                    setPassword('password');
-                  }}
+                  onClick={() => handleSelectDemoStaff('pharm@medicare.com')}
                   className="px-2 py-1.5 bg-white dark:bg-white/10 hover:bg-teal-50 dark:hover:bg-white/20 border border-slate-200 dark:border-white/10 rounded-lg text-[10px] text-left text-slate-800 dark:text-white font-bold transition truncate cursor-pointer"
                   title="Mary Pharmacist (Dispensary)"
                 >
@@ -179,10 +193,7 @@ export default function StaffPortal() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setEmail('lab@medicare.com');
-                    setPassword('password');
-                  }}
+                  onClick={() => handleSelectDemoStaff('lab@medicare.com')}
                   className="px-2 py-1.5 bg-white dark:bg-white/10 hover:bg-teal-50 dark:hover:bg-white/20 border border-slate-200 dark:border-white/10 rounded-lg text-[10px] text-left text-slate-800 dark:text-white font-bold transition truncate cursor-pointer"
                   title="David Labtech (Diagnostics)"
                 >
@@ -190,10 +201,7 @@ export default function StaffPortal() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setEmail('nurse.sarah@medicare.com');
-                    setPassword('password');
-                  }}
+                  onClick={() => handleSelectDemoStaff('nurse.sarah@medicare.com')}
                   className="px-2 py-1.5 bg-white dark:bg-white/10 hover:bg-teal-50 dark:hover:bg-white/20 border border-slate-200 dark:border-white/10 rounded-lg text-[10px] text-left text-slate-800 dark:text-white font-bold transition truncate cursor-pointer"
                   title="Sarah Jenkins, RN (Ward / ICU)"
                 >

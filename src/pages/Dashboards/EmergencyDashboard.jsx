@@ -4,14 +4,16 @@ import {
   fetchEmergencyDashboardThunk, 
   createEmergencyCaseThunk, 
   updateAmbulanceStatusThunk,
+  fetchBedsThunk,
   clearDataError 
 } from '../../store/slices/dataSlice';
+import { triggerToast } from '../../store/slices/medicareSlice';
 import MetricCard from '../../components/MetricCard';
-import { ShieldAlert, Activity, Truck, UserPlus, PhoneCall, Check } from 'lucide-react';
+import { ShieldAlert, Activity, Truck, UserPlus, BedDouble } from 'lucide-react';
 
 export default function EmergencyDashboard({ activeTab }) {
   const dispatch = useDispatch();
-  const { emergencyData, loading } = useSelector(state => state.data);
+  const { emergencyData, beds } = useSelector(state => state.data);
 
   // Form states
   const [showAddForm, setShowAddForm] = useState(false);
@@ -22,6 +24,7 @@ export default function EmergencyDashboard({ activeTab }) {
 
   useEffect(() => {
     dispatch(fetchEmergencyDashboardThunk());
+    dispatch(fetchBedsThunk());
     dispatch(clearDataError());
   }, [dispatch]);
 
@@ -45,28 +48,38 @@ export default function EmergencyDashboard({ activeTab }) {
       severity,
       bedAllocated,
       ambulanceAssigned
-    })).unwrap().then(() => {
-      setShowAddForm(false);
-      setPatName('');
-      setBedAllocated('ICU-Bed-03');
-      setAmbulanceAssigned('');
-      alert('Emergency case registered successfully.');
-    });
+    }))
+      .unwrap()
+      .then(() => {
+        setShowAddForm(false);
+        setPatName('');
+        setBedAllocated('ICU-Bed-03');
+        setAmbulanceAssigned('');
+        dispatch(triggerToast('Emergency case registered successfully.', 'success'));
+      })
+      .catch((err) => {
+        dispatch(triggerToast(err || 'Failed to register emergency case.', 'error'));
+      });
   };
 
   const handleToggleAmbulance = (id, currentStatus) => {
     const nextStatus = currentStatus === 'Available' ? 'On Duty' : 'Available';
-    dispatch(updateAmbulanceStatusThunk({ id, status: nextStatus }));
+    dispatch(updateAmbulanceStatusThunk({ id, status: nextStatus }))
+      .unwrap()
+      .then(() => dispatch(triggerToast(`Ambulance status updated to ${nextStatus}.`, 'info')))
+      .catch((err) => dispatch(triggerToast(err || 'Failed to update ambulance status.', 'error')));
   };
 
   const criticalCases = emergencyData?.cases?.filter(c => c.severity === 'Critical') || [];
   const totalCases = emergencyData?.cases?.length || 0;
+  const availableBedCount = (beds || []).filter(b => b.status === 'Available').length;
+  const totalBedCount = (beds || []).length;
 
   return (
-    <div className="space-y-8 text-left">
+    <div className="space-y-8 text-left" data-active-tab={activeTab || 'triage'}>
       
       {/* Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <MetricCard
           title="Active Trauma Cases"
           value={totalCases}
@@ -84,6 +97,12 @@ export default function EmergencyDashboard({ activeTab }) {
           value={`${emergencyData?.ambulances?.filter(a => a.status === 'On Duty').length || 0} deployed`}
           icon={Truck}
           color="bg-amber-50 text-amber-600 border-amber-100"
+        />
+        <MetricCard
+          title="ICU & Ward Beds Open"
+          value={totalBedCount > 0 ? `${availableBedCount} / ${totalBedCount}` : '0'}
+          icon={BedDouble}
+          color="bg-teal-50 text-teal-600 border-teal-100"
         />
       </div>
 
