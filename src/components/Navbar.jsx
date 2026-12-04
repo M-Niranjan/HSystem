@@ -61,7 +61,8 @@ import {
   User,
   Settings,
   HelpCircle,
-  Mail
+  Mail,
+  Heart
 } from 'lucide-react';
 
 const HEADER_NAV_ITEMS = [
@@ -1351,32 +1352,53 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
       {/* Interactive Information Modals (Portaled to document.body) */}
       {activeInfoModal && activeInfoModal !== 'settings' && typeof document !== 'undefined' && createPortal(
         <div 
-          className="fixed inset-0 z-[11000] flex items-center justify-center bg-black/40 dark:bg-slate-950/75 backdrop-blur-md p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
+          className="fixed inset-0 z-[11000] flex items-center justify-center bg-black/50 dark:bg-slate-950/80 backdrop-blur-xl p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
           onClick={() => setActiveInfoModal(null)}
           role="dialog"
           aria-modal="true"
         >
           <div 
-            className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0c101d] text-slate-900 dark:text-white shadow-2xl border border-slate-200 dark:border-white/10 overflow-hidden max-h-[90vh] flex flex-col my-auto"
+            style={{
+              boxShadow:
+                '0 28px 70px -12px rgba(0, 0, 0, 0.55), 0 0 36px -8px var(--accent-tint, rgba(16, 185, 129, 0.22)), inset 0 1px 0 rgba(255, 255, 255, 0.2)'
+            }}
+            className="relative w-full max-w-lg rounded-[28px] bg-white/95 dark:bg-[#090f1e]/95 backdrop-blur-2xl text-slate-900 dark:text-white border border-slate-200/90 dark:border-white/15 overflow-hidden max-h-[90vh] flex flex-col my-auto"
             onClick={e => e.stopPropagation()}
           >
+            {/* Ambient Top Glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 right-4 w-56 h-56 rounded-full blur-3xl opacity-15 dark:opacity-25"
+              style={{ background: 'var(--accent-500, #10b981)' }}
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/70 dark:via-white/30 to-transparent"
+            />
+
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 py-3.5 sm:py-4 shrink-0 bg-slate-50/50 dark:bg-white/[0.02]">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-600 dark:text-cyan-400 shrink-0">
+            <div className="relative z-10 flex items-center justify-between border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 py-4 shrink-0 bg-slate-50/70 dark:bg-white/[0.02]">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  style={{
+                    background: 'var(--accent-tint, rgba(16, 185, 129, 0.14))',
+                    color: 'var(--accent-400, #10b981)'
+                  }}
+                  className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/20 dark:border-white/15 shadow-sm shrink-0"
+                >
                   {activeInfoModal === 'notifications' && <Bell className="w-5 h-5" />}
                   {activeInfoModal === 'settings' && <Settings className="w-5 h-5" />}
                   {activeInfoModal === 'support' && <HelpCircle className="w-5 h-5" />}
                   {activeInfoModal === 'about' && <Info className="w-5 h-5" />}
                 </div>
-                <div>
-                  <h3 className="font-bold font-heading tracking-tight text-slate-900 dark:text-white text-sm sm:text-base leading-tight">
+                <div className="min-w-0">
+                  <h3 className="font-extrabold font-heading tracking-tight text-slate-900 dark:text-white text-sm sm:text-base leading-tight truncate">
                     {activeInfoModal === 'notifications' && 'Hospital Notifications & Alerts'}
                     {activeInfoModal === 'settings' && 'Preferences & Security Settings'}
                     {activeInfoModal === 'support' && 'MediCare+ Help & Support Desk'}
                     {activeInfoModal === 'about' && 'About MediCare+ Hospital System'}
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                     {activeInfoModal === 'notifications' && 'Real-time appointment & clinical updates'}
                     {activeInfoModal === 'settings' && 'Manage appearance, biometrics & data privacy'}
                     {activeInfoModal === 'support' && '24/7 technical and patient assistance desk'}
@@ -1387,10 +1409,10 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
               <button 
                 type="button"
                 onClick={() => setActiveInfoModal(null)}
-                className="rounded-xl p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white bg-slate-100/80 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/15 transition cursor-pointer shrink-0 ml-2"
                 aria-label="Close dialog"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4.5 h-4.5" />
               </button>
             </div>
 
@@ -1529,49 +1551,135 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                 </div>
               )}
 
-              {/* 4. About Body */}
+              {/* 4. About Body (Luxury Apple-Glassmorphism Layout) */}
               {activeInfoModal === 'about' && (
-                <div className="space-y-3 leading-relaxed text-slate-600 dark:text-slate-300">
-                  <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-700 dark:text-cyan-300 flex items-center justify-between">
-                    <div>
-                      <h4 className="font-bold text-xs">MediCare+ Enterprise Edition</h4>
-                      <p className="text-[11px] opacity-80">Version 1.2.0 • Production Release</p>
+                <div className="space-y-4 leading-relaxed text-slate-600 dark:text-slate-300">
+                  {/* Frosted Edition Hero Banner */}
+                  <div
+                    style={{
+                      background:
+                        'linear-gradient(135deg, var(--accent-tint, rgba(16, 185, 129, 0.14)) 0%, rgba(255, 255, 255, 0.02) 100%)',
+                      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14)'
+                    }}
+                    className="p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/12 backdrop-blur-xl flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <BrandLogo size="lg" subtitle="Enterprise Cloud Edition" />
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 dark:bg-white/[0.07] border border-slate-200/80 dark:border-white/15 shadow-xs">
+                      <span
+                        className="w-2 h-2 rounded-full animate-pulse"
+                        style={{ backgroundColor: 'var(--accent-500, #10b981)' }}
+                      />
+                      <span className="text-[10px] font-mono font-extrabold tracking-wider text-slate-800 dark:text-slate-100">
+                        v1.2.0 • ENTERPRISE
+                      </span>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 font-bold">
-                      v1.2.0
-                    </span>
                   </div>
-                  <p className="text-xs">
-                    MediCare+ is a unified digital health network connecting patients, verified doctors, multispecialty hospitals, pharmacies, and diagnostic laboratories.
+
+                  {/* Platform Summary */}
+                  <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed px-0.5">
+                    MediCare+ is a unified multi-hospital digital health ecosystem connecting patients, specialists, clinical teams, pharmacies, and diagnostic labs under one seamless platform.
                   </p>
-                  <div className="space-y-1.5 pt-1 text-xs">
-                    <p className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Ayushman Bharat ABDM &amp; HIPAA-aligned EHR infrastructure.</span>
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>Zero-trust consent architecture for multi-hospital records.</span>
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>AES-256 stationary and transit data encryption standards.</span>
-                    </p>
+
+                  {/* Clean 2x2 Frosted Architecture Bento Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div
+                      style={{ boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.08)' }}
+                      className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                        </span>
+                        <h5 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          ABDM &amp; HIPAA EHR
+                        </h5>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        Unified Global Patient ID &amp; continuous medical records.
+                      </p>
+                    </div>
+
+                    <div
+                      style={{ boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.08)' }}
+                      className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-xl bg-cyan-500/15 border border-cyan-500/25 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+                          <Lock className="w-3.5 h-3.5" />
+                        </span>
+                        <h5 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          Zero-Trust Isolation
+                        </h5>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        Strict hospital tenant boundaries &amp; consent permissions.
+                      </p>
+                    </div>
+
+                    <div
+                      style={{ boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.08)' }}
+                      className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                          <Sparkles className="w-3.5 h-3.5" />
+                        </span>
+                        <h5 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          AES-256 Security
+                        </h5>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        Encrypted clinical payloads at rest and in transit.
+                      </p>
+                    </div>
+
+                    <div
+                      style={{ boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.08)' }}
+                      className="p-3.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-slate-200/80 dark:border-white/10 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-xl bg-rose-500/15 border border-rose-500/25 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                          <HeartPulse className="w-3.5 h-3.5" />
+                        </span>
+                        <h5 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                          Real-Time Clinical Hub
+                        </h5>
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        Live OPD scheduling, lab diagnostics, ICU &amp; pharmacy sync.
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3.5 sm:p-4 bg-slate-50 dark:bg-white/[0.02] border-t border-slate-100 dark:border-white/10 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setActiveInfoModal(null)}
-                className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs transition cursor-pointer shadow-sm"
-              >
-                Close
-              </button>
-            </div>
+            {activeInfoModal === 'about' ? (
+              <div className="relative z-10 px-6 py-4 bg-slate-50/75 dark:bg-white/[0.025] border-t border-slate-100 dark:border-white/10 flex items-center justify-center">
+                <div className="inline-flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-rose-500 fill-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.65)] shrink-0" />
+                  <span className="font-black font-heading tracking-wide text-slate-900 dark:text-white text-sm">
+                    Niranjan Mathapati
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="relative z-10 px-4 sm:px-6 py-3.5 bg-slate-50/70 dark:bg-white/[0.02] border-t border-slate-100 dark:border-white/10 flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => setActiveInfoModal(null)}
+                  style={{
+                    background:
+                      'linear-gradient(135deg, var(--accent-500, #0ea5e9) 0%, var(--accent-600, #0284c7) 100%)',
+                    boxShadow: '0 6px 18px -4px var(--accent-glow, rgba(14, 165, 233, 0.4))'
+                  }}
+                  className="px-5 py-2 rounded-xl text-white font-bold text-xs transition hover:opacity-95 active:scale-95 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            )}
           </div>
         </div>,
         document.body
