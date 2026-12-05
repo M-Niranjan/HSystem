@@ -8,7 +8,7 @@ import {
 } from '../store/slices/medicareSlice';
 import InfiniteMarquee from '../components/InfiniteMarquee';
 import { getDoctorPhoto } from '../utils/doctorPhoto';
-import { Search, Stethoscope, PhoneCall, CalendarCheck, Star, Send, User, CheckCircle2, Building2, MapPin, X, ChevronDown, Check, Mail, MessageCircle, Inbox, Copy, ExternalLink, AlertCircle, Share2, Loader2 } from 'lucide-react';
+import { Search, Stethoscope, PhoneCall, CalendarCheck, Star, Send, User, CheckCircle2, Building2, MapPin, X, ChevronDown, Check, Mail, MessageCircle, Inbox, AlertCircle, Loader2 } from 'lucide-react';
 import { addNotification } from '../utils/notifications';
 import { getApiUrl } from '../utils/api';
 
@@ -60,7 +60,6 @@ export default function PatientPortal() {
   const [contactChannel, setContactChannel] = useState('whatsapp'); // 'whatsapp' | 'email' | 'query'
   const [contactError, setContactError] = useState('');
   const [sendingContact, setSendingContact] = useState(false);
-  const [lastSentInquiry, setLastSentInquiry] = useState(null);
   const [isPractitionerOpen, setIsPractitionerOpen] = useState(false);
   const [practitionerSearch, setPractitionerSearch] = useState('');
   const practitionerRef = useRef(null);
@@ -233,8 +232,6 @@ export default function PatientPortal() {
     const waText = `*MediCare+ Patient Inquiry (${inquiryId})*\n--------------------\n🏥 *Hospital:* ${hospitalName}\n👤 *From:* ${trimmedName}\n📧 *Email:* ${trimmedEmail || 'N/A'}\n👨‍⚕️ *To:* ${targetDoctorName}\n💬 *Inquiry:* ${trimmedMsg}`;
     const waUrl = `https://wa.me/${supportPhone}?text=${encodeURIComponent(waText)}`;
     const mailSubject = `MediCare+ Message [${inquiryId}] - ${targetDoctorName}`;
-    const mailtoUrl = `mailto:${encodeURIComponent(targetEmail)}?subject=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(plainText)}`;
-    const gmailComposeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(targetEmail)}&su=${encodeURIComponent(mailSubject)}&body=${encodeURIComponent(plainText)}`;
 
     // Open WhatsApp synchronously in user-gesture handler to avoid pop-up blocking
     let waOpened = false;
@@ -243,7 +240,9 @@ export default function PatientPortal() {
     }
 
     let emailDelivered = false;
-    let deliveryNote;
+    let emailConfigured = false;
+    let backendOffline = false;
+    let emailError;
     setSendingContact(true);
 
     try {
@@ -270,12 +269,11 @@ export default function PatientPortal() {
         }
       );
       emailDelivered = Boolean(res.data?.emailDelivered);
-      deliveryNote = res.data?.deliveryNote || '';
-    } catch {
-      deliveryNote =
-        contactChannel === 'email'
-          ? 'Saved locally & prepared draft. Tap Send via Gmail Web or Mail App below to send externally.'
-          : 'Saved locally & logged in Notifications.';
+      emailConfigured = Boolean(res.data?.emailConfigured);
+      emailError = res.data?.emailError || '';
+    } catch (err) {
+      backendOffline = !err?.response;
+      emailError = err?.response?.data?.message || '';
     } finally {
       setSendingContact(false);
     }
@@ -293,10 +291,7 @@ export default function PatientPortal() {
       message: trimmedMsg,
       plainText,
       waUrl,
-      mailtoUrl,
-      gmailComposeUrl,
       emailDelivered,
-      deliveryNote,
       createdAt: new Date().toISOString()
     };
 
@@ -312,9 +307,9 @@ export default function PatientPortal() {
       contactChannel === 'email' ? 'Email Desk' : contactChannel === 'query' ? 'Direct In-App Query' : 'WhatsApp';
 
     addNotification({
-      title: emailDelivered ? `Email Delivered (${inquiryId})` : `Message Logged (${inquiryId})`,
+      title: emailDelivered ? `Email Sent (${inquiryId})` : `Message Logged (${inquiryId})`,
       message: emailDelivered
-        ? `Real email sent to ${targetEmail}.`
+        ? `Email delivered directly to ${targetEmail}.`
         : `Saved for ${targetDoctorName} (${targetEmail}) via ${channelLabel}.`,
       type: 'success',
       channel: channelLabel
@@ -325,7 +320,7 @@ export default function PatientPortal() {
         triggerToast(
           waOpened
             ? `WhatsApp inquiry (${inquiryId}) opened and saved.`
-            : `Inquiry (${inquiryId}) saved! Tap Open WhatsApp below.`,
+            : `Inquiry (${inquiryId}) saved! Please allow pop-ups to open WhatsApp.`,
           'success'
         )
       );
@@ -333,47 +328,24 @@ export default function PatientPortal() {
       dispatch(
         triggerToast(
           emailDelivered
-            ? `Email delivered directly to ${targetEmail}!`
-            : `Message saved! Tap Send via Gmail Web or Mail App below to email ${targetEmail}.`,
-          'success'
+            ? `Email sent directly to ${targetEmail}!`
+            : backendOffline
+            ? `Saved locally (${inquiryId}). Start the backend server to send emails.`
+            : emailConfigured && emailError
+            ? `Saved in Hospital Inbox (${inquiryId}), but email delivery failed: ${emailError}`
+            : `Saved in Hospital Inbox (${inquiryId}). Set GMAIL_USER & GMAIL_APP_PASSWORD (or RESEND_API_KEY) in backend/.env to send real emails.`,
+          emailDelivered ? 'success' : backendOffline || (emailConfigured && emailError) ? 'warning' : 'info'
         )
       );
     } else {
       dispatch(triggerToast(`Direct query (${inquiryId}) delivered to ${hospitalName} inbox.`, 'success'));
     }
 
-    setLastSentInquiry(record);
     setContactName('');
     setContactEmail('');
     setContactRecipientEmail('');
     setContactMsg('');
     setContactDoctor('');
-  };
-
-  const handleCopyLastInquiry = async () => {
-    if (!lastSentInquiry?.plainText) return;
-    try {
-      await navigator.clipboard.writeText(lastSentInquiry.plainText);
-      dispatch(triggerToast('Inquiry details copied to clipboard.', 'success'));
-    } catch {
-      dispatch(triggerToast('Unable to copy automatically — please copy from Gmail or WhatsApp.', 'info'));
-    }
-  };
-
-  const handleShareLastInquiry = async () => {
-    if (!lastSentInquiry?.plainText) return;
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: `MediCare+ Message (${lastSentInquiry.id})`,
-          text: lastSentInquiry.plainText
-        });
-        return;
-      } catch {
-        // User cancelled share sheet
-      }
-    }
-    handleCopyLastInquiry();
   };
 
   return (
@@ -571,7 +543,7 @@ export default function PatientPortal() {
               </p>
               <p className="flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                Saved locally with one-tap fallback links &amp; notification alerts.
+                Saved securely in Hospital Inbox with notification alerts.
               </p>
             </div>
           </div>
@@ -688,11 +660,17 @@ export default function PatientPortal() {
                         tabIndex={0}
                         onClick={(e) => {
                           e.stopPropagation();
+                          if (contactRecipientEmail === selectedPractitionerObj?.email) {
+                            setContactRecipientEmail('');
+                          }
                           setContactDoctor('');
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.stopPropagation();
+                            if (contactRecipientEmail === selectedPractitionerObj?.email) {
+                              setContactRecipientEmail('');
+                            }
                             setContactDoctor('');
                           }
                         }}
@@ -737,6 +715,9 @@ export default function PatientPortal() {
                       <button
                         type="button"
                         onClick={() => {
+                          if (contactRecipientEmail === selectedPractitionerObj?.email) {
+                            setContactRecipientEmail('');
+                          }
                           setContactDoctor('');
                           setPractitionerSearch('');
                           setIsPractitionerOpen(false);
@@ -872,77 +853,6 @@ export default function PatientPortal() {
                   </>
                 )}
               </button>
-
-              {lastSentInquiry && (
-                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 space-y-2 text-[11px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      {lastSentInquiry.emailDelivered
-                        ? `Email Delivered (${lastSentInquiry.id}) to ${lastSentInquiry.targetEmail}`
-                        : `Saved ${lastSentInquiry.id} for ${lastSentInquiry.doctor}`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setLastSentInquiry(null)}
-                      className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-0.5 cursor-pointer"
-                      aria-label="Dismiss inquiry receipt"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  {lastSentInquiry.deliveryNote && (
-                    <p className="text-[10px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {lastSentInquiry.deliveryNote}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <a
-                      href={lastSentInquiry.gmailComposeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-[10px] hover:bg-blue-700 transition"
-                    >
-                      <Mail className="w-3 h-3" />
-                      <span>Send via Gmail Web</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                    <a
-                      href={lastSentInquiry.waUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-[10px] hover:bg-emerald-700 transition"
-                    >
-                      <MessageCircle className="w-3 h-3" />
-                      <span>WhatsApp</span>
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                    <a
-                      href={lastSentInquiry.mailtoUrl}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white font-bold text-[10px] hover:border-emerald-500 transition"
-                    >
-                      <Mail className="w-3 h-3" />
-                      <span>Mail App</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={handleShareLastInquiry}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] hover:border-emerald-500 transition cursor-pointer"
-                    >
-                      <Share2 className="w-3 h-3" />
-                      <span>Share</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCopyLastInquiry}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[10px] hover:border-emerald-500 transition cursor-pointer"
-                    >
-                      <Copy className="w-3 h-3" />
-                      <span>Copy</span>
-                    </button>
-                  </div>
-                </div>
-              )}
             </form>
           </div>
 

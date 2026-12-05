@@ -1,8 +1,13 @@
 import net from 'net';
 import tls from 'tls';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 
-dotenv.config();
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, '../.env') });
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
 const sanitizeHeaderValue = (val = '') => String(val).replace(/[\r\n]+/g, ' ').trim();
 
@@ -51,23 +56,38 @@ const createSmtpLineReader = (socket) => {
     }
   };
 
+  let currentSocket = null;
+  const onData = (chunk) => {
+    buffer += chunk.toString('utf8');
+    flush();
+  };
+  const onError = (err) => {
+    while (waiters.length > 0) {
+      const { reject } = waiters.shift();
+      reject(err);
+    }
+  };
+  const onClose = () => {
+    while (waiters.length > 0) {
+      const { reject } = waiters.shift();
+      reject(new Error('SMTP connection closed unexpectedly.'));
+    }
+  };
+
+  const detachSocket = () => {
+    if (!currentSocket) return;
+    currentSocket.off('data', onData);
+    currentSocket.off('error', onError);
+    currentSocket.off('close', onClose);
+    currentSocket = null;
+  };
+
   const attachSocket = (sock) => {
-    sock.on('data', (chunk) => {
-      buffer += chunk.toString('utf8');
-      flush();
-    });
-    sock.on('error', (err) => {
-      while (waiters.length > 0) {
-        const { reject } = waiters.shift();
-        reject(err);
-      }
-    });
-    sock.on('close', () => {
-      while (waiters.length > 0) {
-        const { reject } = waiters.shift();
-        reject(new Error('SMTP connection closed unexpectedly.'));
-      }
-    });
+    detachSocket();
+    currentSocket = sock;
+    sock.on('data', onData);
+    sock.on('error', onError);
+    sock.on('close', onClose);
   };
 
   attachSocket(socket);
@@ -78,7 +98,7 @@ const createSmtpLineReader = (socket) => {
       flush();
     });
 
-  return { readReply, reattach: attachSocket };
+  return { readReply, reattach: attachSocket, detach: detachSocket };
 };
 
 const sendCommand = async (socket, reader, cmd, expectedCodes) => {
@@ -125,6 +145,7 @@ const sendViaSmtp = async ({ host, port, secure, user, pass, from, to, replyTo, 
     // Upgrade to TLS via STARTTLS when connected on 587 / plain port
     if (!useImplicitTls) {
       await sendCommand(socket, reader, 'STARTTLS', [220]);
+      reader.detach();
       socket = tls.connect({ socket, servername: host });
       await new Promise((resolve, reject) => {
         socket.once('secureConnect', resolve);
@@ -199,10 +220,10 @@ const sendViaResend = async ({ apiKey, from, to, replyTo, subject, text }) => {
 };
 
 export const isEmailTransportConfigured = () => {
-  const resendKey = process.env.RESEND_API_KEY;
-  const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER;
-  const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD;
-  const smtpHost = process.env.SMTP_HOST || (process.env.GMAIL_USER ? 'smtp.gmail.com' : '');
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const smtpUser = (process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
+  const smtpPass = (process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  const smtpHost = (process.env.SMTP_HOST || (process.env.GMAIL_USER ? 'smtp.gmail.com' : '')).trim();
   return Boolean(resendKey || (smtpHost && smtpUser && smtpPass));
 };
 
@@ -216,13 +237,15 @@ export const sendEmailMessage = async ({ to, replyTo, subject, text }) => {
     };
   }
 
-  const resendKey = process.env.RESEND_API_KEY;
-  const smtpUser = process.env.SMTP_USER || process.env.GMAIL_USER || '';
-  const smtpPass = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || '';
-  const smtpHost = process.env.SMTP_HOST || (process.env.GMAIL_USER ? 'smtp.gmail.com' : '');
-  const smtpPort = process.env.SMTP_PORT || '587';
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const smtpUser = (process.env.SMTP_USER || process.env.GMAIL_USER || '').trim();
+  const smtpPass = process.env.SMTP_PASS
+    ? process.env.SMTP_PASS.trim()
+    : (process.env.GMAIL_APP_PASSWORD || '').replace(/\s+/g, '');
+  const smtpHost = (process.env.SMTP_HOST || (process.env.GMAIL_USER ? 'smtp.gmail.com' : '')).trim();
+  const smtpPort = (process.env.SMTP_PORT || '587').trim();
   const smtpSecure = process.env.SMTP_SECURE === 'true' || smtpPort === '465';
-  const defaultFrom = process.env.SMTP_FROM || smtpUser || 'onboarding@resend.dev';
+  const defaultFrom = (process.env.SMTP_FROM || smtpUser || 'onboarding@resend.dev').trim();
 
   if (resendKey) {
     try {
