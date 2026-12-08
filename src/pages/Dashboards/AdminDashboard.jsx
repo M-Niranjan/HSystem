@@ -9,6 +9,7 @@ import {
 } from '../../store/slices/dataSlice';
 import MetricCard from '../../components/MetricCard';
 import QuickChart from '../../components/QuickChart';
+import BoundedSelect from '../../components/BoundedSelect';
 import { Users, Stethoscope, IndianRupee, CalendarCheck, Plus, Trash2, ShieldAlert, FolderHeart } from 'lucide-react';
 
 export default function AdminDashboard({ activeTab }) {
@@ -53,7 +54,7 @@ export default function AdminDashboard({ activeTab }) {
   const renderDashboard = () => (
     <div className="space-y-8 text-left">
       {/* Metrics Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         <MetricCard
           title="Total Staff Registered"
           value={adminStats?.totalStaff || 5}
@@ -94,7 +95,7 @@ export default function AdminDashboard({ activeTab }) {
 
   const renderStaff = () => (
     <div className="space-y-6 text-left">
-      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div className="flex flex-wrap justify-between items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
         <div>
           <h3 className="text-base font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">Staff Directory</h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">Add, view, and prune medical practitioners and operations staff.</p>
@@ -111,7 +112,7 @@ export default function AdminDashboard({ activeTab }) {
       {/* Onboarding form */}
       {showForm && (
         <form onSubmit={handleOnboard} className="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md space-y-4 max-w-2xl animate-fade-in">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Full Name *</label>
               <input
@@ -125,20 +126,23 @@ export default function AdminDashboard({ activeTab }) {
             </div>
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Role *</label>
-              <select
+              <BoundedSelect
+                ariaLabel="Role"
                 value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-              >
-                <option value="doctor">Doctor</option>
-                <option value="receptionist">Receptionist</option>
-                <option value="pharmacist">Pharmacist</option>
-                <option value="lab_technician">Lab Technician</option>
-              </select>
+                options={[
+                  { value: 'doctor', label: 'Doctor' },
+                  { value: 'receptionist', label: 'Receptionist' },
+                  { value: 'pharmacist', label: 'Pharmacist' },
+                  { value: 'lab_technician', label: 'Lab Technician' }
+                ]}
+                onChange={setRole}
+                accent="emerald"
+                triggerClassName="py-2"
+              />
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Email *</label>
               <input
@@ -162,7 +166,7 @@ export default function AdminDashboard({ activeTab }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Phone Number</label>
               <input
@@ -175,15 +179,18 @@ export default function AdminDashboard({ activeTab }) {
             </div>
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Gender</label>
-              <select
+              <BoundedSelect
+                ariaLabel="Gender"
                 value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
-              >
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
+                options={[
+                  { value: 'Male', label: 'Male' },
+                  { value: 'Female', label: 'Female' },
+                  { value: 'Other', label: 'Other' }
+                ]}
+                onChange={setGender}
+                accent="emerald"
+                triggerClassName="py-2 font-semibold"
+              />
             </div>
           </div>
 

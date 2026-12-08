@@ -13,7 +13,6 @@ import {
 } from '../store/slices/medicareSlice';
 import { buildDuplicateConflictPayload } from '../utils/duplicatePopup';
 import { 
-  DollarSign, 
   Calendar, 
   CheckCircle2, 
   Clock, 
@@ -27,12 +26,15 @@ import {
   Plus,
   Pill,
   Check,
-  Power,
   Send,
   X,
   Share2,
   ShieldCheck,
-  AlertTriangle
+  AlertTriangle,
+  ScanLine,
+  HeartPulse,
+  LayoutDashboard,
+  DollarSign
 } from 'lucide-react';
 import { 
   fetchDoctorCrossHospitalRecordsThunk,
@@ -40,12 +42,16 @@ import {
   emergencyOverrideAccessThunk
 } from '../store/slices/dataSlice';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
+import DashboardShell from '../components/DashboardShell';
+import SaaSModulesPanel from '../components/SaaSModulesPanel';
+import { pushAppHistory } from '../utils/router';
 import './Login.css';
 
-export default function DoctorDashboard() {
+export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
   const dispatch = useDispatch();
   const { user, role, isAuthenticated, loading, error } = useSelector(state => state.auth);
-  const { doctors, appointments, selectedHospital } = useSelector(state => state.medicare);
+  const { doctors, appointments, selectedHospital, publicHospitals } = useSelector(state => state.medicare);
+  const [doctorSection, setDoctorSection] = useState(initialTab || 'dashboard');
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [isOnDuty, setIsOnDuty] = useState(true);
   const [queueTab, setQueueTab] = useState('active'); // 'active' | 'completed' | 'all'
@@ -99,12 +105,14 @@ export default function DoctorDashboard() {
   const [emergencyJustification, setEmergencyJustification] = useState('');
   const [showEmergencyOverride, setShowEmergencyOverride] = useState(false);
 
-  // Load doctors if empty
+  // Always fetch registered doctors strictly for the authenticated doctor's hospital
   useEffect(() => {
-    if (doctors.length === 0) {
+    if (user?.hospitalId) {
+      dispatch(fetchDoctorsThunk(user.hospitalId));
+    } else {
       dispatch(fetchDoctorsThunk());
     }
-  }, [dispatch, doctors.length]);
+  }, [dispatch, user?.hospitalId]);
 
   // Load appointments if doctor is authenticated
   useEffect(() => {
@@ -155,13 +163,6 @@ export default function DoctorDashboard() {
         dispatch(triggerToast(err || 'Authentication failed', 'error'));
       });
   };
-
-  const handleSignOut = () => {
-    dispatch(logout());
-    dispatch(triggerToast('Logged out of Doctor Portal', 'info'));
-  };
-
-
 
   if (!isAuthenticated || !isDoctor) {
     // RENDER LOGIN SCREEN WITH FOGGY FOREST GLASSMORPHISM
@@ -582,95 +583,97 @@ export default function DoctorDashboard() {
     .slice(0, 2)
     .toUpperCase() || 'DS';
 
-  return (
-    <div className="w-full min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 transition-colors">
-      <div className="w-full max-w-[1560px] mx-auto px-3 sm:px-5 lg:px-6 py-2 sm:py-2.5 lg:h-[calc(100vh-64px)] lg:max-h-[calc(100vh-64px)] lg:overflow-hidden flex flex-col gap-2.5 select-none text-left">
-        
-        {/* 1. EXECUTIVE DOCTOR BANNER (Apple Glassmorphism) */}
-        <div
-          className="shrink-0 relative overflow-hidden bg-white/85 dark:bg-[#0b1120]/80 backdrop-blur-2xl border border-slate-200/80 dark:border-white/15 rounded-2xl px-4 py-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition-colors"
-          style={{
-            boxShadow:
-              '0 14px 36px -12px var(--accent-tint, rgba(16, 185, 129, 0.14)), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
-          }}
-        >
-          <div className="flex items-center gap-3">
-            <div className="relative shrink-0">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-base font-black shadow-md shadow-emerald-500/20">
-                {docInitials}
-              </div>
-              <span 
-                className={`absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-white dark:border-slate-900 ${isOnDuty ? 'bg-emerald-500' : 'bg-amber-500'}`} 
-                title={isOnDuty ? 'Online' : 'On Break'}
-              />
-            </div>
+  const doctorHosp =
+    (publicHospitals || []).find((h) => String(h?._id || '') === String(user?.hospitalId || '')) ||
+    selectedHospital;
 
-            <div>
+  const doctorNavGroups = [
+    {
+      category: 'Clinical Practice',
+      items: [
+        { id: 'dashboard', label: 'Consultations & Queue', icon: LayoutDashboard },
+        { id: 'radiology', label: 'Radiology Orders & Reports', icon: ScanLine },
+        { id: 'nursing', label: 'Ward Vitals & Nurse Logs', icon: HeartPulse }
+      ]
+    }
+  ];
+
+  const handleSelectDoctorSection = (sec) => {
+    setDoctorSection(sec);
+    pushAppHistory('doctor-dashboard', sec);
+  };
+
+  return (
+    <DashboardShell
+      workspaceTitle="Physician Workstation"
+      roleLabel="Medical Doctor"
+      hospitalName={doctorHosp?.name || doctorHosp?.hospitalName || user?.hospitalName || 'MediCare+ Central Hospital'}
+      hospitalCode={doctorHosp?.hospitalCode || user?.hospitalCode || 'MED-001'}
+      navGroups={doctorNavGroups}
+      activeTab={doctorSection}
+      onSelectTab={handleSelectDoctorSection}
+      accent="emerald"
+      theme={theme}
+      setTheme={setTheme}
+      headerActions={
+        <button
+          type="button"
+          onClick={() => {
+            setIsOnDuty(!isOnDuty);
+            dispatch(triggerToast(`Practitioner Duty Status: ${!isOnDuty ? 'ON DUTY (Accepting Patients)' : 'ON BREAK (Queue Paused)'}`, !isOnDuty ? 'success' : 'info'));
+          }}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap ${
+            isOnDuty
+              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+              : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/40 text-amber-700 dark:text-amber-300'
+          }`}
+        >
+          <span className={`w-2 h-2 rounded-full ${isOnDuty ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+          <span>{isOnDuty ? 'ON DUTY' : 'ON BREAK'}</span>
+        </button>
+      }
+    >
+      {doctorSection === 'radiology' && <SaaSModulesPanel mode="radiology" hospitalId={user?.hospitalId} />}
+      {doctorSection === 'nursing' && <SaaSModulesPanel mode="nursing" hospitalId={user?.hospitalId} />}
+      {doctorSection === 'dashboard' && (
+      <div className="w-full max-w-[1560px] mx-auto flex flex-col gap-3 select-none text-left">
+        {/* Compact Physician Identity Banner */}
+        <div className="shrink-0 bg-white/85 dark:bg-[#0b1120]/80 backdrop-blur-2xl border border-slate-200/80 dark:border-white/15 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-base font-black shrink-0">
+              {docInitials}
+            </div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white tracking-tight leading-none">
+                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white tracking-tight">
                   Dr. {currentDoctor.name.replace(/^dr\.?\s*/i, '')}
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold uppercase tracking-wide">
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold uppercase">
                   {currentDoctor.specialty || 'Cardiology Specialist'}
                 </span>
               </div>
-              
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-2 leading-none">
-                <span className="flex items-center gap-1">
-                  <Building2 className="w-3 h-3 text-emerald-500" />
-                  <strong className="text-slate-700 dark:text-slate-200">OPD Suite 204</strong>
-                </span>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1"><Building2 className="w-3 h-3 text-emerald-500" /> {doctorHosp?.name || 'MediCare+ Central Hospital'}</span>
                 <span>•</span>
-                <span className="truncate max-w-[200px]">{selectedHospital?.name || 'MediCare+ Central Hospital'}</span>
-                <span>•</span>
-                <span>Fee: <strong className="text-emerald-600 dark:text-emerald-400 font-bold">₹{currentDoctor.fees || feeInput} / Visit</strong></span>
+                <span>Fee: <strong className="text-emerald-600 dark:text-emerald-400">₹{currentDoctor.fees || feeInput} / Visit</strong></span>
               </div>
             </div>
-          </div>
-
-          {/* Right Header Action Suite */}
-          <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end shrink-0">
-            {/* Duty Switcher */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsOnDuty(!isOnDuty);
-                dispatch(triggerToast(`Practitioner Duty Status: ${!isOnDuty ? 'ON DUTY (Accepting Patients)' : 'ON BREAK (Queue Paused)'}`, !isOnDuty ? 'success' : 'info'));
-              }}
-              className={`flex items-center gap-2 h-8 px-3 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${
-                isOnDuty 
-                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25' 
-                  : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-500/25'
-              }`}
-            >
-              <span className={`w-2 h-2 rounded-full ${isOnDuty ? 'bg-emerald-500 dark:bg-emerald-400 animate-pulse' : 'bg-amber-500 dark:bg-amber-400'}`} />
-              <span>{isOnDuty ? 'ON DUTY' : 'ON BREAK'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="flex items-center gap-1.5 h-8 px-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-slate-200 dark:border-slate-700 hover:border-rose-200 dark:hover:border-rose-500/40 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-300 transition cursor-pointer shrink-0"
-            >
-              <Power className="w-3.5 h-3.5" />
-              <span>Sign Out</span>
-            </button>
           </div>
         </div>
 
-        {/* 2. BENTO STATS KPI CARDS (Compact & Fixed) */}
+        {/* 2. BENTO STATS KPI CARDS */}
         <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-left">
           
           {/* Bento 1: Revenue */}
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
-            <div>
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block">Today's Revenue</span>
-              <div className="text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition rounded-xl px-3 sm:px-3.5 py-2.5 sm:py-2 shadow-sm flex items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block truncate">Today's Revenue</span>
+              <div className="text-base sm:text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none truncate">
                 ₹{earnings || (completedApps.length * (currentDoctor.fees || feeInput || 800))}.00
               </div>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block">{completedApps.length} paid consults</span>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block truncate">{completedApps.length} paid consults</span>
             </div>
-            <span className="text-emerald-600 dark:text-emerald-400 font-extrabold bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-2 py-0.5 rounded text-[10px] shrink-0">
+            <span className="text-emerald-600 dark:text-emerald-400 font-extrabold bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-1.5 sm:px-2 py-0.5 rounded text-[10px] shrink-0">
               +18%
             </span>
           </div>
@@ -742,11 +745,11 @@ export default function DoctorDashboard() {
             </div>
 
             {/* Filter Tabs */}
-            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] shrink-0">
+            <div className="w-full sm:w-auto flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] overflow-x-auto hide-scrollbar">
               <button
                 type="button"
                 onClick={() => setQueueTab('active')}
-                className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
+                className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
                   queueTab === 'active' 
                     ? 'bg-emerald-600 text-white shadow-sm' 
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -757,7 +760,7 @@ export default function DoctorDashboard() {
               <button
                 type="button"
                 onClick={() => setQueueTab('completed')}
-                className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
+                className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
                   queueTab === 'completed' 
                     ? 'bg-emerald-600 text-white shadow-sm' 
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -768,7 +771,7 @@ export default function DoctorDashboard() {
               <button
                 type="button"
                 onClick={() => setQueueTab('all')}
-                className={`px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
+                className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
                   queueTab === 'all' 
                     ? 'bg-emerald-600 text-white shadow-sm' 
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
@@ -1443,7 +1446,8 @@ export default function DoctorDashboard() {
           </div>
         </div>
       )}
-    </div>
-  </div>
+      </div>
+      )}
+    </DashboardShell>
   );
 }

@@ -9,6 +9,7 @@ import {
 } from '../store/slices/dataSlice';
 import { setView, setPatientDashboardTab, triggerToast, fetchPublicHospitalsThunk } from '../store/slices/medicareSlice';
 import { addNotification } from '../utils/notifications';
+import BoundedSelect from '../components/BoundedSelect';
 import { 
   Building2, 
   Calendar, 
@@ -25,8 +26,6 @@ import {
   CheckCircle2, 
   XCircle, 
   Clock, 
-  User, 
-  Heart, 
   Phone, 
   MapPin, 
   Lock, 
@@ -40,27 +39,45 @@ import {
   Shield,
   Stethoscope,
   Activity,
-  Pencil
+  Pencil,
+  ScanLine,
+  Lock as LockIcon
 } from 'lucide-react';
 import EditProfileModal from '../components/EditProfileModal';
+import SaaSModulesPanel from '../components/SaaSModulesPanel';
 
 export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
   const dispatch = useDispatch();
   const { unifiedDashboard, globalProfile, loading } = useSelector(state => state.data);
-  const { user } = useSelector(state => state.auth);
-  const { patientDashboardTab, publicHospitals } = useSelector(state => state.medicare);
-
-  useEffect(() => {
-    if (!Array.isArray(publicHospitals) || publicHospitals.length === 0) {
-      dispatch(fetchPublicHospitalsThunk());
-    }
-  }, [dispatch, publicHospitals]);
+  const { user, isAuthenticated } = useSelector(state => state.auth);
+  const { patientDashboardTab, publicHospitals, selectedHospital } = useSelector(state => state.medicare);
 
   const [activeTab, setActiveTab] = useState(patientDashboardTab || initialTab);
-  const [selectedHospitalFilter, setSelectedHospitalFilter] = useState('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedHospitalFilter, setSelectedHospitalFilter] = useState(() => {
+    try {
+      return sessionStorage.getItem('medicare_patient_hosp_filter') || 'ALL';
+    } catch {
+      return 'ALL';
+    }
+  });
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      return sessionStorage.getItem('medicare_patient_search') || '';
+    } catch {
+      return '';
+    }
+  });
   const [activeModal, setActiveModal] = useState(null); // 'prescription' | 'labReport' | 'emergencyCard' | 'linkHospital' | 'consentModal'
   const [selectedDoc, setSelectedDoc] = useState(null);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('medicare_patient_hosp_filter', selectedHospitalFilter);
+      sessionStorage.setItem('medicare_patient_search', searchQuery);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, [selectedHospitalFilter, searchQuery]);
 
   // Sync activeTab whenever patientDashboardTab changes in Redux (e.g. from Footer or Drawer links)
   useEffect(() => {
@@ -82,8 +99,16 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
   const [consentExpiryDays, setConsentExpiryDays] = useState(30);
 
   useEffect(() => {
-    dispatch(fetchUnifiedPatientDashboardThunk());
-  }, [dispatch]);
+    if (!Array.isArray(publicHospitals) || publicHospitals.length === 0) {
+      dispatch(fetchPublicHospitalsThunk());
+    }
+  }, [dispatch, publicHospitals]);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      dispatch(fetchUnifiedPatientDashboardThunk());
+    }
+  }, [dispatch, isAuthenticated]);
 
   const handleRefresh = () => {
     dispatch(fetchUnifiedPatientDashboardThunk())
@@ -252,18 +277,42 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
     { id: 'medical-records', label: 'Medical History', icon: History, count: medicalRecords.length },
     { id: 'prescriptions', label: 'Prescriptions', icon: Pill, count: prescriptions.length },
     { id: 'lab-reports', label: 'Lab Reports', icon: FlaskConical, count: labReports.length },
+    { id: 'radiology', label: 'Radiology Reports', icon: ScanLine, count: null },
     { id: 'medications', label: 'Medications', icon: Stethoscope, count: activeMedications.length },
     { id: 'vaccinations', label: 'Vaccinations', icon: ShieldCheck, count: vaccinations.length },
     { id: 'admissions', label: 'Inpatient Admissions', icon: Building2, count: admissions.length },
     { id: 'appointments', label: 'Appointments', icon: Calendar, count: appointments.length },
-    { id: 'payments', label: 'Payment History', icon: CreditCard, count: payments.length },
+    { id: 'payments', label: 'Bills & Payments', icon: CreditCard, count: payments.length },
     { id: 'emergency', label: 'Emergency Profile', icon: AlertTriangle, count: null, highlight: true },
     { id: 'consents', label: 'Sharing & Privacy', icon: Share2, count: pendingConsents.length > 0 ? pendingConsents.length : null, alert: pendingConsents.length > 0 }
   ];
 
+  if (!isAuthenticated || !user) {
+    return (
+      <div className="min-h-[calc(100dvh-80px)] flex items-center justify-center p-4">
+        <div className="max-w-md w-full rounded-3xl bg-white/95 dark:bg-[#0b1120]/90 border border-slate-200 dark:border-white/15 p-8 text-center space-y-4 shadow-2xl">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <LockIcon className="w-7 h-7" />
+          </div>
+          <h2 className="text-xl font-black text-slate-900 dark:text-white">Patient Sign In Required</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Please sign in with your Patient account to view your authorized medical history, prescriptions, reports, and bills.
+          </p>
+          <button
+            type="button"
+            onClick={() => dispatch(setView('login'))}
+            className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer transition"
+          >
+            Go to Patient Sign In
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full min-h-[calc(100vh-64px)] bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 py-4 sm:py-6 px-3.5 sm:px-6 lg:px-8 text-left select-none transition-colors overflow-x-hidden">
-      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 text-left select-none">
 
         {/* 1. TOP GLOBAL PATIENT HEADER BANNER (Apple Glassmorphism) */}
         <div
@@ -427,67 +476,70 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
           </div>
 
           {/* Hospital Filter Selector */}
-          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
-            <Filter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-            <select
+          <div className="shrink-0 w-full sm:w-60 max-w-full">
+            <BoundedSelect
+              ariaLabel="Filter by Linked Hospital"
               value={selectedHospitalFilter}
-              onChange={(e) => setSelectedHospitalFilter(e.target.value)}
-              className="w-full sm:w-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:border-emerald-500 cursor-pointer"
-            >
-              <option value="ALL">All Linked Hospitals ({linkedHospitals.length || 3})</option>
-              {linkedHospitals.map(h => (
-                <option key={h._id || h.hospitalId} value={h.hospitalName}>
-                  {h.hospitalName}
-                </option>
-              ))}
-            </select>
+              leadingIcon={<Filter className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />}
+              options={[
+                { value: 'ALL', label: `All Linked Hospitals (${linkedHospitals.length || 3})` },
+                ...linkedHospitals.map((h) => ({
+                  value: h.hospitalName,
+                  label: h.hospitalName
+                }))
+              ]}
+              onChange={setSelectedHospitalFilter}
+              accent="emerald"
+              triggerClassName="py-1.5"
+            />
           </div>
 
         </div>
 
         {/* 3. ACTIVE TAB CONTENT RENDERING */}
+        <div key={activeTab} className="tab-stage-enter space-y-6">
 
         {/* --- TAB A: MY HEALTH OVERVIEW --- */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
             
             {/* Top 4 Key Metric Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
               
-              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm dark:shadow-lg space-y-2 transition-colors">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 apple-eyebrow">
-                  <span>Linked Hospitals</span>
-                  <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm dark:shadow-lg space-y-1.5 sm:space-y-2 transition-colors min-w-0">
+                <div className="flex items-center justify-between gap-1 text-slate-500 dark:text-slate-400 apple-eyebrow">
+                  <span className="truncate">Linked Hospitals</span>
+                  <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 </div>
-                <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">{linkedHospitals.length || 3} Network Centers</div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">All medical history connected</p>
+                <div className="text-base sm:text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white leading-tight">{linkedHospitals.length || 3} Network Centers</div>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">All medical history connected</p>
               </div>
 
-              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm dark:shadow-lg space-y-2 transition-colors">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 apple-eyebrow">
-                  <span>Active Medications</span>
-                  <Pill className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm dark:shadow-lg space-y-1.5 sm:space-y-2 transition-colors min-w-0">
+                <div className="flex items-center justify-between gap-1 text-slate-500 dark:text-slate-400 apple-eyebrow">
+                  <span className="truncate">Active Medications</span>
+                  <Pill className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                 </div>
-                <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">{activeMedications.length} Active Prescriptions</div>
-                <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">Synchronized across doctors</p>
+                <div className="text-base sm:text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white leading-tight">{activeMedications.length} Active Prescriptions</div>
+                <p className="text-[10px] sm:text-[11px] text-emerald-600 dark:text-emerald-400 font-bold truncate">Synchronized across doctors</p>
               </div>
 
-              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm dark:shadow-lg space-y-2 transition-colors">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 apple-eyebrow">
-                  <span>Recent Consultations</span>
-                  <History className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm dark:shadow-lg space-y-1.5 sm:space-y-2 transition-colors min-w-0">
+                <div className="flex items-center justify-between gap-1 text-slate-500 dark:text-slate-400 apple-eyebrow">
+                  <span className="truncate">Recent Consultations</span>
+                  <History className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
                 </div>
-                <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">{medicalRecords.length} Consultations</div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Last visit: {overview.lastConsultationDate}</p>
+                <div className="text-base sm:text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white leading-tight">{medicalRecords.length} Consultations</div>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">Last visit: {overview.lastConsultationDate}</p>
               </div>
 
-              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm dark:shadow-lg space-y-2 transition-colors">
-                <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 apple-eyebrow">
-                  <span>Privacy & Sharing</span>
-                  <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-sm dark:shadow-lg space-y-1.5 sm:space-y-2 transition-colors min-w-0">
+                <div className="flex items-center justify-between gap-1 text-slate-500 dark:text-slate-400 apple-eyebrow">
+                  <span className="truncate">Privacy &amp; Sharing</span>
+                  <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
                 </div>
-                <div className="text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white">{activeConsents.length} Active Consents</div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Under your full control</p>
+                <div className="text-base sm:text-2xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white leading-tight">{activeConsents.length} Active Consents</div>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 truncate">Under your full control</p>
               </div>
 
             </div>
@@ -1268,8 +1320,8 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
                 {accessLogs.map((log) => (
                   <div key={log._id || log.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <strong className="text-slate-900 dark:text-white">{log.doctorName}</strong> ({log.hospitalName}) accessed 
-                      <strong className="text-emerald-600 dark:text-emerald-400"> {log.recordCategory || 'Clinical History'}</strong>
+                      <strong className="text-slate-900 dark:text-white">{log.doctorName}</strong> ({log.hospitalName}) accessed{' '}
+                      <strong className="text-emerald-600 dark:text-emerald-400">{log.recordCategory || 'Clinical History'}</strong>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">Purpose: {log.accessPurpose}</p>
                     </div>
                     <div className="text-right shrink-0">
@@ -1287,6 +1339,18 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
           </div>
         )}
+
+        {/* Radiology Reports Tab */}
+        {activeTab === 'radiology' && (
+          <SaaSModulesPanel mode="radiology" hospitalId={selectedHospital?._id || user?.hospitalId} readOnlyPatient={true} />
+        )}
+
+        {/* Live Invoices & Online Settlement inside Bills & Payments */}
+        {activeTab === 'payments' && (
+          <SaaSModulesPanel mode="billing" hospitalId={selectedHospital?._id || user?.hospitalId} readOnlyPatient={true} />
+        )}
+
+        </div>
 
       </div>
 
@@ -1307,41 +1371,42 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
             <form onSubmit={handleLinkHospitalSubmit} className="space-y-3.5 text-xs">
               <div>
                 <label className="text-slate-700 dark:text-slate-300 font-bold block mb-1">Target Hospital Partner:</label>
-                <select
-                  required
+                <BoundedSelect
+                  ariaLabel="Target Hospital Partner"
                   value={linkForm.hospitalId}
-                  onChange={(e) => setLinkForm({ ...linkForm, hospitalId: e.target.value })}
-                  className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white font-bold focus:outline-none focus:border-emerald-500"
-                >
-                  <option value="">Select a registered hospital...</option>
-                  {Array.isArray(publicHospitals) && publicHospitals.length > 0 ? (
-                    publicHospitals.map((h) => (
-                      <option key={h._id || h.id || h.hospitalCode} value={h._id || h.id}>
-                        {h.name || h.hospitalName}{h.city ? ` (${h.city})` : ''}
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="hosp_cch_2">City Care Hospital (Bengaluru)</option>
-                      <option value="hosp_amh_3">Apollo Multispeciality Hospital (Chennai)</option>
-                      <option value="hosp_default_1">MediCare+ Central Hospital (Metro City)</option>
-                    </>
-                  )}
-                </select>
+                  options={[
+                    { value: '', label: 'Select a registered hospital...' },
+                    ...(Array.isArray(publicHospitals) && publicHospitals.length > 0
+                      ? publicHospitals.map((h) => ({
+                          value: h._id || h.id,
+                          label: `${h.name || h.hospitalName}${h.city ? ` (${h.city})` : ''}`
+                        }))
+                      : [
+                          { value: 'hosp_cch_2', label: 'City Care Hospital (Bengaluru)' },
+                          { value: 'hosp_amh_3', label: 'Apollo Multispeciality Hospital (Chennai)' },
+                          { value: 'hosp_default_1', label: 'MediCare+ Central Hospital (Metro City)' }
+                        ])
+                  ]}
+                  onChange={(nextHospitalId) => setLinkForm({ ...linkForm, hospitalId: nextHospitalId })}
+                  accent="emerald"
+                />
               </div>
 
               <div>
                 <label className="text-slate-700 dark:text-slate-300 font-bold block mb-1">Identity Verification Method:</label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Identity Verification Method"
                   value={linkForm.verificationType}
-                  onChange={(e) => setLinkForm({ ...linkForm, verificationType: e.target.value })}
-                  className="w-full p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500"
-                >
-                  <option value="ABHA Health ID">ABHA / Ayushman Bharat Digital ID</option>
-                  <option value="Aadhaar OTP">Aadhaar Linked OTP</option>
-                  <option value="Government Photo ID">National Passport / Driving License</option>
-                  <option value="Mobile & DOB Verification">Registered Phone + Date of Birth</option>
-                </select>
+                  options={[
+                    { value: 'ABHA Health ID', label: 'ABHA / Ayushman Bharat Digital ID' },
+                    { value: 'Aadhaar OTP', label: 'Aadhaar Linked OTP' },
+                    { value: 'Government Photo ID', label: 'National Passport / Driving License' },
+                    { value: 'Mobile & DOB Verification', label: 'Registered Phone + Date of Birth' }
+                  ]}
+                  onChange={(nextType) => setLinkForm({ ...linkForm, verificationType: nextType })}
+                  accent="emerald"
+                  triggerClassName="font-medium"
+                />
               </div>
 
               <div>
@@ -1419,15 +1484,18 @@ export default function UnifiedPatientDashboard({ initialTab = 'overview' }) {
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">Access Expiry Period:</label>
-              <select
+              <BoundedSelect
+                ariaLabel="Access Expiry Period"
                 value={consentExpiryDays}
-                onChange={(e) => setConsentExpiryDays(Number(e.target.value))}
-                className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs text-slate-900 dark:text-white"
-              >
-                <option value={7}>7 Days (Temporary consult)</option>
-                <option value={30}>30 Days (Standard course)</option>
-                <option value={90}>90 Days (Extended review)</option>
-              </select>
+                options={[
+                  { value: 7, label: '7 Days (Temporary consult)' },
+                  { value: 30, label: '30 Days (Standard course)' },
+                  { value: 90, label: '90 Days (Extended review)' }
+                ]}
+                onChange={(val) => setConsentExpiryDays(Number(val))}
+                accent="emerald"
+                triggerClassName="py-2 font-medium"
+              />
             </div>
 
             <div className="flex gap-2 pt-2">

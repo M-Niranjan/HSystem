@@ -1,24 +1,24 @@
 export const TOP_DOCTOR_SPECIALITIES = [
   { id: 'General Physician', label: 'General physician', specialty: 'General Physician', icon: 'stethoscope', symbol: '🩺', tone: 'blue' },
   { id: 'Dermatology', label: 'Skin & Hair', specialty: 'Dermatology', icon: 'sparkles', symbol: '✨', tone: 'rose' },
-  { id: 'Gynecology', label: "Women's Health", specialty: 'Gynecology', icon: 'heart', symbol: '❤️', tone: 'violet' },
+  { id: 'Gynecology', label: "Women's Health", specialty: 'Gynecology', icon: 'heart', symbol: '💗', tone: 'violet' },
   { id: 'Cardiology', label: 'Heart & Cardio', specialty: 'Cardiology', icon: 'activity', symbol: '❤️', tone: 'rose' },
   { id: 'Pediatrics', label: 'Child Specialist', specialty: 'Pediatrics', icon: 'baby', symbol: '🧒', tone: 'amber' },
   { id: 'Neurology', label: 'Brain & Nerves', specialty: 'Neurology', icon: 'brain', symbol: '🧠', tone: 'cyan' },
   { id: 'Orthopedics', label: 'Bones & Joints', specialty: 'Orthopedics', icon: 'bone', symbol: '🦴', tone: 'blue' },
-  { id: 'All', label: 'Primary Care', specialty: 'All', icon: 'shield', symbol: '🩺', tone: 'emerald' }
+  { id: 'All', label: 'Primary Care', specialty: 'All', icon: 'shield', symbol: '🏥', tone: 'emerald' }
 ];
 
 export const ALL_DOCTOR_SPECIALITIES = [
   ...TOP_DOCTOR_SPECIALITIES,
-  { id: 'Mental Wellness', label: 'Mental Wellness', specialty: 'Neurology', icon: 'smile', symbol: '🧠', tone: 'rose', keyword: 'stress' },
+  { id: 'Mental Wellness', label: 'Mental Wellness', specialty: 'Neurology', icon: 'smile', symbol: '😌', tone: 'rose', keyword: 'stress' },
   { id: 'Eye Care', label: 'Eye Specialist', specialty: 'General Physician', icon: 'eye', symbol: '👁️', tone: 'cyan', keyword: 'eye' },
   { id: 'Lungs & Breathing', label: 'Lungs & ENT', specialty: 'General Physician', icon: 'wind', symbol: '🫁', tone: 'blue', keyword: 'breath' },
   { id: 'Diabetes Care', label: 'Diabetes Care', specialty: 'General Physician', icon: 'droplets', symbol: '🩸', tone: 'violet', keyword: 'diabetes' },
   { id: 'Digestive Issues', label: 'Digestive Care', specialty: 'General Physician', icon: 'pill', symbol: '🤒', tone: 'amber', keyword: 'stomach' },
   { id: 'Thyroid & Hormones', label: 'Hormonal Health', specialty: 'Gynecology', icon: 'activity', symbol: '🌡️', tone: 'emerald', keyword: 'thyroid' },
-  { id: 'Chronic Care', label: 'Chronic Wellness', specialty: 'Cardiology', icon: 'heart', symbol: '❤️', tone: 'rose', keyword: 'bp' },
-  { id: 'Preventive Check', label: 'Preventive Care', specialty: 'All', icon: 'stethoscope', symbol: '🩺', tone: 'cyan' }
+  { id: 'Chronic Care', label: 'Chronic Wellness', specialty: 'Cardiology', icon: 'heart', symbol: '💊', tone: 'rose', keyword: 'bp' },
+  { id: 'Preventive Check', label: 'Preventive Care', specialty: 'All', icon: 'stethoscope', symbol: '🛡️', tone: 'cyan' }
 ];
 
 export const COMMON_SYMPTOMS = [
@@ -40,7 +40,13 @@ export const DOCTOR_CATEGORIES = [
     specialty: 'General Physician',
     icon: 'stethoscope',
     symbol: '🩺',
-    tone: 'emerald'
+    tone: 'emerald',
+    subCategories: [
+      { id: 'sub-fever', label: 'Fever & Viral Flu', specialty: 'General Physician', query: 'fever', symbol: '🤒' },
+      { id: 'sub-cold', label: 'Cold, Cough & Sinus', specialty: 'General Physician', query: 'cough', symbol: '🫁' },
+      { id: 'sub-digest', label: 'Stomach & Digestion', specialty: 'General Physician', query: 'stomach', symbol: '💊' },
+      { id: 'sub-checkup', label: 'Daily Health Checkup', specialty: 'General Physician', query: '', symbol: '🩺' }
+    ]
   },
   {
     id: 'cat-women',
@@ -48,8 +54,14 @@ export const DOCTOR_CATEGORIES = [
     description: 'Gynecologists for PCOS, pregnancy & wellness checkups',
     specialty: 'Gynecology',
     icon: 'heart',
-    symbol: '❤️',
-    tone: 'violet'
+    symbol: '💗',
+    tone: 'violet',
+    subCategories: [
+      { id: 'sub-pcos', label: 'PCOS & Irregular Cycles', specialty: 'Gynecology', query: 'pcos', symbol: '💗' },
+      { id: 'sub-preg', label: 'Pregnancy & Prenatal', specialty: 'Gynecology', query: 'pregnancy', symbol: '🤰' },
+      { id: 'sub-hormone', label: 'Thyroid & Hormones', specialty: 'Gynecology', query: 'hormone', symbol: '🌡️' },
+      { id: 'sub-women-well', label: "Annual Women's Check", specialty: 'Gynecology', query: '', symbol: '🩺' }
+    ]
   },
   {
     id: 'cat-chronic',
@@ -58,7 +70,13 @@ export const DOCTOR_CATEGORIES = [
     specialty: 'Cardiology',
     icon: 'activity',
     symbol: '🩸',
-    tone: 'rose'
+    tone: 'rose',
+    subCategories: [
+      { id: 'sub-sugar', label: 'Diabetes & Blood Sugar', specialty: 'General Physician', query: 'diabetes', symbol: '🩸' },
+      { id: 'sub-bp', label: 'BP & Hypertension', specialty: 'Cardiology', query: 'bp', symbol: '❤️' },
+      { id: 'sub-chol', label: 'Cholesterol & Lipid', specialty: 'Cardiology', query: 'cholesterol', symbol: '🫀' },
+      { id: 'sub-chest', label: 'Chest & Cardiac Care', specialty: 'Cardiology', query: 'heart', symbol: '🩺' }
+    ]
   },
   {
     id: 'cat-bones',
@@ -67,7 +85,13 @@ export const DOCTOR_CATEGORIES = [
     specialty: 'Orthopedics',
     icon: 'bone',
     symbol: '🦴',
-    tone: 'blue'
+    tone: 'blue',
+    subCategories: [
+      { id: 'sub-back', label: 'Back & Spine Pain', specialty: 'Orthopedics', query: 'back', symbol: '🦴' },
+      { id: 'sub-knee', label: 'Knee & Joint Pain', specialty: 'Orthopedics', query: 'joint', symbol: '🦵' },
+      { id: 'sub-fracture', label: 'Sports Injury & Fracture', specialty: 'Orthopedics', query: 'fracture', symbol: '🩹' },
+      { id: 'sub-arthritis', label: 'Arthritis & Mobility', specialty: 'Orthopedics', query: '', symbol: '🩺' }
+    ]
   },
   {
     id: 'cat-neuro',
@@ -76,7 +100,13 @@ export const DOCTOR_CATEGORIES = [
     specialty: 'Neurology',
     icon: 'brain',
     symbol: '🧠',
-    tone: 'cyan'
+    tone: 'cyan',
+    subCategories: [
+      { id: 'sub-migraine', label: 'Migraine & Headache', specialty: 'Neurology', query: 'migraine', symbol: '🧠' },
+      { id: 'sub-vertigo', label: 'Vertigo & Dizziness', specialty: 'Neurology', query: 'vertigo', symbol: '💫' },
+      { id: 'sub-sleep', label: 'Sleep & Stress Care', specialty: 'Neurology', query: 'sleep', symbol: '😌' },
+      { id: 'sub-nerve', label: 'Nerve & Stroke Care', specialty: 'Neurology', query: '', symbol: '🩺' }
+    ]
   },
   {
     id: 'cat-child',
@@ -85,7 +115,13 @@ export const DOCTOR_CATEGORIES = [
     specialty: 'Pediatrics',
     icon: 'baby',
     symbol: '🧒',
-    tone: 'amber'
+    tone: 'amber',
+    subCategories: [
+      { id: 'sub-child-fever', label: 'Child Fever & Cold', specialty: 'Pediatrics', query: 'child', symbol: '🧒' },
+      { id: 'sub-vaccine', label: 'Vaccination & Growth', specialty: 'Pediatrics', query: 'vaccine', symbol: '💉' },
+      { id: 'sub-neonatal', label: 'Infant & Newborn Care', specialty: 'Pediatrics', query: 'infant', symbol: '🍼' },
+      { id: 'sub-ped-all', label: 'All Pediatricians', specialty: 'Pediatrics', query: '', symbol: '🩺' }
+    ]
   }
 ];
 

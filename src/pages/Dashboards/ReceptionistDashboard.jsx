@@ -13,6 +13,7 @@ import { registerUserThunk } from '../../store/slices/authSlice';
 import { triggerToast, showDuplicatePopup } from '../../store/slices/medicareSlice';
 import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../../utils/duplicatePopup';
 import MetricCard from '../../components/MetricCard';
+import BoundedSelect from '../../components/BoundedSelect';
 import { 
   BedDouble, Users, CalendarCheck, CheckCircle2, User, Phone, Mail, KeyRound, 
   Plus, LogOut, Search, ShieldCheck, Building2, UserCheck, AlertCircle, Fingerprint, 
@@ -168,7 +169,7 @@ export default function ReceptionistDashboard({ activeTab }) {
   const renderDashboard = () => (
     <div className="space-y-8 text-left">
       {/* Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5">
         <MetricCard
           title="Occupied Wards Beds"
           value={receptionistStats?.occupiedBeds || 0}
@@ -181,19 +182,21 @@ export default function ReceptionistDashboard({ activeTab }) {
           icon={CheckCircle2}
           color="bg-emerald-50 text-emerald-700 border-emerald-100"
         />
-        <MetricCard
-          title="Hospital Appointments"
-          value={receptionistStats?.totalAppointments || 0}
-          icon={CalendarCheck}
-          color="bg-indigo-50 text-indigo-600 border-indigo-100"
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <MetricCard
+            title="Hospital Appointments"
+            value={receptionistStats?.totalAppointments || 0}
+            icon={CalendarCheck}
+            color="bg-indigo-50 text-indigo-600 border-indigo-100"
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         
         {/* Beds Table */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex flex-wrap justify-between items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
             <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">Rooms & Beds Directory</h3>
             <span className="text-[9px] bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded font-extrabold text-slate-500 dark:text-slate-400">Staff Tracker</span>
           </div>
@@ -257,20 +260,21 @@ export default function ReceptionistDashboard({ activeTab }) {
           <form onSubmit={handleCheckIn} className="space-y-4">
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Select Available Bed</label>
-              <select
+              <BoundedSelect
+                ariaLabel="Select Available Bed"
                 value={selectedBedId}
-                onChange={(e) => setSelectedBedId(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-              >
-                {availableBeds.map(b => (
-                  <option key={b._id || b.id} value={b._id || b.id}>
-                    {b.wardName} - {b.roomNumber} ({b.bedNumber})
-                  </option>
-                ))}
-                {availableBeds.length === 0 && (
-                  <option value="">No beds available in system</option>
-                )}
-              </select>
+                options={
+                  availableBeds.length > 0
+                    ? availableBeds.map((b) => ({
+                        value: b._id || b.id,
+                        label: `${b.wardName} - ${b.roomNumber} (${b.bedNumber})`
+                      }))
+                    : [{ value: '', label: 'No beds available in system', disabled: true }]
+                }
+                onChange={setSelectedBedId}
+                accent="emerald"
+                triggerClassName="py-2"
+              />
             </div>
 
             <div>
@@ -612,15 +616,18 @@ export default function ReceptionistDashboard({ activeTab }) {
 
             <div>
               <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Gender</label>
-              <select
+              <BoundedSelect
+                ariaLabel="Gender"
                 value={regGender}
-                onChange={(e) => setRegGender(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-900 dark:text-white"
-              >
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </select>
+                options={[
+                  { value: 'Male', label: 'Male' },
+                  { value: 'Female', label: 'Female' },
+                  { value: 'Other', label: 'Other' }
+                ]}
+                onChange={setRegGender}
+                accent="emerald"
+                triggerClassName="py-2 font-semibold"
+              />
             </div>
           </div>
 

@@ -1,68 +1,96 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Provider, useDispatch, useSelector } from 'react-redux';
 import store from './store/store';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import LiquidGlassDock from './components/LiquidGlassDock';
 import DuplicateConflictModal from './components/DuplicateConflictModal';
+import {
+  AppErrorBoundary,
+  DashboardLoadingSkeleton,
+  NotFound404Page,
+  Forbidden403Page
+} from './components/ErrorPages';
 
 import PatientPortal from './pages/PatientPortal';
-import DoctorsPage from './pages/DoctorsPage';
-import DoctorProfile from './pages/DoctorProfile';
-import DiagnosticsPage from './pages/DiagnosticsPage';
-import UnifiedPatientDashboard from './pages/UnifiedPatientDashboard';
-import DoctorDashboard from './pages/DoctorDashboard';
-import StaffPortal from './pages/StaffPortal';
-import AdminPanel from './pages/AdminPanel';
-import SuperAdminDashboard from './pages/SuperAdmin/SuperAdminDashboard';
-import HospitalRegistration from './pages/HospitalRegistration';
-import Login from './pages/Login';
-import Register from './pages/Register';
 import './App.css';
-import { setView } from './store/slices/medicareSlice';
-import { handleRedirectResultThunk } from './store/slices/authSlice';
+import { Lock, LogOut, ArrowRight, Home } from 'lucide-react';
+import { setView, setPatientDashboardTab, triggerToast } from './store/slices/medicareSlice';
+import { handleRedirectResultThunk, logout } from './store/slices/authSlice';
 import { syncGlobalModalScrollLock } from './utils/scrollLock';
+import { getCrossPortalBlock, getRoleHomeView } from './utils/portalGuard';
+import { parseLocationToRoute, pushAppHistory, DASHBOARD_VIEWS } from './utils/router';
+
+// Lazy-loaded Routes & Heavy Dashboards (Code Splitting + Idle Prefetch)
+const DoctorsPage = lazy(() => import('./pages/DoctorsPage'));
+const DoctorProfile = lazy(() => import('./pages/DoctorProfile'));
+const DiagnosticsPage = lazy(() => import('./pages/DiagnosticsPage'));
+const PublicDepartmentsPage = lazy(() => import('./pages/PublicPages').then((m) => ({ default: m.PublicDepartmentsPage })));
+const PublicAboutPage = lazy(() => import('./pages/PublicPages').then((m) => ({ default: m.PublicAboutPage })));
+const PublicContactPage = lazy(() => import('./pages/PublicPages').then((m) => ({ default: m.PublicContactPage })));
+const HospitalRegistration = lazy(() => import('./pages/HospitalRegistration'));
+const Login = lazy(() => import('./pages/Login'));
+const Register = lazy(() => import('./pages/Register'));
+const UnifiedPatientDashboard = lazy(() => import('./pages/UnifiedPatientDashboard'));
+const DoctorDashboard = lazy(() => import('./pages/DoctorDashboard'));
+const StaffPortal = lazy(() => import('./pages/StaffPortal'));
+const AdminPanel = lazy(() => import('./pages/AdminPanel'));
+const SuperAdminDashboard = lazy(() => import('./pages/SuperAdmin/SuperAdminDashboard'));
 
 function AppContent() {
   const dispatch = useDispatch();
   const { currentView, toast, patientDashboardTab } = useSelector(state => state.medicare);
-  const { isAuthenticated, role } = useSelector(state => state.auth);
+  const { isAuthenticated, role, user } = useSelector(state => state.auth);
 
-  // Synchronize browser URL on load (e.g. /admin, /doctor, /staff, /login, /register, /super-admin, /hospital-registration)
+  const [routeTab, setRouteTab] = useState(() => parseLocationToRoute(window.location.pathname, window.location.search).tab || '');
+  const prevViewRef = useRef(currentView);
+  const isPoppingRef = useRef(false);
+
+  // Synchronize browser URL <-> view on mount AND support Back / Forward buttons (popstate)
   useEffect(() => {
-    const path = window.location.pathname.toLowerCase();
-    if (path.includes('/super-admin')) {
-      dispatch(setView('super-admin-dashboard'));
-    } else if (path.includes('/patient-dashboard') || path.includes('/health-record')) {
-      dispatch(setView('patient-dashboard'));
-    } else if (path.includes('/my-appointments')) {
-      dispatch(setView('my-appointments'));
-    } else if (path.includes('/diagnostics')) {
-      dispatch(setView('diagnostics'));
-    } else if (path.includes('/doctor-profile')) {
-      dispatch(setView('doctor-profile'));
-    } else if (path.includes('/doctors')) {
-      dispatch(setView('doctors'));
-    } else if (path.includes('/hospital-registration')) {
-      dispatch(setView('hospital-registration'));
-    } else if (path.includes('/admin')) {
-      dispatch(setView('admin-panel'));
-    } else if (path.includes('/doctor')) {
-      dispatch(setView('doctor-dashboard'));
-    } else if (path.includes('/staff')) {
-      dispatch(setView('staff-dashboard'));
-    } else if (path.includes('/login')) {
-      dispatch(setView('login'));
-    } else if (path.includes('/register')) {
-      dispatch(setView('register'));
-    }
+    const syncFromUrl = (isPop = false) => {
+      isPoppingRef.current = isPop === true;
+      const { view, tab } = parseLocationToRoute(window.location.pathname, window.location.search);
+      dispatch(setView(view));
+      setRouteTab(tab || '');
+      if (tab && (view === 'patient-dashboard' || view === 'my-appointments')) {
+        dispatch(setPatientDashboardTab(tab));
+      }
+    };
+
+    syncFromUrl(false);
+    const onPopState = () => syncFromUrl(true);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, [dispatch]);
+
+  // Keep browser URL synced whenever currentView changes (supports refresh persistence & single-click Back)
+  useEffect(() => {
+    const viewChanged = prevViewRef.current !== currentView;
+    prevViewRef.current = currentView;
+
+    if (viewChanged && !isPoppingRef.current) {
+      if (routeTab) {
+        setRouteTab('');
+      }
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    }
+
+    const wasPop = isPoppingRef.current;
+    isPoppingRef.current = false;
+
+    if (!wasPop && currentView && currentView !== 'not-found' && currentView !== 'forbidden') {
+      pushAppHistory(currentView, viewChanged ? '' : routeTab);
+    }
+  }, [currentView, routeTab]);
 
   // Synchronize view state with authentication role on auth state changes
   useEffect(() => {
     if (isAuthenticated && role) {
       const normRole = (role || '').toLowerCase();
-      if (normRole === 'platform_super_admin') {
+      if (normRole === 'platform_super_admin' || normRole === 'super_admin') {
         if (currentView === 'login' || currentView === 'register') {
           dispatch(setView('super-admin-dashboard'));
         }
@@ -74,12 +102,11 @@ function AppContent() {
         if (currentView === 'login' || currentView === 'register') {
           dispatch(setView('admin-panel'));
         }
-      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole)) {
+      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'radiologist', 'accountant', 'hr_manager', 'hr', 'inventory_manager', 'inventory', 'staff'].includes(normRole)) {
         if (currentView === 'login' || currentView === 'register') {
           dispatch(setView('staff-dashboard'));
         }
       } else {
-        // Patient role: redirect away from login/register once signed in
         if (currentView === 'login' || currentView === 'register') {
           dispatch(setView('patient-home'));
         }
@@ -155,14 +182,31 @@ function AppContent() {
     }
   }, []);
 
+  // Idle-prefetch frequently visited route chunks right after first paint for instant navigation
+  useEffect(() => {
+    const warmChunks = () => {
+      import('./pages/DoctorsPage').catch(() => {});
+      import('./pages/DiagnosticsPage').catch(() => {});
+      import('./pages/UnifiedPatientDashboard').catch(() => {});
+      import('./pages/Login').catch(() => {});
+    };
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(warmChunks, { timeout: 2000 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(warmChunks, 1200);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Freeze background document scrolling whenever any popup/modal/drawer is open
+  // Coalesced in rAF & excludes style ticks so 60fps animations never force layout reflows
   useEffect(() => {
     if (typeof document === 'undefined' || !document.body) return undefined;
     let rafId = null;
     const scheduleSync = () => {
-      syncGlobalModalScrollLock();
-      if (rafId) cancelAnimationFrame(rafId);
+      if (rafId) return;
       rafId = requestAnimationFrame(() => {
+        rafId = null;
         syncGlobalModalScrollLock();
       });
     };
@@ -173,7 +217,7 @@ function AppContent() {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['class', 'style', 'aria-hidden', 'aria-modal']
+      attributeFilter: ['class', 'aria-hidden', 'aria-modal']
     });
 
     return () => {
@@ -184,58 +228,210 @@ function AppContent() {
     };
   }, []);
 
+  const portalBlock = getCrossPortalBlock({ isAuthenticated, role, targetView: currentView });
+
   // Render active panel/page with Role-Based Access Control (RBAC) Protection
   const renderActiveView = () => {
+    if (portalBlock) {
+      return (
+        <div className="min-h-[calc(100dvh-64px)] flex items-center justify-center p-4 bg-slate-50/70 dark:bg-[#070b14]">
+          <div className="max-w-md w-full rounded-3xl bg-white/95 dark:bg-[#0b1120]/90 backdrop-blur-2xl border border-slate-200/90 dark:border-white/15 p-6 sm:p-8 shadow-2xl text-center space-y-5 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-amber-500/12 border border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-inner">
+              <Lock className="w-7 h-7" />
+            </div>
+
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/25 text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">
+                Active Session Detected • {portalBlock.activeRoleLabel}
+              </span>
+              <h2 className="text-xl sm:text-2xl font-extrabold font-heading text-slate-900 dark:text-white tracking-tight">
+                Sign Out Required First
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                You are currently signed in as{' '}
+                <strong className="text-slate-900 dark:text-white">
+                  {user?.fullName || user?.email || portalBlock.activeRoleLabel}
+                </strong>
+                . Please sign out of your current dashboard before entering{' '}
+                <strong className="text-slate-900 dark:text-white">{portalBlock.targetTitle}</strong>.
+              </p>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch(setView(portalBlock.activeHomeView));
+                }}
+                className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <ArrowRight className="w-4 h-4" />
+                <span>Go to My Dashboard</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch(logout());
+                  dispatch(
+                    triggerToast(
+                      `Signed out of ${portalBlock.activeRoleLabel}. You can now sign in to ${portalBlock.targetTitle}.`,
+                      'info'
+                    )
+                  );
+                }}
+                className="w-full py-3 px-4 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-600 dark:text-rose-300 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out &amp; Continue to {portalBlock.targetTitle}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch(setView('patient-home'));
+                }}
+                className="w-full py-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <Home className="w-3.5 h-3.5" />
+                <span>Return to Home Page</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     switch (currentView) {
       case 'patient-home':
       case 'patient-portal':
         return <PatientPortal />;
 
       case 'doctors':
-        return <DoctorsPage />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <DoctorsPage />
+          </Suspense>
+        );
 
       case 'doctor-profile':
-        return <DoctorProfile />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <DoctorProfile />
+          </Suspense>
+        );
 
       case 'diagnostics':
-        return <DiagnosticsPage />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <DiagnosticsPage />
+          </Suspense>
+        );
+
+      case 'departments':
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <PublicDepartmentsPage />
+          </Suspense>
+        );
+
+      case 'about':
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <PublicAboutPage />
+          </Suspense>
+        );
+
+      case 'contact':
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <PublicContactPage />
+          </Suspense>
+        );
 
       case 'patient-dashboard':
       case 'health-record':
       case 'my-records':
-        return <UnifiedPatientDashboard initialTab={patientDashboardTab || 'overview'} />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <UnifiedPatientDashboard initialTab={patientDashboardTab || routeTab || 'overview'} theme={theme} setTheme={setTheme} />
+          </Suspense>
+        );
 
       case 'my-appointments':
-        return <UnifiedPatientDashboard initialTab={patientDashboardTab || 'appointments'} />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <UnifiedPatientDashboard initialTab={patientDashboardTab || routeTab || 'appointments'} theme={theme} setTheme={setTheme} />
+          </Suspense>
+        );
 
       case 'doctor-dashboard':
       case 'doctor-login':
       case 'doctor-portal':
-        return <DoctorDashboard />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <DoctorDashboard theme={theme} setTheme={setTheme} initialTab={routeTab} />
+          </Suspense>
+        );
 
       case 'staff-dashboard':
       case 'staff-login':
       case 'staff-portal':
-        return <StaffPortal />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <StaffPortal theme={theme} setTheme={setTheme} initialTab={routeTab} />
+          </Suspense>
+        );
 
       case 'admin-panel':
       case 'admin-login':
-        return <AdminPanel />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <AdminPanel theme={theme} setTheme={setTheme} initialTab={routeTab} />
+          </Suspense>
+        );
 
       case 'super-admin-dashboard':
       case 'super-admin':
-        return <SuperAdminDashboard />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <SuperAdminDashboard theme={theme} setTheme={setTheme} initialTab={routeTab} />
+          </Suspense>
+        );
+
+      case 'forbidden':
+        return <Forbidden403Page onGoHome={() => dispatch(setView(getRoleHomeView(role)))} />;
+
+      case 'not-found':
+        return (
+          <NotFound404Page
+            onGoBack={() => window.history.back()}
+            onGoHome={() => dispatch(setView('patient-home'))}
+          />
+        );
 
       case 'hospital-registration':
       case 'register-hospital':
-        return <HospitalRegistration />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <HospitalRegistration />
+          </Suspense>
+        );
 
       case 'login':
-        return <Login onSwitchToRegister={() => dispatch(setView('register'))} />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <Login onSwitchToRegister={() => dispatch(setView('register'))} />
+          </Suspense>
+        );
 
       case 'register':
         // Public Self-Registration strictly for Patients only
-        return <Register onSwitchToLogin={() => dispatch(setView('login'))} />;
+        return (
+          <Suspense fallback={<DashboardLoadingSkeleton />}>
+            <Register onSwitchToLogin={() => dispatch(setView('login'))} />
+          </Suspense>
+        );
 
       case 'register-doctor':
       case 'register-admin':
@@ -268,39 +464,21 @@ function AppContent() {
         );
 
       default:
-        return <PatientPortal />;
+        return (
+          <NotFound404Page
+            onGoBack={() => window.history.back()}
+            onGoHome={() => dispatch(setView('patient-home'))}
+          />
+        );
     }
   };
 
-  const isHomePage = !currentView || currentView === 'patient-home' || currentView === 'patient-portal' || ![
-    'doctors',
-    'doctor-profile',
-    'diagnostics',
-    'patient-dashboard',
-    'health-record',
-    'my-records',
-    'my-appointments',
-    'doctor-dashboard',
-    'doctor-login',
-    'doctor-portal',
-    'staff-dashboard',
-    'staff-login',
-    'staff-portal',
-    'admin-panel',
-    'admin-login',
-    'super-admin-dashboard',
-    'super-admin',
-    'hospital-registration',
-    'register-hospital',
-    'login',
-    'register',
-    'register-doctor',
-    'register-admin',
-    'register-staff'
-  ].includes(currentView);
+  const isHomePage = !currentView || currentView === 'patient-home' || currentView === 'patient-portal';
 
   const normRole = (role || '').toLowerCase();
+  const staffRolesSet = ['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'radiologist', 'accountant', 'hr_manager', 'hr', 'inventory_manager', 'inventory', 'staff'];
   const isAuthScreen =
+    Boolean(portalBlock) ||
     [
       'login',
       'register',
@@ -312,11 +490,15 @@ function AppContent() {
       'admin-login'
     ].includes(currentView) ||
     ((currentView === 'doctor-dashboard' || currentView === 'doctor-portal') && (!isAuthenticated || normRole !== 'doctor')) ||
-    ((currentView === 'staff-dashboard' || currentView === 'staff-portal') && (!isAuthenticated || !['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole))) ||
+    ((currentView === 'staff-dashboard' || currentView === 'staff-portal') && (!isAuthenticated || !staffRolesSet.includes(normRole))) ||
     (currentView === 'admin-panel' && (!isAuthenticated || !['admin', 'hospital_admin'].includes(normRole))) ||
-    ((currentView === 'super-admin-dashboard' || currentView === 'super-admin') && (!isAuthenticated || normRole !== 'platform_super_admin'));
+    ((currentView === 'super-admin-dashboard' || currentView === 'super-admin') && (!isAuthenticated || (normRole !== 'platform_super_admin' && normRole !== 'super_admin'))) ||
+    ((currentView === 'patient-dashboard' || currentView === 'health-record' || currentView === 'my-records' || currentView === 'my-appointments') && !isAuthenticated);
 
-  const showLiquidDock = !isAuthScreen;
+  // Inside authenticated SaaS dashboards, hide public website navigation & public bottom dock
+  const isAuthenticatedDashboard = !isAuthScreen && isAuthenticated && DASHBOARD_VIEWS.has(currentView);
+  const showPublicNavbar = !isAuthenticatedDashboard;
+  const showLiquidDock = !isAuthScreen && !isAuthenticatedDashboard;
 
   // Lock page viewport scrolling on Login / Register / Staff Auth terminals so login stays fixed
   useEffect(() => {
@@ -342,13 +524,15 @@ function AppContent() {
           : `min-h-screen justify-between ${currentView === 'doctor-dashboard' ? 'lg:h-screen lg:max-h-screen lg:overflow-hidden' : ''}`
       }`}
     >
-      {/* Dynamic Top Navbar */}
-      <Navbar 
-        currentView={currentView} 
-        setCurrentView={(view) => dispatch(setView(view))} 
-        theme={theme}
-        setTheme={setTheme}
-      />
+      {/* Public Website Navbar (never rendered inside authenticated dashboards) */}
+      {showPublicNavbar && (
+        <Navbar 
+          currentView={currentView} 
+          setCurrentView={(view) => dispatch(setView(view))} 
+          theme={theme}
+          setTheme={setTheme}
+        />
+      )}
 
       {/* Main Content Area */}
       <main
@@ -358,7 +542,14 @@ function AppContent() {
             : `justify-between ${currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''} ${showLiquidDock ? 'pb-24 lg:pb-0' : ''}`
         }`}
       >
-        <div className={isAuthScreen ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-grow'}>
+        <div
+          key={currentView || 'patient-home'}
+          className={
+            isAuthScreen
+              ? 'flex-1 min-h-0 flex flex-col overflow-hidden page-stage-enter'
+              : 'flex-grow page-stage-enter'
+          }
+        >
           {renderActiveView()}
         </div>
 
@@ -401,7 +592,9 @@ function AppContent() {
 export default function App() {
   return (
     <Provider store={store}>
-      <AppContent />
+      <AppErrorBoundary onReset={() => window.location.assign('/')}>
+        <AppContent />
+      </AppErrorBoundary>
     </Provider>
   );
 }

@@ -8,9 +8,7 @@ import {
   Clock, 
   Users, 
   Search, 
-  ExternalLink, 
   RefreshCw, 
-  LogOut, 
   Eye, 
   DollarSign, 
   Ban, 
@@ -21,8 +19,19 @@ import {
   X,
   Trash2,
   AlertTriangle as AlertIcon,
-  Loader2
+  Loader2,
+  LayoutDashboard,
+  BarChart3,
+  Server,
+  ShieldCheck,
+  LifeBuoy,
+  Settings,
+  CheckCircle2
 } from 'lucide-react';
+import BoundedSelect from '../../components/BoundedSelect';
+import DashboardShell from '../../components/DashboardShell';
+import SuperAdminTabs from '../../components/SuperAdminTabs';
+import { pushAppHistory } from '../../utils/router';
 import { 
   fetchPlatformDashboardThunk, 
   fetchPlatformHospitalsThunk, 
@@ -34,7 +43,7 @@ import {
   setFilterStatus,
   setSearchTerm
 } from '../../store/slices/platformSlice';
-import { logout, superAdminLoginThunk } from '../../store/slices/authSlice';
+import { superAdminLoginThunk } from '../../store/slices/authSlice';
 import { setView, fetchPublicHospitalsThunk, triggerToast } from '../../store/slices/medicareSlice';
 import '../Login.css';
 
@@ -59,9 +68,10 @@ const getTenantGradient = (seed = '') => {
   return TENANT_AVATAR_GRADIENTS[Math.abs(hash) % TENANT_AVATAR_GRADIENTS.length];
 };
 
-export default function SuperAdminDashboard() {
+export default function SuperAdminDashboard({ theme, setTheme, initialTab = '' }) {
   const dispatch = useDispatch();
-  const { user, role, isAuthenticated, loading: authLoading, error: authError } = useSelector(state => state.auth);
+  const { role, isAuthenticated, loading: authLoading, error: authError } = useSelector(state => state.auth);
+  const [saSection, setSaSection] = useState(initialTab || 'overview');
   const { 
     dashboardStats, 
     hospitals, 
@@ -84,7 +94,14 @@ export default function SuperAdminDashboard() {
   const [saPassword, setSaPassword] = useState('');
   const [saLocalError, setSaLocalError] = useState(null);
 
-  const isSuperAdmin = isAuthenticated && (role || '').toLowerCase() === 'platform_super_admin';
+  const isSuperAdmin = isAuthenticated && ['platform_super_admin', 'super_admin'].includes((role || '').toLowerCase());
+
+  const handleSelectSection = (nextSection) => {
+    setSaSection(nextSection);
+    if (nextSection === 'approvals') dispatch(setFilterStatus('PENDING'));
+    else if (nextSection === 'hospitals' || nextSection === 'overview') dispatch(setFilterStatus('ALL'));
+    pushAppHistory('super-admin-dashboard', nextSection);
+  };
 
   useEffect(() => {
     if (isSuperAdmin) {
@@ -265,16 +282,6 @@ export default function SuperAdminDashboard() {
     }
   };
 
-  const handleLogout = () => {
-    dispatch(logout());
-    dispatch(setView('patient-home'));
-    try {
-      window.history.pushState(null, '', '/');
-    } catch (_e) {
-      // safe
-    }
-  };
-
   // Filter hospitals list
   const hospitalList = Array.isArray(hospitals) 
     ? hospitals 
@@ -309,107 +316,82 @@ export default function SuperAdminDashboard() {
   const glassSurfaceClass =
     'relative overflow-hidden rounded-3xl bg-white/70 dark:bg-white/[0.045] backdrop-blur-2xl backdrop-saturate-150 border border-white/80 dark:border-white/[0.11] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.92)] dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.14)]';
 
+  const saNavGroups = [
+    {
+      category: 'Platform Overview',
+      items: [
+        { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
+        { id: 'analytics', label: 'Global Analytics', icon: BarChart3 },
+        { id: 'health', label: 'System Health', icon: Server }
+      ]
+    },
+    {
+      category: 'Tenants & Billing',
+      items: [
+        { id: 'hospitals', label: 'Hospital Tenants', icon: Building2 },
+        { id: 'approvals', label: 'Registration Approvals', icon: CheckCircle2, badge: pendingCount },
+        { id: 'subscriptions', label: 'Subscriptions & Revenue', icon: DollarSign }
+      ]
+    },
+    {
+      category: 'Governance & Support',
+      items: [
+        { id: 'users', label: 'Platform Users', icon: Users },
+        { id: 'audit', label: 'Audit Logs', icon: ShieldCheck },
+        { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy },
+        { id: 'settings', label: 'Platform Settings', icon: Settings }
+      ]
+    }
+  ];
+
+  const isDirectorySection = ['overview', 'hospitals', 'approvals'].includes(saSection);
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gradient-to-br from-slate-100 via-sky-50/40 to-indigo-50/50 dark:from-[#040711] dark:via-[#070b18] dark:to-[#04060e] text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Apple visionOS Ambient Aurora Refraction Layer */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div
-          className="absolute -top-28 -left-16 w-[520px] h-[520px] rounded-full blur-[130px] opacity-35 dark:opacity-28"
-          style={{ background: 'radial-gradient(circle, var(--accent-500, #38bdf8) 0%, transparent 68%)' }}
-        />
-        <div
-          className="absolute top-24 right-0 w-[480px] h-[480px] rounded-full blur-[135px] opacity-30 dark:opacity-24"
-          style={{ background: 'radial-gradient(circle, #6366f1 0%, transparent 68%)' }}
-        />
-        <div
-          className="absolute bottom-[-120px] left-1/3 w-[540px] h-[400px] rounded-full blur-[140px] opacity-25 dark:opacity-20"
-          style={{ background: 'radial-gradient(circle, #06b6d4 0%, transparent 70%)' }}
-        />
-      </div>
-
-      {/* Main Container */}
-      <main className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 text-left">
-        
-        {/* Top Executive Apple Liquid Glass Header Bar */}
-        <div className={`${glassSurfaceClass} p-5 sm:p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4`}>
-          <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/90 dark:via-white/35 to-transparent" />
-          <div className="flex items-center gap-4">
-            <div
-              className="flex h-13 w-13 items-center justify-center rounded-2xl text-white font-black shrink-0 border border-white/30"
-              style={{
-                background: 'linear-gradient(135deg, var(--accent-500, #4f46e5), var(--accent-700, #4338ca))',
-                boxShadow: '0 14px 30px -6px var(--accent-glow, rgba(99,102,241,0.5)), inset 0 1px 0 rgba(255,255,255,0.4)'
-              }}
-            >
-              <Shield className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-black font-heading tracking-tight text-slate-900 dark:text-white">
-                  MediCare+ SaaS Root Console
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-white/80 dark:bg-white/[0.08] text-slate-700 dark:text-white/90 border border-slate-200/80 dark:border-white/15 backdrop-blur-md">
-                  Super Admin
-                </span>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-green-500/12 text-green-700 dark:text-green-400 border border-green-500/25 backdrop-blur-md">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                  Cloud Online
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Multi-Tenant Platform Governance, Cloud Licensing &amp; Global Audit
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-end md:self-center p-1.5 rounded-2xl bg-white/60 dark:bg-black/25 border border-slate-200/70 dark:border-white/[0.1] backdrop-blur-xl shadow-inner">
-            <button
-              onClick={handleRefresh}
-              className="p-2 rounded-xl bg-white/90 dark:bg-white/[0.07] hover:bg-white dark:hover:bg-white/[0.14] text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-white/10 transition cursor-pointer shadow-xs"
-              title="Refresh Platform Data"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            </button>
-            
-            <button
-              onClick={() => dispatch(setView('patient-home'))}
-              className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/90 dark:bg-white/[0.07] hover:bg-white dark:hover:bg-white/[0.14] border border-slate-200/60 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 transition cursor-pointer shadow-xs"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span>Public Portal</span>
-            </button>
-
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-500/25 text-xs font-bold transition cursor-pointer backdrop-blur-md"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Exit Console</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Bento Apple Glass KPI Cards Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <DashboardShell
+      workspaceTitle="SaaS Root Console"
+      roleLabel="SaaS Super Admin"
+      hospitalName="MediCare+ Multi-Tenant Cloud"
+      hospitalCode="PLATFORM-ROOT"
+      navGroups={saNavGroups}
+      activeTab={saSection}
+      onSelectTab={handleSelectSection}
+      accent="indigo"
+      theme={theme}
+      setTheme={setTheme}
+      headerActions={
+        <button
+          type="button"
+          onClick={handleRefresh}
+          className="p-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition"
+          title="Refresh Platform Data"
+        >
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+        </button>
+      }
+    >
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 text-left">
+        {/* Bento KPI Row */}
+        {saSection === 'overview' && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {/* Card 1: Total Hospitals */}
-          <div className={`group ${glassSurfaceClass} p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300`}>
+          <div className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300 min-w-0`}>
             <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/50 to-transparent" />
-            <div className="flex items-center justify-between">
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400">Total Hospitals</span>
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-400/30 text-sky-600 dark:text-sky-300 flex items-center justify-center shadow-inner">
-                <Building2 className="w-4.5 h-4.5" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Total Hospitals</span>
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-400/30 text-sky-600 dark:text-sky-300 flex items-center justify-center shadow-inner shrink-0">
+                <Building2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
               </div>
             </div>
-            <div className="text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-3">
+            <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
               {totalHospitalsCount}
             </div>
-            <div className="mt-3 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] font-semibold">
+            <div className="mt-2.5 sm:mt-3 space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] sm:text-[11px] font-semibold">
                 <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400">
-                  <TrendingUp className="w-3 h-3" />
+                  <TrendingUp className="w-3 h-3 shrink-0" />
                   {activeCount} Active ({activeRatio}%)
                 </span>
-                <span className="text-slate-400 dark:text-slate-500">Cloud Fleet</span>
+                <span className="text-slate-400 dark:text-slate-500 hidden xs:inline">Cloud Fleet</span>
               </div>
               <div className="h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-white/[0.06] overflow-hidden">
                 <div
@@ -424,70 +406,80 @@ export default function SuperAdminDashboard() {
           <button
             type="button"
             onClick={() => dispatch(setFilterStatus(pendingCount > 0 ? 'PENDING' : 'ALL'))}
-            className={`text-left group p-5 rounded-3xl backdrop-blur-2xl backdrop-saturate-150 border hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden cursor-pointer ${
+            className={`text-left group p-3.5 sm:p-5 rounded-3xl backdrop-blur-2xl backdrop-saturate-150 border hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden cursor-pointer min-w-0 ${
               pendingCount > 0 
                 ? 'bg-amber-50/85 dark:bg-amber-500/[0.1] border-amber-300/80 dark:border-amber-400/35 shadow-[0_18px_40px_-14px_rgba(245,158,11,0.28),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_20px_50px_-14px_rgba(245,158,11,0.22),inset_0_1px_0_rgba(255,255,255,0.18)]' 
                 : 'bg-white/70 dark:bg-white/[0.045] border-white/80 dark:border-white/[0.11] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.92)] dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.14)] hover:border-white dark:hover:border-white/25'
             }`}
           >
             <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/50 to-transparent" />
-            <div className="flex items-center justify-between">
-              <span className="apple-eyebrow text-amber-600 dark:text-amber-400">Pending Approvals</span>
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-400/30 text-amber-600 dark:text-amber-300 flex items-center justify-center shadow-inner">
-                <Clock className="w-4.5 h-4.5" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="apple-eyebrow text-amber-600 dark:text-amber-400 truncate">Pending Approvals</span>
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-400/30 text-amber-600 dark:text-amber-300 flex items-center justify-center shadow-inner shrink-0">
+                <Clock className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
               </div>
             </div>
-            <div className="text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-3">
+            <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
               {pendingCount}
             </div>
-            <div className="text-[11px] text-amber-700 dark:text-amber-300/90 mt-3 font-semibold flex items-center justify-between">
-              <span>{pendingCount > 0 ? 'Click to review queue' : 'All registrations reviewed'}</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/25 text-[9px] uppercase font-black">
+            <div className="text-[10px] sm:text-[11px] text-amber-700 dark:text-amber-300/90 mt-2.5 sm:mt-3 font-semibold flex flex-wrap items-center justify-between gap-1">
+              <span className="truncate">{pendingCount > 0 ? 'Review queue' : 'All reviewed'}</span>
+              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/25 text-[9px] uppercase font-black shrink-0">
                 {pendingCount > 0 ? 'Action' : 'Clear'}
               </span>
             </div>
           </button>
 
           {/* Card 3: Active Platform Users */}
-          <div className={`group ${glassSurfaceClass} p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300`}>
+          <div className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300 min-w-0`}>
             <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/50 to-transparent" />
-            <div className="flex items-center justify-between">
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400">Doctors &amp; Patients</span>
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500/20 to-blue-500/20 border border-indigo-400/30 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shadow-inner">
-                <Users className="w-4.5 h-4.5" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Doctors &amp; Patients</span>
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-500/20 to-blue-500/20 border border-indigo-400/30 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shadow-inner shrink-0">
+                <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
               </div>
             </div>
-            <div className="text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-3">
+            <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
               {formattedUsersCount}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-3 font-medium flex items-center justify-between">
-              <span>Across active branches</span>
-              <span className="text-indigo-600 dark:text-indigo-300 font-bold">Live Roster</span>
+            <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-2.5 sm:mt-3 font-medium flex flex-wrap items-center justify-between gap-1">
+              <span className="truncate">Active branches</span>
+              <span className="text-indigo-600 dark:text-indigo-300 font-bold shrink-0">Live Roster</span>
             </div>
           </div>
 
           {/* Card 4: Platform Subscriptions */}
-          <div className={`group ${glassSurfaceClass} p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300`}>
+          <div className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300 min-w-0`}>
             <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-purple-400/50 to-transparent" />
-            <div className="flex items-center justify-between">
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400">Estimated MRR</span>
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 border border-purple-400/30 text-purple-600 dark:text-purple-300 flex items-center justify-center shadow-inner">
-                <DollarSign className="w-4.5 h-4.5" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Estimated MRR</span>
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 border border-purple-400/30 text-purple-600 dark:text-purple-300 flex items-center justify-center shadow-inner shrink-0">
+                <DollarSign className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
               </div>
             </div>
-            <div className="text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-3">
+            <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3 truncate">
               ${formattedMRR}
               <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold ml-1">/mo</span>
             </div>
-            <div className="text-[11px] text-purple-700 dark:text-purple-300 mt-3 font-semibold flex items-center justify-between">
-              <span>SaaS Run Rate</span>
-              <span className="font-mono text-slate-600 dark:text-slate-300">${formattedARR}/yr</span>
+            <div className="text-[10px] sm:text-[11px] text-purple-700 dark:text-purple-300 mt-2.5 sm:mt-3 font-semibold flex flex-wrap items-center justify-between gap-1">
+              <span className="hidden xs:inline">SaaS Run Rate</span>
+              <span className="font-mono text-slate-600 dark:text-slate-300 truncate">${formattedARR}/yr</span>
             </div>
           </div>
         </div>
+        )}
+
+        {!isDirectorySection && (
+          <SuperAdminTabs
+            activeSection={saSection}
+            hospitals={hospitalList}
+            dashboardStats={dashboardStats}
+          />
+        )}
 
         {/* Hospital Directory Liquid Glass Container */}
-        <div className={`${glassSurfaceClass} p-5 sm:p-6 space-y-5`}>
+        {isDirectorySection && (
+        <div className={`${glassSurfaceClass} p-4 sm:p-6 space-y-4 sm:space-y-5`}>
           <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/90 dark:via-white/35 to-transparent" />
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -510,14 +502,14 @@ export default function SuperAdminDashboard() {
             </div>
 
             {/* Apple macOS Segmented Glass Control */}
-            <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-200/75 dark:bg-black/30 border border-slate-200/80 dark:border-white/[0.1] backdrop-blur-xl shadow-inner overflow-x-auto no-scrollbar">
+            <div className="w-full sm:w-auto inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-200/75 dark:bg-black/30 border border-slate-200/80 dark:border-white/[0.1] backdrop-blur-xl shadow-inner overflow-x-auto no-scrollbar">
               {['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED'].map(tab => {
                 const selected = filterStatus === tab;
                 return (
                   <button
                     key={tab}
                     onClick={() => dispatch(setFilterStatus(tab))}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`flex-1 sm:flex-initial justify-center px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                       selected
                         ? 'bg-white dark:bg-white/[0.16] text-slate-900 dark:text-white shadow-[0_4px_14px_rgba(0,0,0,0.16),inset_0_1px_0_rgba(255,255,255,0.28)] border border-slate-200/80 dark:border-white/25'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/[0.06]'
@@ -760,8 +752,9 @@ export default function SuperAdminDashboard() {
             )}
           </div>
         </div>
+        )}
 
-      </main>
+      </div>
 
       {/* Hospital Dossier / Details Modal (Apple Glass) */}
       {selectedHospital && (
@@ -915,15 +908,18 @@ export default function SuperAdminDashboard() {
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-2">
                   Subscription Tier
                 </label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Subscription Tier"
                   value={newPlan}
-                  onChange={e => setNewPlan(e.target.value)}
-                  className="w-full p-3 rounded-2xl bg-slate-100/80 dark:bg-black/35 border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-sky-500"
-                >
-                  <option value="BASIC">BASIC ($99/mo - 5 Doctors, 15 Staff)</option>
-                  <option value="PROFESSIONAL">PROFESSIONAL ($249/mo - 25 Doctors, 50 Staff)</option>
-                  <option value="ENTERPRISE">ENTERPRISE ($599/mo - Unlimited Doctors &amp; Staff)</option>
-                </select>
+                  options={[
+                    { value: 'BASIC', label: 'BASIC ($99/mo - 5 Doctors, 15 Staff)' },
+                    { value: 'PROFESSIONAL', label: 'PROFESSIONAL ($249/mo - 25 Doctors, 50 Staff)' },
+                    { value: 'ENTERPRISE', label: 'ENTERPRISE ($599/mo - Unlimited Doctors & Staff)' }
+                  ]}
+                  onChange={setNewPlan}
+                  accent="sky"
+                  triggerClassName="p-3 rounded-2xl font-semibold"
+                />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -996,6 +992,6 @@ export default function SuperAdminDashboard() {
         </div>
       )}
 
-    </div>
+    </DashboardShell>
   );
 }

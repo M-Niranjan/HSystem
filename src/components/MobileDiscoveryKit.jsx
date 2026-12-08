@@ -5,19 +5,16 @@ import {
   ChevronRight,
   HelpCircle,
   MapPin,
+  Star,
+  Stethoscope,
   X
 } from 'lucide-react';
+import { acquireManualScrollLock } from '../utils/scrollLock';
 import CrystalMedicalIcon from './CrystalMedicalIcons';
 import GuideSceneIllustration from './GuideIllustrations';
 
-const TONE_CLASSES = {
-  blue: 'from-sky-100 via-blue-50 to-indigo-100/90 dark:from-sky-500/22 dark:via-blue-500/14 dark:to-indigo-500/22 border-blue-200/80 dark:border-sky-400/30',
-  rose: 'from-rose-100 via-pink-50 to-orange-100/80 dark:from-rose-500/22 dark:via-pink-500/14 dark:to-orange-500/18 border-rose-200/80 dark:border-rose-400/30',
-  emerald: 'from-emerald-100 via-teal-50 to-cyan-100/80 dark:from-emerald-500/22 dark:via-teal-500/14 dark:to-cyan-500/18 border-emerald-200/80 dark:border-emerald-400/30',
-  violet: 'from-violet-100 via-purple-50 to-fuchsia-100/80 dark:from-violet-500/22 dark:via-purple-500/14 dark:to-fuchsia-500/18 border-violet-200/80 dark:border-violet-400/30',
-  amber: 'from-amber-100 via-orange-50 to-yellow-100/80 dark:from-amber-500/22 dark:via-orange-500/14 dark:to-yellow-500/18 border-amber-200/80 dark:border-amber-400/30',
-  cyan: 'from-cyan-100 via-sky-50 to-teal-100/80 dark:from-cyan-500/22 dark:via-sky-500/14 dark:to-teal-500/18 border-cyan-200/80 dark:border-cyan-400/30'
-};
+const NEUTRAL_GLASS_SURFACE =
+  'from-white via-slate-50/95 to-slate-100/90 dark:from-white/[0.06] dark:via-white/[0.035] dark:to-white/[0.02] border-slate-200/90 dark:border-white/12';
 
 export const MobileSectionTopBar = ({ title, cityLabel, onBack, onLocationClick }) => (
   <div className="lg:hidden sticky top-14 z-30 -mx-4 px-4 py-2.5 bg-white/90 dark:bg-[#090e1c]/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-3 transition-colors">
@@ -53,7 +50,7 @@ export const QuickGuideStrip = ({ text, onClick }) => (
     className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-white/80 dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-sm hover:border-emerald-500/40 transition text-left cursor-pointer"
   >
     <div className="flex items-center gap-2.5 min-w-0">
-      <span className="w-6 h-6 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+      <span className="w-6 h-6 rounded-full bg-emerald-500/12 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
         <HelpCircle className="w-3.5 h-3.5" />
       </span>
       <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
@@ -85,7 +82,6 @@ export const CircularDiscoveryGrid = ({
 
     <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-8 gap-x-2.5 gap-y-4">
       {items.map((item) => {
-        const tone = TONE_CLASSES[item.tone] || TONE_CLASSES.emerald;
         const isActive = selectedId === item.id;
         return (
           <button
@@ -97,12 +93,12 @@ export const CircularDiscoveryGrid = ({
             <div
               style={{
                 boxShadow:
-                  'inset 0 1.5px 1px rgba(255, 255, 255, 0.35), 0 6px 16px -6px rgba(0, 0, 0, 0.35)'
+                  'inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 14px -6px rgba(0, 0, 0, 0.28)'
               }}
-              className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br backdrop-blur-md border flex items-center justify-center transition-all duration-200 group-hover:scale-105 group-active:scale-95 ${tone} ${
+              className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br backdrop-blur-xl border flex items-center justify-center transition-all duration-200 group-hover:scale-105 group-active:scale-95 ${NEUTRAL_GLASS_SURFACE} ${
                 isActive
                   ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-[#070b14] shadow-md shadow-emerald-500/20'
-                  : ''
+                  : 'group-hover:border-slate-300 dark:group-hover:border-white/25'
               }`}
             >
               {item.symbol ? (
@@ -150,24 +146,23 @@ export const VisualCategoryCardsGrid = ({ title, categories, selectedId, onSelec
 
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
       {categories.map((cat) => {
-        const tone = TONE_CLASSES[cat.tone] || TONE_CLASSES.blue;
         const isActive = selectedId === cat.id;
         return (
           <button
             key={cat.id}
             type="button"
             onClick={() => onSelect(cat)}
-            className={`group text-left flex flex-col rounded-2xl overflow-hidden bg-white/80 dark:bg-white/[0.04] backdrop-blur-xl border transition-all duration-200 hover:shadow-lg cursor-pointer p-2.5 ${
+            className={`group text-left flex flex-col rounded-2xl overflow-hidden bg-white/85 dark:bg-white/[0.035] backdrop-blur-xl border transition-all duration-200 hover:shadow-lg cursor-pointer p-2.5 ${
               isActive
                 ? 'border-emerald-500 ring-2 ring-emerald-500/25 shadow-md'
-                : 'border-slate-200/80 dark:border-white/10 hover:border-emerald-500/40'
+                : 'border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25'
             }`}
           >
             <div
               style={{
-                boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.3)'
+                boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14)'
               }}
-              className={`h-24 sm:h-28 w-full rounded-xl bg-gradient-to-br border flex items-center justify-center relative overflow-hidden ${tone}`}
+              className={`h-24 sm:h-28 w-full rounded-xl bg-gradient-to-br border flex items-center justify-center relative overflow-hidden ${NEUTRAL_GLASS_SURFACE}`}
             >
               {cat.image ? (
                 <img
@@ -237,7 +232,6 @@ export const AllCatalogSheetModal = ({ isOpen, onClose, title, items, selectedId
         <div className="p-4 sm:p-5 overflow-y-auto hide-scrollbar">
           <div className="grid grid-cols-4 gap-x-2.5 gap-y-5">
             {items.map((item) => {
-              const tone = TONE_CLASSES[item.tone] || TONE_CLASSES.emerald;
               const isActive = selectedId === item.id;
               return (
                 <button
@@ -251,9 +245,9 @@ export const AllCatalogSheetModal = ({ isOpen, onClose, title, items, selectedId
                 >
                   <div
                     style={{
-                      boxShadow: 'inset 0 1.5px 1px rgba(255, 255, 255, 0.35)'
+                      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.14)'
                     }}
-                    className={`relative w-14 h-14 rounded-full bg-gradient-to-br border flex items-center justify-center shadow-sm transition group-hover:scale-105 ${tone} ${
+                    className={`relative w-14 h-14 rounded-full bg-gradient-to-br border flex items-center justify-center shadow-sm transition group-hover:scale-105 ${NEUTRAL_GLASS_SURFACE} ${
                       isActive ? 'ring-2 ring-emerald-500' : ''
                     }`}
                   >
@@ -437,6 +431,252 @@ export const QuickGuideModal = ({ isOpen, onClose, title, steps = [], mode = 'do
             className="w-full py-3.5 rounded-2xl text-white text-sm font-extrabold tracking-wide transition active:scale-[0.99] cursor-pointer"
           >
             {isLastStep ? 'Get Started' : 'Next'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+};
+
+export const CategorySubOptionsModal = ({
+  category,
+  onClose,
+  doctors = [],
+  matchesSpecialty,
+  getDoctorPhoto,
+  onApplySelection,
+  onBookDoctor
+}) => {
+  const [selectedSubId, setSelectedSubId] = useState('');
+
+  useEffect(() => {
+    setSelectedSubId('');
+  }, [category?.id]);
+
+  useEffect(() => {
+    if (!category) return undefined;
+    const releaseLock = acquireManualScrollLock();
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      releaseLock();
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [category, onClose]);
+
+  if (!category || typeof document === 'undefined') return null;
+
+  const subCategories = category.subCategories || [];
+  const activeSub = subCategories.find((s) => s.id === selectedSubId) || null;
+  const activeSpec = activeSub?.specialty || category.specialty || 'All';
+
+  const categorySpecialties = Array.from(
+    new Set([category.specialty, ...subCategories.map((s) => s.specialty)].filter(Boolean))
+  );
+
+  const matchingDoctors = (doctors || []).filter((doc) => {
+    if (!doc) return false;
+    const docSpec = doc.specialty || doc.specialization || '';
+    if (activeSub) {
+      return matchesSpecialty ? matchesSpecialty(docSpec, activeSpec) : docSpec === activeSpec;
+    }
+    return categorySpecialties.some((spec) =>
+      matchesSpecialty ? matchesSpecialty(docSpec, spec) : docSpec === spec
+    );
+  });
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[10500] flex items-end sm:items-center justify-center bg-black/55 dark:bg-slate-950/80 backdrop-blur-xl sm:p-4 animate-in fade-in duration-200"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={category.title}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-white/96 dark:bg-[#0b101d]/96 backdrop-blur-2xl border border-slate-200/90 dark:border-white/15 shadow-2xl overflow-hidden max-h-[86dvh] flex flex-col text-left"
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-100 dark:border-white/10 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div
+              className={`w-11 h-11 rounded-2xl bg-gradient-to-br border flex items-center justify-center shrink-0 ${NEUTRAL_GLASS_SURFACE}`}
+            >
+              {category.symbol ? (
+                <span aria-hidden="true" className="text-2xl leading-none select-none">
+                  {category.symbol}
+                </span>
+              ) : (
+                <CrystalMedicalIcon name={category.icon} className="w-6 h-6" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <h3 className="text-base font-extrabold font-heading text-slate-900 dark:text-white truncate">
+                {category.title}
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug line-clamp-2 mt-0.5">
+                {category.description}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close category options"
+            className="w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="p-4 sm:p-5 overflow-y-auto hide-scrollbar space-y-5 flex-1 min-h-0">
+          {/* Sub-Categories Picker */}
+          {subCategories.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Choose Concern / Sub-Category
+                </span>
+                {activeSub && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSubId('')}
+                    className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer"
+                  >
+                    Show All
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {subCategories.map((sub) => {
+                  const chosen = selectedSubId === sub.id;
+                  return (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setSelectedSubId(chosen ? '' : sub.id)}
+                      className={`p-2.5 rounded-2xl border text-left flex items-center gap-2.5 transition cursor-pointer ${
+                        chosen
+                          ? 'bg-emerald-500/12 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                          : 'bg-slate-50/90 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-white/25'
+                      }`}
+                    >
+                      <span className="text-lg leading-none shrink-0" aria-hidden="true">
+                        {sub.symbol}
+                      </span>
+                      <span className="text-xs font-bold leading-snug line-clamp-2">
+                        {sub.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Matching Doctors Preview */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {activeSub ? `${activeSub.label} Specialists` : 'Available Specialists'} ({matchingDoctors.length})
+              </span>
+            </div>
+
+            {matchingDoctors.length > 0 ? (
+              <div className="space-y-2">
+                {matchingDoctors.map((doc) => (
+                  <div
+                    key={doc._id || doc.id}
+                    className="p-2.5 rounded-2xl bg-slate-50/90 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <img
+                        src={getDoctorPhoto ? getDoctorPhoto(doc) : '/doctor_male_default.jpg'}
+                        alt={doc.name}
+                        onError={(e) => {
+                          e.currentTarget.src =
+                            doc?.gender === 'Female'
+                              ? '/doctor_female_default.jpg'
+                              : '/doctor_male_default.jpg';
+                        }}
+                        className="w-11 h-11 rounded-xl object-cover object-top border border-slate-200 dark:border-white/10 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <h4 className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                          {doc.name}
+                        </h4>
+                        <div className="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                          <span className="truncate font-semibold text-emerald-600 dark:text-emerald-400">
+                            {doc.specialty || doc.specialization}
+                          </span>
+                          {doc.rating && (
+                            <span className="inline-flex items-center gap-0.5 text-amber-500 font-bold shrink-0">
+                              <Star className="w-3 h-3 fill-current" />
+                              {doc.rating}
+                            </span>
+                          )}
+                          <span className="font-bold text-slate-700 dark:text-slate-200 shrink-0">
+                            ₹{doc.fees}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        if (onBookDoctor) onBookDoctor(doc._id || doc.id);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition cursor-pointer shrink-0"
+                    >
+                      Book
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-white/[0.03] border border-dashed border-slate-200 dark:border-white/10 text-center space-y-1">
+                <Stethoscope className="w-5 h-5 text-slate-400 mx-auto" />
+                <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  No doctors in this specialty for the selected branch
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer Action */}
+        <div className="px-5 py-3.5 border-t border-slate-100 dark:border-white/10 bg-slate-50/75 dark:bg-white/[0.02] shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (onApplySelection) {
+                onApplySelection(
+                  activeSub || {
+                    id: category.id,
+                    label: category.title,
+                    specialty: category.specialty
+                  }
+                );
+              }
+              onClose();
+            }}
+            style={{
+              background:
+                'linear-gradient(135deg, var(--accent-500, #0ea5e9) 0%, var(--accent-600, #0284c7) 100%)',
+              boxShadow: '0 8px 20px -6px var(--accent-glow, rgba(14, 165, 233, 0.45))'
+            }}
+            className="w-full py-2.5 rounded-xl text-white text-xs font-extrabold tracking-wide transition active:scale-[0.99] cursor-pointer"
+          >
+            View {activeSub ? activeSub.label : category.title} Doctors ({matchingDoctors.length})
           </button>
         </div>
       </div>

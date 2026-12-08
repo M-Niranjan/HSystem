@@ -14,38 +14,7 @@ import { getApiUrl } from '../utils/api';
 
 const API_URL = getApiUrl();
 
-const HERO_DOCTORS = [
-  {
-    src: "/doctor_shalini_sharma.jpg",
-    name: "Dr. Shalini Sharma",
-    specialty: "Cardiology"
-  },
-  {
-    src: "/doctor_rajesh_malhotra.jpg",
-    name: "Dr. Rajesh Malhotra",
-    specialty: "Neurology"
-  },
-  {
-    src: "/doctor_ananya_sen.jpg",
-    name: "Dr. Ananya Sen",
-    specialty: "Pediatrics"
-  },
-  {
-    src: "/doctor_amit_verma.jpg",
-    name: "Dr. Amit Verma",
-    specialty: "General Physician"
-  },
-  {
-    src: "/doctor_divya_patel.jpg",
-    name: "Dr. Divya Patel",
-    specialty: "Gynecology"
-  },
-  {
-    src: "/doctor_sanjay_gupta.jpg",
-    name: "Dr. Sanjay Gupta",
-    specialty: "Dermatology"
-  }
-];
+const HERO_DOCTORS = [];
 
 export default function PatientPortal() {
   const dispatch = useDispatch();
@@ -72,10 +41,20 @@ export default function PatientPortal() {
     dispatch(fetchDoctorsThunk(selectedHospital?._id));
   }, [dispatch, selectedHospital]);
 
-  // Build Hero Carousel dynamically from all active doctors (including admin-added photos), falling back to HERO_DOCTORS
+  const activeBranchId = selectedHospital?._id || 'hosp_default_1';
+
+  const branchDoctors = useMemo(
+    () =>
+      (doctors || []).filter(
+        (doc) => doc && String(doc.hospitalId || 'hosp_default_1') === String(activeBranchId)
+      ),
+    [doctors, activeBranchId]
+  );
+
+  // Only show registered/active doctors belonging to the selected hospital
   const heroDoctors = useMemo(() => {
-    if (Array.isArray(doctors) && doctors.length > 0) {
-      return doctors.map((doc) => ({
+    if (branchDoctors.length > 0) {
+      return branchDoctors.map((doc) => ({
         id: doc._id || doc.id || doc.email || doc.name,
         src: getDoctorPhoto(doc),
         name: doc.name || 'Medical Specialist',
@@ -84,7 +63,7 @@ export default function PatientPortal() {
       }));
     }
     return HERO_DOCTORS;
-  }, [doctors]);
+  }, [branchDoctors]);
 
   // Append a clone of the first slide at the end so sliding moves continuously forward without rewinding backward
   const heroSlides = useMemo(() => {
@@ -135,7 +114,7 @@ export default function PatientPortal() {
   const maxSlideIndex = heroSlides.length > 1 ? heroSlides.length - 1 : 0;
   const safeSlideIndex = Math.min(heroIndex, maxSlideIndex);
   const activeHeroIndex = heroDoctors.length > 0 ? safeSlideIndex % heroDoctors.length : 0;
-  const activeHeroDoctor = heroDoctors[activeHeroIndex] || HERO_DOCTORS[0];
+  const activeHeroDoctor = heroDoctors[activeHeroIndex] || null;
 
   // Close practitioner dropdown on outside click or Escape
   useEffect(() => {
@@ -159,19 +138,19 @@ export default function PatientPortal() {
   }, [isPractitionerOpen]);
 
   const selectedPractitionerObj = useMemo(
-    () => (doctors || []).find((d) => d?.name === contactDoctor) || null,
-    [doctors, contactDoctor]
+    () => branchDoctors.find((d) => d?.name === contactDoctor) || null,
+    [branchDoctors, contactDoctor]
   );
 
   const filteredPractitioners = useMemo(() => {
     const q = practitionerSearch.trim().toLowerCase();
-    if (!q) return doctors || [];
-    return (doctors || []).filter((d) => {
+    if (!q) return branchDoctors;
+    return branchDoctors.filter((d) => {
       const name = (d?.name || '').toLowerCase();
       const spec = (d?.specialty || d?.specialization || '').toLowerCase();
       return name.includes(q) || spec.includes(q);
     });
-  }, [doctors, practitionerSearch]);
+  }, [branchDoctors, practitionerSearch]);
 
   const navigateToSection = (viewId) => {
     dispatch(setView(viewId));
@@ -414,48 +393,66 @@ export default function PatientPortal() {
           <div className="md:w-1/2 relative flex justify-center">
             <div className="absolute inset-0 bg-emerald-500/10 rounded-full blur-3xl filter -z-10 w-72 h-72 m-auto"></div>
             
-            <div className="w-full max-w-sm h-[320px] md:h-[400px] overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700/60 shadow-xl dark:shadow-2xl relative">
-              {/* Continuous Forward Sliding Container (infinite loop without rewinding back) */}
-              <div 
-                onTransitionEnd={handleHeroTransitionEnd}
-                className={`flex h-full w-full ${
-                  isHeroTransitioning ? 'transition-transform duration-700 ease-out' : ''
-                }`}
-                style={{ transform: `translateX(-${safeSlideIndex * 100}%)` }}
-              >
-                {heroSlides.map((doc, idx) => (
-                  <img
-                    key={`${doc.id || doc.name}-${idx}`}
-                    src={doc.src}
-                    alt={doc.name}
-                    onError={(e) => {
-                      e.currentTarget.src = doc.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
-                    }}
-                    className="w-full h-full object-cover object-top shrink-0 hover:scale-105 transition duration-500"
-                  />
-                ))}
-              </div>
+            <div className="w-full max-w-sm h-[320px] md:h-[400px] overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-700/60 shadow-xl dark:shadow-2xl relative bg-white/80 dark:bg-slate-900/90">
+              {heroDoctors.length > 0 && activeHeroDoctor ? (
+                <>
+                  {/* Continuous Forward Sliding Container (infinite loop without rewinding back) */}
+                  <div 
+                    onTransitionEnd={handleHeroTransitionEnd}
+                    className={`flex h-full w-full ${
+                      isHeroTransitioning ? 'transition-transform duration-700 ease-out' : ''
+                    }`}
+                    style={{ transform: `translateX(-${safeSlideIndex * 100}%)` }}
+                  >
+                    {heroSlides.map((doc, idx) => (
+                      <img
+                        key={`${doc.id || doc.name}-${idx}`}
+                        src={doc.src}
+                        alt={doc.name}
+                        onError={(e) => {
+                          e.currentTarget.src = doc.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
+                        }}
+                        className="w-full h-full object-cover object-top shrink-0 hover:scale-105 transition duration-500"
+                      />
+                    ))}
+                  </div>
 
-              {/* Active Doctor Name Pill */}
-              <div className="hidden sm:block max-w-[46%] truncate absolute top-4 left-4 z-10 bg-white/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-bold text-slate-800 dark:text-slate-100 shadow-sm">
-                {activeHeroDoctor.name}
-              </div>
+                  {/* Active Doctor Name Pill */}
+                  <div className="hidden sm:block max-w-[46%] truncate absolute top-4 left-4 z-10 bg-white/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[10px] font-bold text-slate-800 dark:text-slate-100 shadow-sm">
+                    {activeHeroDoctor.name}
+                  </div>
 
-              {/* Doctor Specialty Pill */}
-              <div className="max-w-[46%] truncate absolute top-4 right-4 z-10 bg-white/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[9px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest shadow-sm">
-                {activeHeroDoctor.specialty}
-              </div>
+                  {/* Doctor Specialty Pill */}
+                  <div className="max-w-[46%] truncate absolute top-4 right-4 z-10 bg-white/90 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 px-3 py-1 rounded-full backdrop-blur-md text-[9px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-widest shadow-sm">
+                    {activeHeroDoctor.specialty}
+                  </div>
 
-              {/* 10K+ Recovered Badge - Repositioned inside bottom-left of the container */}
-              <div className="absolute bottom-4 left-4 z-10 bg-white/90 dark:bg-slate-950/85 border border-slate-200 dark:border-slate-800/80 p-2.5 rounded-2xl shadow-lg flex items-center gap-3 backdrop-blur-md">
-                <div className="w-7 h-7 rounded bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs">
-                  ✓
+                  {/* 10K+ Recovered Badge - Repositioned inside bottom-left of the container */}
+                  <div className="absolute bottom-4 left-4 z-10 bg-white/90 dark:bg-slate-950/85 border border-slate-200 dark:border-slate-800/80 p-2.5 rounded-2xl shadow-lg flex items-center gap-3 backdrop-blur-md">
+                    <div className="w-7 h-7 rounded bg-emerald-500/15 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold text-xs">
+                      ✓
+                    </div>
+                    <div className="text-left">
+                      <p className="text-[9px] text-slate-500 dark:text-slate-400 uppercase font-black leading-none mb-0.5">Patients</p>
+                      <p className="text-[11px] font-bold text-slate-900 dark:text-white leading-none">10K+ Recovered</p>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center space-y-3 bg-gradient-to-br from-slate-50 to-emerald-50/40 dark:from-slate-900 dark:to-slate-950">
+                  <div className="w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                    <Stethoscope className="w-7 h-7" />
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      No Doctors Registered Yet
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 max-w-[240px] mx-auto">
+                      {selectedHospital?.name || 'This hospital'} has not onboarded any specialists yet. Registered branch doctors will appear here.
+                    </p>
+                  </div>
                 </div>
-                <div className="text-left">
-                  <p className="text-[9px] text-slate-500 dark:text-slate-400 uppercase font-black leading-none mb-0.5">Patients</p>
-                  <p className="text-[11px] font-bold text-slate-900 dark:text-white leading-none">10K+ Recovered</p>
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </section>
@@ -691,7 +688,7 @@ export default function PatientPortal() {
                 {isPractitionerOpen && (
                   <div
                     role="listbox"
-                    className="absolute left-0 right-0 mt-2 z-50 rounded-2xl bg-white/95 dark:bg-[#0c1222]/95 backdrop-blur-2xl border border-slate-200/90 dark:border-white/15 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+                    className="absolute left-0 right-0 mt-2 z-50 rounded-2xl bg-white/88 dark:bg-[#0b1222]/85 backdrop-blur-2xl backdrop-saturate-150 border border-white/80 dark:border-white/15 ring-1 ring-black/5 dark:ring-white/5 shadow-[0_22px_50px_-12px_rgba(15,23,42,0.45)] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
                   >
                     {/* Quick Search */}
                     <div className="p-2.5 border-b border-slate-100 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]">

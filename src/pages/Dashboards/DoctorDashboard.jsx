@@ -7,6 +7,7 @@ import {
   clearDataError 
 } from '../../store/slices/dataSlice';
 import MetricCard from '../../components/MetricCard';
+import BoundedSelect from '../../components/BoundedSelect';
 import { CalendarRange, Clipboard, IndianRupee, CheckCircle2, User, Clock, FileText, FlaskConical, Plus, Trash2, X } from 'lucide-react';
 
 export default function DoctorDashboard({ activeTab }) {
@@ -87,7 +88,7 @@ export default function DoctorDashboard({ activeTab }) {
   const renderDashboard = () => (
     <div className="space-y-6 text-left">
       {/* Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5">
         <MetricCard
           title="Appointments Queue"
           value={doctorDashboard?.totalAppointments || 0}
@@ -100,17 +101,19 @@ export default function DoctorDashboard({ activeTab }) {
           icon={CheckCircle2}
           color="bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-100 dark:border-emerald-500/20"
         />
-        <MetricCard
-          title="Accumulated Earnings"
-          value={`₹${doctorDashboard?.totalEarnings || 0}.00`}
-          icon={IndianRupee}
-          color="bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-100 dark:border-teal-500/20"
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <MetricCard
+            title="Accumulated Earnings"
+            value={`₹${doctorDashboard?.totalEarnings || 0}.00`}
+            icon={IndianRupee}
+            color="bg-teal-50 dark:bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-100 dark:border-teal-500/20"
+          />
+        </div>
       </div>
 
       {/* Patients Queue Board */}
       <div className="space-y-4">
-        <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div className="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
           <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">Patient Visit Queue</h3>
           <span className="text-[10px] bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 px-2.5 py-0.5 rounded font-extrabold uppercase">Live</span>
         </div>
@@ -136,17 +139,17 @@ export default function DoctorDashboard({ activeTab }) {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 self-end md:self-center shrink-0">
+                <div className="flex items-center gap-2 w-full md:w-auto justify-end shrink-0">
                   <button
                     onClick={() => setActivePrescriptionApp(app)}
-                    className="flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
+                    className="flex-1 md:flex-initial justify-center flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold shadow-sm transition cursor-pointer"
                   >
                     <FileText className="w-4 h-4" />
                     Prescribe
                   </button>
                   <button
                     onClick={() => setActiveLabTestApp(app)}
-                    className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition cursor-pointer"
+                    className="flex-1 md:flex-initial justify-center flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-bold transition cursor-pointer"
                   >
                     <FlaskConical className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     Request Lab
@@ -294,16 +297,18 @@ export default function DoctorDashboard({ activeTab }) {
             <form onSubmit={handleLabSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-400 uppercase mb-1">Select Procedure *</label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Select Procedure"
                   value={testName}
-                  onChange={(e) => setTestName(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-                >
-                  <option value="Comprehensive Blood Panel">Comprehensive Blood Panel</option>
-                  <option value="Digital Chest X-Ray">Digital Chest X-Ray</option>
-                  <option value="Electrocardiogram (ECG)">Electrocardiogram (ECG)</option>
-                  <option value="Brain MRI Scan">Brain MRI Scan</option>
-                </select>
+                  options={[
+                    { value: 'Comprehensive Blood Panel', label: 'Comprehensive Blood Panel' },
+                    { value: 'Digital Chest X-Ray', label: 'Digital Chest X-Ray' },
+                    { value: 'Electrocardiogram (ECG)', label: 'Electrocardiogram (ECG)' },
+                    { value: 'Brain MRI Scan', label: 'Brain MRI Scan' }
+                  ]}
+                  onChange={setTestName}
+                  accent="emerald"
+                />
               </div>
 
               <button

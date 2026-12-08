@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import axios from 'axios';
 import { 
-  logout, 
   fetchEmployeesThunk, 
   onboardEmployeeThunk, 
   updateEmployeeStatusThunk, 
@@ -10,6 +9,14 @@ import {
 } from '../store/slices/authSlice';
 import AdminLoginTerminal from '../components/AdminLoginTerminal';
 import CameraCaptureModal from '../components/CameraCaptureModal';
+import BoundedSelect from '../components/BoundedSelect';
+import DashboardShell from '../components/DashboardShell';
+import SaaSModulesPanel from '../components/SaaSModulesPanel';
+import PharmacyDashboard from './Dashboards/PharmacyDashboard';
+import LabDashboard from './Dashboards/LabDashboard';
+import ReceptionistDashboard from './Dashboards/ReceptionistDashboard';
+import { pushAppHistory } from '../utils/router';
+import { exportRecordsToCsv } from '../utils/exportCsv';
 import { 
   setView,
   fetchDoctorsThunk,
@@ -25,6 +32,7 @@ import {
   showDuplicatePopup
 } from '../store/slices/medicareSlice';
 import { addNotification } from '../utils/notifications';
+import { getDoctorPhoto } from '../utils/doctorPhoto';
 import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../utils/duplicatePopup';
 import { 
   Shield, 
@@ -60,13 +68,67 @@ import {
   Loader2,
   Inbox,
   ExternalLink,
-  Building2
+  Building2,
+  ScanLine,
+  CreditCard,
+  Package,
+  LifeBuoy,
+  Download,
+  ShieldCheck
 } from 'lucide-react';
 import { getApiUrl } from '../utils/api';
 
 const ADMIN_API_URL = getApiUrl();
 
-export default function AdminPanel() {
+const EMPLOYEE_ROLE_OPTIONS = [
+  { value: 'doctor', label: '🩺 Medical Doctor / Physician' },
+  { value: 'nurse', label: '🩺 Nurse (RN / ICU)' },
+  { value: 'receptionist', label: '🛎️ Receptionist / Front Desk' },
+  { value: 'pharmacist', label: '💊 Pharmacist' },
+  { value: 'lab_technician', label: '🔬 Laboratory Technician' },
+  { value: 'radiologist', label: '🩻 Radiologist / Imaging' },
+  { value: 'accountant', label: '💳 Accountant / Billing' },
+  { value: 'hr_manager', label: '👥 HR Manager' },
+  { value: 'inventory_manager', label: '📦 Inventory Manager' }
+];
+
+const ACCOUNT_STATUS_OPTIONS = [
+  { value: 'active', label: 'Active (Immediate Access)', dot: 'bg-emerald-500' },
+  { value: 'approved', label: 'Approved', dot: 'bg-emerald-500' },
+  { value: 'pending', label: 'Pending Approval', dot: 'bg-amber-400' },
+  { value: 'disabled', label: 'Disabled / Deactivated', dot: 'bg-rose-500' }
+];
+
+const DIAGNOSTIC_IMAGE_OPTIONS = [
+  { value: '/blood_pressure_3d.png', label: 'Blood Pressure Monitor (3D)' },
+  { value: '/weight_scale_3d.png', label: 'Weighing Scale / BMI (3D)' },
+  { value: '/blood_sugar_3d.png', label: 'Glucometer / Blood Sugar (3D)' },
+  { value: '/thermometer_3d.png', label: 'Thermometer (3D)' },
+  { value: '/pulse_rate_3d.png', label: 'Pulse Rate (3D)' },
+  { value: '/blood_vials_3d.png', label: 'Blood Count Vials (3D)' },
+  { value: '/cholesterol_3d.png', label: 'Lipid Cholesterol (3D)' },
+  { value: '/urine_test_3d.png', label: 'Urine specimen (3D)' },
+  { value: '/ecg_chart_3d.png', label: 'ECG Vital monitor (3D)' },
+  { value: '/xray_film_3d.png', label: 'Chest X-Ray film (3D)' },
+  { value: '/thyroid_3d.png', label: 'Thyroid Anatomy (3D)' },
+  { value: '/eye_chart_3d.png', label: 'Eye Exam (3D)' }
+];
+
+const CATEGORY_FILTER_OPTIONS = [
+  { value: 'All', label: 'All Categories' },
+  { value: 'Doctor', label: 'Doctor Consultations' },
+  { value: 'Diagnostics', label: 'Lab Diagnostics' }
+];
+
+const STATUS_FILTER_OPTIONS = [
+  { value: 'All', label: 'All Statuses' },
+  { value: 'Pending', label: 'Pending' },
+  { value: 'Confirmed', label: 'Confirmed' },
+  { value: 'Completed', label: 'Completed' },
+  { value: 'Cancelled', label: 'Cancelled' }
+];
+
+export default function AdminPanel({ theme, setTheme, initialTab = '' }) {
   const dispatch = useDispatch();
   const { user, role, isAuthenticated, employees } = useSelector(state => state.auth);
   const { doctors, services, adminStats, selectedHospital, publicHospitals } = useSelector(state => state.medicare);
@@ -74,7 +136,12 @@ export default function AdminPanel() {
   const fileInputRef = useRef(null);
 
   // Active admin section tab
-  const [adminTab, setAdminTab] = useState('employees'); // 'employees' | 'services' | 'appointments' | 'hospital-contact'
+  const [adminTab, setAdminTab] = useState(initialTab || 'employees'); // 'employees' | 'services' | 'appointments' | 'hospital-contact' | ...
+
+  const handleSelectAdminTab = (tabId) => {
+    setAdminTab(tabId);
+    pushAppHistory('admin-panel', tabId);
+  };
 
   // Hospital Main Contact Edit Form State
   const [hospPhone, setHospPhone] = useState(() => selectedHospital?.phone || '1800-452-9000');
@@ -127,6 +194,12 @@ export default function AdminPanel() {
   const adminHospitalId = (!isPlatformAdmin && user?.hospitalId)
     ? user.hospitalId
     : (selectedHospital?._id || user?.hospitalId || 'hosp_default_1');
+  const managedHospital =
+    (publicHospitals || []).find((h) => String(h?._id || '') === String(adminHospitalId)) ||
+    (String(selectedHospital?._id || '') === String(adminHospitalId) ? selectedHospital : null);
+  const managedHospitalName =
+    managedHospital?.name || managedHospital?.hospitalName || user?.hospitalName || 'MediCare+ Central Hospital';
+  const managedHospitalCode = managedHospital?.hospitalCode || user?.hospitalCode || 'MED-001';
 
   // Load baseline data scoped strictly to the Admin's hospital
   useEffect(() => {
@@ -217,11 +290,6 @@ export default function AdminPanel() {
         });
     }
   }, [dispatch, isAuthenticated, isAdmin, adminHospitalId]);
-
-  const handleSignOut = () => {
-    dispatch(logout());
-    dispatch(triggerToast('Logged out of Admin Panel', 'info'));
-  };
 
   if (!isAuthenticated || !isAdmin) {
     return <AdminLoginTerminal />;
@@ -366,7 +434,7 @@ export default function AdminPanel() {
       .then(() => {
         dispatch(triggerToast(`Updated account status for ${employee.fullName || employee.email} to: ${newStatus.toUpperCase()}`, 'success'));
         dispatch(fetchEmployeesThunk());
-        dispatch(fetchDoctorsThunk());
+        dispatch(fetchDoctorsThunk(adminHospitalId));
       })
       .catch((err) => {
         dispatch(triggerToast(err || 'Failed to update status', 'error'));
@@ -378,7 +446,7 @@ export default function AdminPanel() {
     if (!window.confirm(`Are you sure you want to remove ${employee.fullName || employee.email} from the hospital directory?`)) return;
 
     if (employee.role === 'doctor') {
-      dispatch(pruneDoctorThunk(employee.id || employee.uid));
+      dispatch(pruneDoctorThunk({ id: employee.id || employee.uid, email: employee.email }));
     }
 
     dispatch(deleteEmployeeThunk({
@@ -389,7 +457,7 @@ export default function AdminPanel() {
       .then(() => {
         dispatch(triggerToast(`Removed employee ${employee.fullName || employee.email}`, 'info'));
         dispatch(fetchEmployeesThunk());
-        dispatch(fetchDoctorsThunk());
+        dispatch(fetchDoctorsThunk(adminHospitalId));
       })
       .catch((err) => {
         dispatch(triggerToast(err || 'Failed to delete employee', 'error'));
@@ -558,7 +626,10 @@ export default function AdminPanel() {
 
   const appointments = adminStats?.appointments || [];
   const totalRegisteredPatients = adminStats?.totalRegisteredUsers || 14;
-  const totalEmployeesCount = employees.length || doctors.length;
+  const scopedDoctors = (doctors || []).filter(
+    (d) => String(d?.hospitalId || 'hosp_default_1') === String(adminHospitalId)
+  );
+  const totalEmployeesCount = employees.length || scopedDoctors.length;
   const combinedEarnings = adminStats?.combinedEarnings || 0;
 
   // Filtered Appointments
@@ -569,175 +640,123 @@ export default function AdminPanel() {
     return matchesCategory && matchesDoctor && matchesStatus;
   });
 
+  const unreadInbox = inboxMessages.filter((m) => m.status === 'Unread').length;
+
+  const adminNavGroups = [
+    {
+      category: 'Operations Overview',
+      items: [
+        { id: 'employees', label: 'Staff & Doctors', icon: Users },
+        { id: 'patients', label: 'Patients Directory', icon: UserCheck },
+        { id: 'appointments', label: 'Appointments Queue', icon: CalendarCheck },
+        { id: 'departments', label: 'Departments', icon: Building }
+      ]
+    },
+    {
+      category: 'Clinical & Facility',
+      items: [
+        { id: 'beds', label: 'Admissions & Beds', icon: BedDouble },
+        { id: 'pharmacy', label: 'Pharmacy Management', icon: Pill },
+        { id: 'lab', label: 'Laboratory Management', icon: FlaskConical },
+        { id: 'radiology', label: 'Radiology Management', icon: ScanLine },
+        { id: 'services', label: 'Services Catalog', icon: Stethoscope }
+      ]
+    },
+    {
+      category: 'Finance, HR & Settings',
+      items: [
+        { id: 'billing', label: 'Billing & Insurance', icon: CreditCard },
+        { id: 'hr', label: 'HR & Payroll', icon: Users },
+        { id: 'inventory', label: 'Inventory Management', icon: Package },
+        { id: 'inbox', label: 'Messages Inbox', icon: Inbox, badge: unreadInbox },
+        { id: 'audit', label: 'Audit Logs', icon: ShieldCheck },
+        { id: 'support', label: 'Platform Support', icon: LifeBuoy },
+        { id: 'hospital-contact', label: 'Hospital Settings', icon: Building2 }
+      ]
+    }
+  ];
+
+  // Derived unique patients registered/booked at this hospital
+  const uniqueHospitalPatients = Array.from(
+    new Map(
+      appointments
+        .filter((a) => a.patientEmail || a.patientName)
+        .map((a) => [
+          (a.patientEmail || a.patientName).toLowerCase(),
+          {
+            name: a.patientName || 'Patient',
+            email: a.patientEmail || '—',
+            phone: a.patientPhone || '—',
+            lastVisit: a.date || '—',
+            lastService: a.doctorName || a.serviceName || 'Consultation'
+          }
+        ])
+    ).values()
+  );
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070b14] text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-8 space-y-8 transition-colors">
-      
-      {/* Top Admin Header Bar */}
-      <div className="max-w-7xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm dark:shadow-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4 text-left">
-          <div className="w-14 h-14 rounded-2xl bg-blue-500/10 dark:bg-blue-500/20 border border-blue-500/20 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center font-black text-xl shrink-0">
-            <Shield className="w-7 h-7" />
-          </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {user?.hospitalName || selectedHospital?.name || 'MediCare+ Central Hospital'}
-              </h1>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/10 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/20 dark:border-blue-500/30">
-                {user?.hospitalCode || selectedHospital?.hospitalCode || 'MED-001'}
-              </span>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-500/30">
-                {user?.subscriptionPlan || selectedHospital?.subscriptionPlan || 'PROFESSIONAL'} Plan
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span>Tenant Admin: <strong className="text-slate-700 dark:text-slate-200">{user?.email || 'admin@medicare.com'}</strong></span>
-              <span>•</span>
-              <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                <Phone className="w-3 h-3 text-blue-500" />
-                <span className="font-mono font-semibold">{selectedHospital?.phone || hospPhone || '1800-452-9000'}</span>
-              </span>
-              <span>•</span>
-              <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
-                <Mail className="w-3 h-3 text-emerald-500" />
-                <span className="font-semibold">{selectedHospital?.email || selectedHospital?.contactEmail || hospEmail || 'support@medicareplus.health'}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setAdminTab('hospital-contact')}
-                className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-              >
-                Edit Contact
-              </button>
+    <DashboardShell
+      workspaceTitle="Hospital Admin Console"
+      roleLabel="Hospital Admin"
+      hospitalName={managedHospitalName}
+      hospitalCode={managedHospitalCode}
+      navGroups={adminNavGroups}
+      activeTab={adminTab}
+      onSelectTab={handleSelectAdminTab}
+      accent="blue"
+      theme={theme}
+      setTheme={setTheme}
+      headerActions={
+        <button
+          type="button"
+          onClick={() => dispatch(setView('patient-home'))}
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer transition"
+        >
+          <span>Public Portal</span>
+        </button>
+      }
+    >
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
+        {/* KPI Metrics Strip */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <div className="p-3.5 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-tight">Total Employees &amp; Doctors</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums">{totalEmployeesCount}</p>
+            <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1 truncate">
+              <CheckCircle2 className="w-3 h-3 shrink-0" /> <span className="truncate">Tenant Scoped</span>
             </p>
           </div>
+
+          <div className="p-3.5 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-tight">Registered Patients</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums">{totalRegisteredPatients}</p>
+            <p className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1 truncate">
+              <Users className="w-3 h-3 shrink-0" /> <span className="truncate">Active Health Portfolios</span>
+            </p>
+          </div>
+
+          <div className="p-3.5 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-tight">Bookings Handled</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tabular-nums">{appointments.length}</p>
+            <p className="text-[10px] text-teal-600 dark:text-teal-400 font-semibold flex items-center gap-1 truncate">
+              <CalendarCheck className="w-3 h-3 shrink-0" /> <span className="truncate">Clinical Appointments</span>
+            </p>
+          </div>
+
+          <div className="p-3.5 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 leading-tight">Gross Hospital Inflow</p>
+            <p className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums truncate">${combinedEarnings || 3820}</p>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold truncate">Stripe / Cash Cleared</p>
+          </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => dispatch(setView('patient-home'))}
-            className="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold text-xs transition cursor-pointer"
-          >
-            Patient View
-          </button>
-          <button
-            onClick={handleSignOut}
-            className="px-4 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 rounded-xl font-bold text-xs flex items-center gap-2 transition cursor-pointer"
-          >
-            <LogOut className="w-4 h-4" />
-            <span>Sign Out</span>
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Metrics Strip */}
-      <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">Total Employees & Doctors</p>
-          <p className="text-2xl font-black text-slate-900 dark:text-white">{totalEmployeesCount}</p>
-          <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" /> Firestore Authenticated
-          </p>
-        </div>
-
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">Registered Patients</p>
-          <p className="text-2xl font-black text-slate-900 dark:text-white">{totalRegisteredPatients}</p>
-          <p className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1">
-            <Users className="w-3 h-3" /> Active Health Portfolios
-          </p>
-        </div>
-
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">Bookings Handled</p>
-          <p className="text-2xl font-black text-slate-900 dark:text-white">{appointments.length}</p>
-          <p className="text-[10px] text-teal-600 dark:text-teal-400 font-semibold flex items-center gap-1">
-            <CalendarCheck className="w-3 h-3" /> Clinical Appointments
-          </p>
-        </div>
-
-        <div className="p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-left space-y-1 shadow-sm dark:shadow-md">
-          <p className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500 dark:text-slate-400">Gross Hospital Inflow</p>
-          <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">${combinedEarnings || 3820}</p>
-          <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold">Stripe / Cash Cleared</p>
-        </div>
-      </div>
-
-      {/* Navigation Tabs */}
-      <div className="max-w-7xl mx-auto flex flex-wrap items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <button
-          onClick={() => setAdminTab('employees')}
-          className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
-            adminTab === 'employees'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>Hospital Staff &amp; Employee Directory</span>
-        </button>
-
-        <button
-          onClick={() => setAdminTab('services')}
-          className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
-            adminTab === 'services'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
-          }`}
-        >
-          <FlaskConical className="w-4 h-4" />
-          <span>Diagnostic Procedures &amp; Services Catalog</span>
-        </button>
-
-        <button
-          onClick={() => setAdminTab('appointments')}
-          className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
-            adminTab === 'appointments'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
-          }`}
-        >
-          <CalendarCheck className="w-4 h-4" />
-          <span>Master Appointments &amp; Queue Filter</span>
-        </button>
-
-        <button
-          onClick={() => setAdminTab('hospital-contact')}
-          className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
-            adminTab === 'hospital-contact'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
-          }`}
-        >
-          <Building2 className="w-4 h-4" />
-          <span>Hospital Main Phone &amp; Email</span>
-        </button>
-
-        <button
-          onClick={() => setAdminTab('inbox')}
-          className={`px-5 py-3 rounded-2xl font-bold text-xs flex items-center gap-2 transition cursor-pointer ${
-            adminTab === 'inbox'
-              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-              : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-800 shadow-sm'
-          }`}
-        >
-          <Inbox className="w-4 h-4" />
-          <span>Messages Inbox</span>
-          {inboxMessages.filter((m) => m.status === 'Unread').length > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
-              {inboxMessages.filter((m) => m.status === 'Unread').length}
-            </span>
-          )}
-        </button>
-      </div>
 
       {/* TAB 1: HOSPITAL EMPLOYEES & DOCTOR DIRECTORY */}
       {adminTab === 'employees' && (
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 text-left">
           
           {/* Onboard Employee Form (5 Columns) */}
-          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 rounded-2xl sm:rounded-3xl space-y-5 sm:space-y-6 shadow-sm dark:shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2">
                 <Plus className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                 <h3 className="font-bold text-base text-slate-900 dark:text-white">Register / Onboard Staff &amp; Doctors</h3>
@@ -752,35 +771,30 @@ export default function AdminPanel() {
               {/* Role Selection */}
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Employee Role *</label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Employee Role"
                   value={empRole}
-                  onChange={(e) => {
-                    setEmpRole(e.target.value);
-                    if (e.target.value === 'doctor') {
+                  options={EMPLOYEE_ROLE_OPTIONS}
+                  onChange={(nextRole) => {
+                    setEmpRole(nextRole);
+                    if (nextRole === 'doctor') {
                       setEmpDepartment('Cardiology');
                       setEmpSpecialty('Cardiologist');
-                    } else if (e.target.value === 'nurse') {
+                    } else if (nextRole === 'nurse') {
                       setEmpDepartment('ICU / Ward');
                       setEmpSpecialty('Critical Care RN');
-                    } else if (e.target.value === 'receptionist') {
+                    } else if (nextRole === 'receptionist') {
                       setEmpDepartment('Front Desk Intake');
                       setEmpSpecialty('Admissions Coordinator');
-                    } else if (e.target.value === 'pharmacist') {
+                    } else if (nextRole === 'pharmacist') {
                       setEmpDepartment('Dispensary Pharmacy');
                       setEmpSpecialty('Pharmacist In-Charge');
-                    } else if (e.target.value === 'lab_technician') {
+                    } else if (nextRole === 'lab_technician') {
                       setEmpDepartment('Diagnostic Lab');
                       setEmpSpecialty('Senior Lab Technologist');
                     }
                   }}
-                  className="w-full px-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                >
-                  <option value="doctor">🩺 Medical Doctor / Physician</option>
-                  <option value="nurse">🩺 Nurse (RN / ICU)</option>
-                  <option value="receptionist">🛎️ Receptionist / Front Desk</option>
-                  <option value="pharmacist">💊 Pharmacist</option>
-                  <option value="lab_technician">🔬 Laboratory Technician</option>
-                </select>
+                />
               </div>
 
               {/* Name & Email */}
@@ -811,7 +825,7 @@ export default function AdminPanel() {
               </div>
 
               {/* Department & Specialization */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 xs:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Department</label>
                   <input
@@ -836,7 +850,7 @@ export default function AdminPanel() {
               </div>
 
               {/* Employee ID & Initial Status */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Employee ID</label>
                   <input
@@ -850,21 +864,18 @@ export default function AdminPanel() {
 
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Account Status *</label>
-                  <select
+                  <BoundedSelect
+                    ariaLabel="Account Status"
                     value={empStatus}
-                    onChange={(e) => setEmpStatus(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-                  >
-                    <option value="active">🟢 Active (Immediate Access)</option>
-                    <option value="approved">🟢 Approved</option>
-                    <option value="pending">🟡 Pending Approval</option>
-                    <option value="disabled">🔴 Disabled / Deactivated</option>
-                  </select>
+                    options={ACCOUNT_STATUS_OPTIONS}
+                    onChange={setEmpStatus}
+                    triggerClassName="py-2"
+                  />
                 </div>
               </div>
 
               {/* Temp Password & Phone */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Temporary Password</label>
                   <input
@@ -889,10 +900,10 @@ export default function AdminPanel() {
               </div>
 
               {/* Gender & Photo Controls */}
-              <div className="p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700/60 space-y-3">
-                <div className="flex items-center justify-between">
+              <div className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700/60 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase">Gender &amp; Photo Profile</span>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -924,7 +935,7 @@ export default function AdminPanel() {
                   <img
                     src={empImage || (empGender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg')}
                     alt="Preview"
-                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-600 shadow-sm"
+                    className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-600 shadow-sm shrink-0"
                   />
                   <div className="flex flex-wrap gap-2">
                     <input
@@ -988,14 +999,16 @@ export default function AdminPanel() {
           </div>
 
           {/* Staff & Doctor Directory Table (7 Columns) */}
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 rounded-2xl sm:rounded-3xl space-y-5 sm:space-y-6 shadow-sm dark:shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div>
                 <h3 className="font-bold text-base text-slate-900 dark:text-white">Staff &amp; Doctor Security Directory</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Live Firebase authorization, role verification, and access controls</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Managing <strong className="text-slate-700 dark:text-slate-200">{managedHospitalName} ({managedHospitalCode})</strong> • Role verification &amp; access controls
+                </p>
               </div>
               <span className="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 px-3 py-1 rounded-full font-bold">
-                {employees.length || doctors.length} Active Records
+                {totalEmployeesCount} Active Records
               </span>
             </div>
 
@@ -1003,10 +1016,10 @@ export default function AdminPanel() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                    <th className="py-3 px-3">Employee</th>
-                    <th className="py-3 px-3">Role / Dept</th>
-                    <th className="py-3 px-3 text-center">Status</th>
-                    <th className="py-3 px-3 text-right">Access Controls</th>
+                    <th className="py-3 px-3 whitespace-nowrap">Employee</th>
+                    <th className="py-3 px-3 whitespace-nowrap">Role / Dept</th>
+                    <th className="py-3 px-3 text-center whitespace-nowrap">Status</th>
+                    <th className="py-3 px-3 text-right whitespace-nowrap">Access Controls</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -1016,12 +1029,12 @@ export default function AdminPanel() {
                       <tr key={emp.id || emp.uid || emp.email} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
                         <td className="py-3.5 px-3 flex items-center gap-3">
                           <img
-                            src={emp.image || (emp.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg')}
+                            src={getDoctorPhoto({ ...emp, name: emp.fullName || emp.name })}
                             alt={emp.fullName || emp.name}
                             onError={(e) => {
                               e.currentTarget.src = emp.gender === 'Female' ? '/doctor_female_default.jpg' : '/doctor_male_default.jpg';
                             }}
-                            className="w-10 h-10 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                            className="w-10 h-10 rounded-xl object-cover object-top border border-slate-200 dark:border-slate-700 shrink-0"
                           />
                           <div>
                             <p className="font-bold text-slate-900 dark:text-white text-sm">{emp.fullName || emp.name}</p>
@@ -1031,54 +1044,56 @@ export default function AdminPanel() {
                         </td>
 
                         <td className="py-3.5 px-3">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 mb-1">
+                          <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 mb-1">
                             {emp.role || 'Staff'}
                           </span>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{emp.department || emp.specialization || 'Clinical Operations'}</p>
                         </td>
 
-                        <td className="py-3.5 px-3 text-center">
+                        <td className="py-3.5 px-3 text-center whitespace-nowrap">
                           {empStatusVal === 'active' || empStatusVal === 'approved' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-500/30">
+                            <span className="inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 dark:border-emerald-500/30">
                               Active Access
                             </span>
                           ) : empStatusVal === 'pending' ? (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-500/30">
+                            <span className="inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/20 dark:border-amber-500/30">
                               Pending Approval
                             </span>
                           ) : (
-                            <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-500/30">
+                            <span className="inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-500/10 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/20 dark:border-rose-500/30">
                               Deactivated
                             </span>
                           )}
                         </td>
 
-                        <td className="py-3.5 px-3 text-right space-x-1">
-                          {empStatusVal === 'pending' || empStatusVal === 'disabled' ? (
-                            <button
-                              onClick={() => handleToggleStatus(emp, 'active')}
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"
-                              title="Approve and activate access"
-                            >
-                              Approve
-                            </button>
-                          ) : (
-                            <button
-                              onClick={() => handleToggleStatus(emp, 'disabled')}
-                              className="px-2.5 py-1 bg-amber-600/80 hover:bg-amber-500 text-white rounded-lg text-[10px] font-bold transition cursor-pointer"
-                              title="Deactivate / Revoke access"
-                            >
-                              Deactivate
-                            </button>
-                          )}
+                        <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                            {empStatusVal === 'pending' || empStatusVal === 'disabled' ? (
+                              <button
+                                onClick={() => handleToggleStatus(emp, 'active')}
+                                className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold transition cursor-pointer whitespace-nowrap"
+                                title="Approve and activate access"
+                              >
+                                Approve
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => handleToggleStatus(emp, 'disabled')}
+                                className="px-2.5 py-1 bg-amber-600/80 hover:bg-amber-500 text-white rounded-lg text-[10px] font-bold transition cursor-pointer whitespace-nowrap"
+                                title="Deactivate / Revoke access"
+                              >
+                                Deactivate
+                              </button>
+                            )}
 
-                          <button
-                            onClick={() => handleDeleteEmployee(emp)}
-                            className="p-1 text-rose-500 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition cursor-pointer"
-                            title="Delete record"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                            <button
+                              onClick={() => handleDeleteEmployee(emp)}
+                              className="p-1.5 text-rose-500 hover:text-rose-600 dark:hover:text-rose-300 hover:bg-rose-500/10 rounded-lg transition cursor-pointer shrink-0 inline-flex items-center justify-center"
+                              title="Delete record"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1142,24 +1157,14 @@ export default function AdminPanel() {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Illustration Icon</label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Illustration Icon"
                   value={diagImage}
-                  onChange={(e) => setDiagImage(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:border-teal-500"
-                >
-                  <option value="/blood_pressure_3d.png">Blood Pressure Monitor (3D)</option>
-                  <option value="/weight_scale_3d.png">Weighing Scale / BMI (3D)</option>
-                  <option value="/blood_sugar_3d.png">Glucometer / Blood Sugar (3D)</option>
-                  <option value="/thermometer_3d.png">Thermometer (3D)</option>
-                  <option value="/pulse_rate_3d.png">Pulse Rate (3D)</option>
-                  <option value="/blood_vials_3d.png">Blood Count Vials (3D)</option>
-                  <option value="/cholesterol_3d.png">Lipid Cholesterol (3D)</option>
-                  <option value="/urine_test_3d.png">Urine specimen (3D)</option>
-                  <option value="/ecg_chart_3d.png">ECG Vital monitor (3D)</option>
-                  <option value="/xray_film_3d.png">Chest X-Ray film (3D)</option>
-                  <option value="/thyroid_3d.png">Thyroid Anatomy (3D)</option>
-                  <option value="/eye_chart_3d.png">Eye Exam (3D)</option>
-                </select>
+                  options={DIAGNOSTIC_IMAGE_OPTIONS}
+                  onChange={setDiagImage}
+                  accent="teal"
+                  triggerClassName="py-2 font-medium"
+                />
               </div>
 
               <div>
@@ -1209,28 +1214,26 @@ export default function AdminPanel() {
               <p className="text-xs text-slate-500 dark:text-slate-400">View real-time bookings across doctors, clinics, and diagnostic wings</p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              <select
-                value={filterCategory}
-                onChange={(e) => setFilterCategory(e.target.value)}
-                className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="All">All Categories</option>
-                <option value="Doctor">Doctor Consultations</option>
-                <option value="Diagnostics">Lab Diagnostics</option>
-              </select>
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+              <div className="w-44 max-w-full">
+                <BoundedSelect
+                  ariaLabel="Filter by Category"
+                  value={filterCategory}
+                  options={CATEGORY_FILTER_OPTIONS}
+                  onChange={setFilterCategory}
+                  triggerClassName="py-1.5 rounded-lg"
+                />
+              </div>
 
-              <select
-                value={filterStatus}
-                onChange={(e) => setFilterStatus(e.target.value)}
-                className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Pending">Pending</option>
-                <option value="Confirmed">Confirmed</option>
-                <option value="Completed">Completed</option>
-                <option value="Cancelled">Cancelled</option>
-              </select>
+              <div className="w-40 max-w-full">
+                <BoundedSelect
+                  ariaLabel="Filter by Status"
+                  value={filterStatus}
+                  options={STATUS_FILTER_OPTIONS}
+                  onChange={setFilterStatus}
+                  triggerClassName="py-1.5 rounded-lg"
+                />
+              </div>
             </div>
           </div>
 
@@ -1273,8 +1276,8 @@ export default function AdminPanel() {
       {/* TAB 4: HOSPITAL MAIN PHONE & EMAIL EDITOR */}
       {adminTab === 'hospital-contact' && (
         <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 text-left">
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl space-y-6 shadow-sm dark:shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-6 rounded-2xl sm:rounded-3xl space-y-5 sm:space-y-6 shadow-sm dark:shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                   <Building2 className="w-5 h-5" />
@@ -1573,6 +1576,50 @@ export default function AdminPanel() {
         onCapture={handleCameraCapture}
       />
 
-    </div>
+      {/* NEW SAAS MODULES IN ADMIN PANEL */}
+      {adminTab === 'patients' && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-3xl p-5 space-y-4 text-left">
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-base">Hospital Patients Directory ({uniqueHospitalPatients.length})</h3>
+            <button
+              type="button"
+              onClick={() => exportRecordsToCsv('hospital-patients.csv', [{ label: 'Patient', key: 'name' }, { label: 'Email', key: 'email' }, { label: 'Phone', key: 'phone' }, { label: 'Last Visit', key: 'lastVisit' }], uniqueHospitalPatients)}
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Export Patients
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-400">
+                <tr><th className="py-2.5 px-3">Patient</th><th className="py-2.5 px-3">Contact</th><th className="py-2.5 px-3">Last Visit</th><th className="py-2.5 px-3">Service</th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                {uniqueHospitalPatients.map((p, idx) => (
+                  <tr key={idx}>
+                    <td className="py-2.5 px-3 font-bold">{p.name}</td>
+                    <td className="py-2.5 px-3">{p.email} • {p.phone}</td>
+                    <td className="py-2.5 px-3 font-mono">{p.lastVisit}</td>
+                    <td className="py-2.5 px-3">{p.lastService}</td>
+                  </tr>
+                ))}
+                {uniqueHospitalPatients.length === 0 && (
+                  <tr><td colSpan={4} className="py-8 text-center text-slate-400">No patient visits recorded for this hospital yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {adminTab === 'beds' && <ReceptionistDashboard activeTab="beds" />}
+      {adminTab === 'pharmacy' && <PharmacyDashboard activeTab="inventory" />}
+      {adminTab === 'lab' && <LabDashboard activeTab="reports" />}
+      {['departments', 'radiology', 'billing', 'hr', 'inventory', 'audit', 'support'].includes(adminTab) && (
+        <SaaSModulesPanel mode={adminTab} hospitalId={adminHospitalId} />
+      )}
+
+      </div>
+    </DashboardShell>
   );
 }

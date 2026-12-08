@@ -24,6 +24,7 @@ import HospitalSettingsModal from './HospitalSettingsModal';
 import EditProfileModal from './EditProfileModal';
 import BrandLogo from './BrandLogo';
 import { acquireManualScrollLock } from '../utils/scrollLock';
+import { getCrossPortalBlock, getUserRoleGroup } from '../utils/portalGuard';
 import { 
   Menu, 
   X, 
@@ -48,7 +49,6 @@ import {
   ChevronRight,
   ShieldCheck,
   Check,
-  Pill,
   BedDouble,
   Receipt,
   FileText,
@@ -69,7 +69,10 @@ const HEADER_NAV_ITEMS = [
   { id: 'home', label: 'Home' },
   { id: 'doctors', label: 'Doctors' },
   { id: 'services', label: 'Services' },
-  { id: 'appointments', label: 'Appointments' }
+  { id: 'departments', label: 'Departments' },
+  { id: 'appointments', label: 'Appointments' },
+  { id: 'about', label: 'About' },
+  { id: 'contact', label: 'Contact' }
 ];
 
 export default function Navbar({ currentView, setCurrentView, theme, setTheme }) {
@@ -81,9 +84,8 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isBranchSelectorOpen, setIsBranchSelectorOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
-  const [activeInfoModal, setActiveInfoModal] = useState(null); // 'about' | 'support' | 'contact' | 'settings' | 'notifications' | null
+  const [activeInfoModal, setActiveInfoModal] = useState(null); // 'about' | 'support' | 'contact' | 'settings' | 'notifications' null
   const [mobileTab, setMobileTab] = useState(isAuthenticated ? 'my-role' : 'patients'); // 'my-role' | 'patients' | 'portals'
-  const [appointmentsTargetView, setAppointmentsTargetView] = useState(null);
   const [isProfileDropdownOpen, setIsProfileDropdownOpen] = useState(false);
   const [isPortalsOpen, setIsPortalsOpen] = useState(false);
   const [isMobilePortalsOpen, setIsMobilePortalsOpen] = useState(false);
@@ -238,11 +240,8 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     }
   }, [isMobileMenuOpen, isMobilePortalsOpen]);
 
-  const handleNavClick = (view, elementId = null, keepAppointmentsHighlight = false) => {
+  const handleNavClick = (view, elementId = null) => {
     setCurrentView(view);
-    if (!keepAppointmentsHighlight) {
-      setAppointmentsTargetView(null);
-    }
     setIsMobileMenuOpen(false);
     setIsPortalsOpen(false);
     setIsMobilePortalsOpen(false);
@@ -265,18 +264,6 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     }
   };
 
-  const handlePatientTabClick = (tabId) => {
-    dispatch(setPatientDashboardTab(tabId));
-    setIsMobileMenuOpen(false);
-    setIsPortalsOpen(false);
-    setIsProfileDropdownOpen(false);
-    try {
-      window.history.pushState(null, '', '/patient-dashboard');
-    } catch {
-      // Ignored
-    }
-  };
-
   const handleAppointmentsClick = () => {
     setIsMobileMenuOpen(false);
     setIsPortalsOpen(false);
@@ -286,23 +273,21 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
       targetView = 'login';
     } else if (normRole === 'doctor') {
       targetView = 'doctor-dashboard';
-    } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole)) {
+    } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'radiologist', 'accountant', 'hr_manager', 'hr', 'inventory_manager', 'inventory', 'staff'].includes(normRole)) {
       targetView = 'staff-dashboard';
     } else if (['admin', 'hospital_admin'].includes(normRole)) {
       targetView = 'admin-panel';
-    } else if (normRole === 'platform_super_admin') {
+    } else if (normRole === 'platform_super_admin' || normRole === 'super_admin') {
       targetView = 'super-admin-dashboard';
     } else {
       dispatch(setPatientDashboardTab('appointments'));
       targetView = 'my-appointments';
     }
-    setAppointmentsTargetView(targetView);
     handleNavClick(targetView, null, true);
   };
 
   const handleSignOut = () => {
     dispatch(logout());
-    setAppointmentsTargetView(null);
     setIsProfileDropdownOpen(false);
     setCurrentView('patient-home');
   };
@@ -311,27 +296,30 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
   const isHomeRoute = !currentView || currentView === 'patient-home' || currentView === 'patient-portal';
   const activeHeaderTab =
     currentView === 'my-appointments' ||
-    (appointmentsTargetView && currentView === appointmentsTargetView) ||
-    ((currentView === 'doctor-dashboard' ||
-      currentView === 'doctor-portal' ||
-      currentView === 'staff-dashboard' ||
-      currentView === 'staff-portal') &&
-      isAuthenticated) ||
     ((currentView === 'patient-dashboard' || currentView === 'health-record' || currentView === 'my-records') &&
       patientDashboardTab === 'appointments')
       ? 'appointments'
       : currentView === 'diagnostics'
         ? 'services'
-        : currentView === 'doctors' || currentView === 'doctor-profile'
-          ? 'doctors'
-          : isHomeRoute
-            ? 'home'
-            : null;
+        : currentView === 'departments'
+          ? 'departments'
+          : currentView === 'about'
+            ? 'about'
+            : currentView === 'contact'
+              ? 'contact'
+              : currentView === 'doctors' || currentView === 'doctor-profile'
+                ? 'doctors'
+                : isHomeRoute
+                  ? 'home'
+                  : null;
 
   const handleHeaderTabSelect = (tabId) => {
     if (tabId === 'home') handleNavClick('patient-home');
     else if (tabId === 'doctors') handleNavClick('doctors');
     else if (tabId === 'services') handleNavClick('diagnostics');
+    else if (tabId === 'departments') handleNavClick('departments');
+    else if (tabId === 'about') handleNavClick('about');
+    else if (tabId === 'contact') handleNavClick('contact');
     else if (tabId === 'appointments') handleAppointmentsClick();
   };
 
@@ -342,7 +330,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
           <div className="flex h-14 sm:h-16 items-center justify-between gap-2 xl:gap-3 min-w-0">
             
             {/* 1. Brand Logo & Hospital Selector */}
-            <div className="flex items-center gap-1.5 xs:gap-2 sm:gap-2.5 shrink-0 min-w-0">
+            <div className="flex-1 lg:flex-initial flex items-center gap-1.5 sm:gap-2.5 min-w-0">
               <div
                 onClick={() => handleNavClick('patient-home')}
                 className="cursor-pointer group shrink-0"
@@ -350,14 +338,16 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                 <BrandLogo size="md" />
               </div>
 
-              <div className="h-4 sm:h-5 w-px bg-slate-200 dark:bg-white/10 shrink-0 hidden xs:block"></div>
+              <div className="h-4 sm:h-5 w-px bg-slate-200 dark:bg-white/10 shrink-0 hidden sm:block"></div>
 
-              {/* Hospital Branch Selector */}
-              <HospitalSelector compact />
+              {/* Hospital Branch Selector (shrinks & truncates gracefully on narrow phones / Large font) */}
+              <div className="min-w-0 flex-1 lg:flex-initial flex items-center">
+                <HospitalSelector compact />
+              </div>
             </div>
 
-            {/* 2. Primary Navigation Links (4 Essential Links — Theme-Colored Underline) */}
-            <div className="hidden lg:flex items-center justify-center gap-1 xl:gap-2 shrink-0">
+            {/* 2. Primary Navigation Links (Public Website Navigation — Theme-Colored Underline) */}
+            <div className="hidden lg:flex items-center justify-center gap-0.5 xl:gap-1.5 shrink-0">
               {HEADER_NAV_ITEMS.map((navItem) => {
                 const isActive = activeHeaderTab === navItem.id;
                 return (
@@ -366,7 +356,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                     type="button"
                     onClick={() => handleHeaderTabSelect(navItem.id)}
                     style={isActive ? { color: 'var(--accent-500, #10b981)' } : undefined}
-                    className={`group relative h-10 px-2.5 xl:px-3.5 flex items-center rounded-xl text-xs uppercase tracking-wide whitespace-nowrap transition-colors duration-200 cursor-pointer ${
+                    className={`group relative h-10 px-2 xl:px-2.5 flex items-center rounded-xl text-[11px] xl:text-xs uppercase tracking-wide whitespace-nowrap transition-colors duration-200 cursor-pointer ${
                       isActive
                         ? 'font-black'
                         : 'font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
@@ -429,9 +419,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                           <Stethoscope className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
-                            <span>Doctor Portal</span>
-                            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-emerald-500" />
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between gap-1">
+                            <span className="truncate">Doctor Portal</span>
+                            {isAuthenticated && getUserRoleGroup(role) !== 'doctor' ? (
+                              <Lock className="w-3 h-3 text-amber-500 shrink-0" title="Sign out first to switch" />
+                            ) : (
+                              <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-emerald-500 shrink-0" />
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-400 truncate">Consultations, schedule & patient care</div>
                         </div>
@@ -447,9 +441,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                           <Users className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
-                            <span>Staff Portal</span>
-                            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-teal-500" />
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between gap-1">
+                            <span className="truncate">Staff Portal</span>
+                            {isAuthenticated && getUserRoleGroup(role) !== 'staff' ? (
+                              <Lock className="w-3 h-3 text-amber-500 shrink-0" title="Sign out first to switch" />
+                            ) : (
+                              <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-teal-500 shrink-0" />
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-400 truncate">Nurse, Reception, Lab & Pharmacy</div>
                         </div>
@@ -465,9 +463,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                           <Shield className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
-                            <span>Hospital Admin</span>
-                            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-blue-500" />
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between gap-1">
+                            <span className="truncate">Hospital Admin</span>
+                            {isAuthenticated && getUserRoleGroup(role) !== 'admin' ? (
+                              <Lock className="w-3 h-3 text-amber-500 shrink-0" title="Sign out first to switch" />
+                            ) : (
+                              <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-blue-500 shrink-0" />
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-400 truncate">Staff onboarding & hospital resources</div>
                         </div>
@@ -509,9 +511,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                           <KeyRound className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between">
-                            <span>SaaS Root Console</span>
-                            <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-indigo-500" />
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center justify-between gap-1">
+                            <span className="truncate">SaaS Root Console</span>
+                            {isAuthenticated && getUserRoleGroup(role) !== 'super_admin' ? (
+                              <Lock className="w-3 h-3 text-amber-500 shrink-0" title="Sign out first to switch" />
+                            ) : (
+                              <ArrowRight className="w-3 h-3 opacity-0 group-hover:opacity-100 transition text-indigo-500 shrink-0" />
+                            )}
                           </div>
                           <div className="text-[10px] text-slate-400 truncate">Platform Super Admin governance</div>
                         </div>
@@ -917,90 +923,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
           </button>
 
-          {/* 8. Departments */}
-          <button
-            type="button"
-            onClick={() => handleNavClick('doctors')}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <HeartPulse className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Departments
-              </span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
-          </button>
-
-          {/* 9. Patient Services */}
-          <button
-            type="button"
-            onClick={() => {
-              if (isAuthenticated) {
-                if (normRole === 'patient') handlePatientTabClick('overview');
-                else handleNavClick('patient-home');
-              } else {
-                handleNavClick('login');
-              }
-            }}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <Activity className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Patient Services
-              </span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
-          </button>
-
-          {/* 10. Pharmacy */}
-          <button
-            type="button"
-            onClick={() => {
-              if (isAuthenticated && normRole === 'patient') {
-                handlePatientTabClick('prescriptions');
-              } else if (['pharmacist', 'staff', 'nurse'].includes(normRole)) {
-                handleNavClick('staff-dashboard');
-              } else {
-                handleNavClick('patient-home');
-              }
-            }}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <Pill className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Pharmacy
-              </span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
-          </button>
-
-          {/* 11. Laboratory */}
-          <button
-            type="button"
-            onClick={() => {
-              if (isAuthenticated && normRole === 'patient') {
-                handlePatientTabClick('lab-reports');
-              } else if (normRole === 'lab_technician' || normRole === 'staff') {
-                handleNavClick('staff-dashboard');
-              } else {
-                handleNavClick('diagnostics');
-              }
-            }}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <FlaskConical className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Laboratory
-              </span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
-          </button>
-
-          {/* 12. Emergency Services */}
+          {/* 8. Emergency Services */}
           <a
             href="tel:108"
             className="flex items-center justify-between w-full py-3 px-5 hover:bg-rose-50 dark:hover:bg-white/5 transition text-left group"
@@ -1071,26 +994,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             </button>
           </div>
 
-          {/* 14. Light Mode / Dark Mode Toggle */}
-          <button
-            type="button"
-            onClick={() => setTheme(theme === 'dark' || theme === 'black' ? 'light' : 'dark')}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              {theme === 'dark' || theme === 'black' ? (
-                <Sun className="w-5 h-5 text-amber-500 shrink-0 group-hover:rotate-45 transition duration-300" />
-              ) : (
-                <Moon className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:-rotate-12 transition duration-300" />
-              )}
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                {theme === 'dark' || theme === 'black' ? 'Light Mode' : 'Dark Mode'}
-              </span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
-          </button>
-
-          {/* 15. Settings */}
+          {/* 10. Settings */}
           <button
             type="button"
             onClick={() => setActiveInfoModal('settings')}
@@ -1294,6 +1198,9 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
               ].map((portal) => {
                 const Icon = portal.icon;
                 const isActiveView = currentView === portal.id;
+                const isLockedByActiveSession = Boolean(
+                  getCrossPortalBlock({ isAuthenticated, role, targetView: portal.id })
+                );
                 return (
                   <button
                     key={portal.id}
@@ -1310,8 +1217,15 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                         <Icon className="w-5 h-5" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className={`font-bold text-xs sm:text-sm text-[#172033] dark:text-white leading-tight truncate transition-colors ${portal.accentText}`}>
-                          {portal.title}
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <div className={`font-bold text-xs sm:text-sm text-[#172033] dark:text-white leading-tight truncate transition-colors ${portal.accentText}`}>
+                            {portal.title}
+                          </div>
+                          {isLockedByActiveSession && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[9px] font-bold text-amber-600 dark:text-amber-300 shrink-0">
+                              Sign Out First
+                            </span>
+                          )}
                         </div>
                         <div className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
                           {portal.subtitle}
@@ -1320,7 +1234,11 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                     </div>
 
                     <div className="flex items-center justify-center w-7 h-7 rounded-full bg-slate-100/80 dark:bg-white/[0.06] text-slate-400 group-hover:translate-x-0.5 transition shrink-0">
-                      <ChevronRight className={`w-4 h-4 ${portal.accentText}`} />
+                      {isLockedByActiveSession ? (
+                        <Lock className="w-3.5 h-3.5 text-amber-500" />
+                      ) : (
+                        <ChevronRight className={`w-4 h-4 ${portal.accentText}`} />
+                      )}
                     </div>
                   </button>
                 );

@@ -15,7 +15,8 @@ import {
   QuickGuideStrip,
   CircularDiscoveryGrid,
   VisualCategoryCardsGrid,
-  QuickGuideModal
+  QuickGuideModal,
+  CategorySubOptionsModal
 } from '../components/MobileDiscoveryKit';
 import {
   Search,
@@ -58,16 +59,42 @@ export default function DoctorsPage() {
   const dispatch = useDispatch();
   const { doctors, loading, selectedHospital } = useSelector((state) => state.medicare);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSpecialty, setSelectedSpecialty] = useState('All');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('medicare_doctors_filters') || '{}');
+      return saved.searchQuery || '';
+    } catch {
+      return '';
+    }
+  });
+  const [selectedSpecialty, setSelectedSpecialty] = useState(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem('medicare_doctors_filters') || '{}');
+      return saved.selectedSpecialty || 'All';
+    } catch {
+      return 'All';
+    }
+  });
   const [activeTileId, setActiveTileId] = useState('');
   const [activeSymptomLabel, setActiveSymptomLabel] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [showAllSpecialities, setShowAllSpecialities] = useState(false);
   const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [selectedCategorySheet, setSelectedCategorySheet] = useState(null);
   const [specialtySearch, setSpecialtySearch] = useState('');
   const dropdownRef = useRef(null);
   const arrowBtnRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        'medicare_doctors_filters',
+        JSON.stringify({ searchQuery, selectedSpecialty })
+      );
+    } catch {
+      // Ignore storage quota issues
+    }
+  }, [searchQuery, selectedSpecialty]);
 
   useEffect(() => {
     dispatch(fetchDoctorsThunk(selectedHospital?._id));
@@ -98,9 +125,18 @@ export default function DoctorsPage() {
     };
   }, [isDropdownOpen]);
 
+  const activeHospitalId = selectedHospital?._id || 'hosp_default_1';
+  const branchDoctors = useMemo(
+    () =>
+      (doctors || []).filter(
+        (doc) => doc && String(doc.hospitalId || 'hosp_default_1') === String(activeHospitalId)
+      ),
+    [doctors, activeHospitalId]
+  );
+
   const availableSpecialties = useMemo(() => {
     const set = new Set(BASE_SPECIALTIES);
-    (doctors || []).forEach((doc) => {
+    branchDoctors.forEach((doc) => {
       const spec = doc?.specialty || doc?.specialization;
       if (spec) {
         if (spec.toLowerCase() === 'gynecologist') set.add('Gynecology');
@@ -109,12 +145,12 @@ export default function DoctorsPage() {
       }
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [doctors]);
+  }, [branchDoctors]);
 
   const getDoctorCountForSpecialty = (spec) => {
-    if (!doctors || doctors.length === 0) return 0;
-    if (spec === 'All') return doctors.length;
-    return doctors.filter((doc) =>
+    if (branchDoctors.length === 0) return 0;
+    if (spec === 'All') return branchDoctors.length;
+    return branchDoctors.filter((doc) =>
       matchesSpecialtyFilter(doc?.specialty || doc?.specialization, spec)
     ).length;
   };
@@ -126,7 +162,7 @@ export default function DoctorsPage() {
       count: getDoctorCountForSpecialty(item.specialty)
     }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doctors, showAllSpecialities]);
+  }, [branchDoctors, showAllSpecialities]);
 
   const filteredSpecialtiesList = useMemo(() => {
     const q = specialtySearch.trim().toLowerCase();
@@ -146,7 +182,7 @@ export default function DoctorsPage() {
   }, [trimmedQuery]);
 
   const filteredDoctors = useMemo(() => {
-    return (doctors || []).filter((doc) => {
+    return branchDoctors.filter((doc) => {
       if (!doc) return false;
       const docSpec = doc?.specialty || doc?.specialization || '';
       if (selectedSpecialty !== 'All' && !matchesSpecialtyFilter(docSpec, selectedSpecialty)) {
@@ -165,7 +201,7 @@ export default function DoctorsPage() {
         matchedSymptomSpecialty && matchesSpecialtyFilter(docSpec, matchedSymptomSpecialty);
       return textHit || symptomHit;
     });
-  }, [doctors, selectedSpecialty, trimmedQuery, matchedSymptomSpecialty]);
+  }, [branchDoctors, selectedSpecialty, trimmedQuery, matchedSymptomSpecialty]);
 
   const scrollToDoctorsResults = () => {
     setTimeout(() => {
@@ -322,7 +358,7 @@ export default function DoctorsPage() {
         {isDropdownOpen && (
           <div
             ref={dropdownRef}
-            className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-2 sm:w-80 max-w-[calc(100vw-2rem)] z-50 rounded-2xl bg-white/95 dark:bg-[#0c101d]/95 backdrop-blur-xl border border-slate-200 dark:border-white/10 shadow-2xl p-2 animate-in fade-in zoom-in-95 duration-200 text-left"
+            className="absolute left-0 right-0 sm:left-auto sm:right-0 top-full mt-2 sm:w-80 max-w-[calc(100vw-2rem)] z-50 rounded-2xl bg-white/88 dark:bg-[#0b1222]/85 backdrop-blur-2xl backdrop-saturate-150 border border-white/80 dark:border-white/15 ring-1 ring-black/5 dark:ring-white/5 shadow-[0_22px_50px_-12px_rgba(15,23,42,0.45)] p-2 animate-in fade-in zoom-in-95 duration-200 text-left"
           >
             <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-white">
@@ -452,7 +488,7 @@ export default function DoctorsPage() {
         title="Categories"
         categories={DOCTOR_CATEGORIES}
         selectedId={activeTileId}
-        onSelect={handleQuickDiscoverySelect}
+        onSelect={(cat) => setSelectedCategorySheet(cat)}
       />
 
       {/* Active Filter Status Bar */}
@@ -593,10 +629,14 @@ export default function DoctorsPage() {
             </div>
             <div className="space-y-1">
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                No exact {selectedSpecialty !== 'All' ? selectedSpecialty : ''} specialist listed
+                {branchDoctors.length === 0
+                  ? `No registered doctors in ${selectedHospital?.name || 'this hospital'} yet`
+                  : `No exact ${selectedSpecialty !== 'All' ? selectedSpecialty : ''} specialist listed`}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                No doctors in {selectedHospital?.name || 'this branch'} currently match that filter. View all available specialists or switch hospital branch.
+                {branchDoctors.length === 0
+                  ? `No doctors have been registered in ${selectedHospital?.name || 'this hospital'} yet. Onboard doctors from Hospital Admin to display them here.`
+                  : `No doctors in ${selectedHospital?.name || 'this branch'} currently match that filter. View all available specialists or switch hospital branch.`}
               </p>
             </div>
             <button
@@ -617,6 +657,17 @@ export default function DoctorsPage() {
         title="How to book an appointment"
         steps={doctorGuideSteps}
         mode="doctors"
+      />
+
+      {/* Category Sub-Options & Matching Doctors Sheet */}
+      <CategorySubOptionsModal
+        category={selectedCategorySheet}
+        onClose={() => setSelectedCategorySheet(null)}
+        doctors={branchDoctors}
+        matchesSpecialty={matchesSpecialtyFilter}
+        getDoctorPhoto={getDoctorPhoto}
+        onApplySelection={handleQuickDiscoverySelect}
+        onBookDoctor={(docId) => dispatch(viewDoctorProfile(docId))}
       />
     </section>
   );

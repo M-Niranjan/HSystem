@@ -24,6 +24,7 @@ import { setView, fetchPublicHospitalsThunk, showDuplicatePopup } from '../store
 import { addNotification } from '../utils/notifications';
 import { getLocalHospitals } from '../utils/localHospitals';
 import { buildDuplicateConflictPayload } from '../utils/duplicatePopup';
+import BoundedSelect from '../components/BoundedSelect';
 
 export default function HospitalRegistration() {
   const dispatch = useDispatch();
@@ -443,18 +444,20 @@ export default function HospitalRegistration() {
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 mb-1.5">
                       Facility Classification
                     </label>
-                    <select
-                      name="type"
+                    <BoundedSelect
+                      ariaLabel="Facility Classification"
                       value={formData.type}
-                      onChange={handleChange}
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                    >
-                      <option value="Multi-Specialty">Multi-Specialty Hospital</option>
-                      <option value="General">General Hospital</option>
-                      <option value="Super-Specialty">Super-Specialty Care</option>
-                      <option value="Clinic">Outpatient Clinic</option>
-                      <option value="Diagnostic Center">Diagnostic &amp; Pathology Lab</option>
-                    </select>
+                      options={[
+                        { value: 'Multi-Specialty', label: 'Multi-Specialty Hospital' },
+                        { value: 'General', label: 'General Hospital' },
+                        { value: 'Super-Specialty', label: 'Super-Specialty Care' },
+                        { value: 'Clinic', label: 'Outpatient Clinic' },
+                        { value: 'Diagnostic Center', label: 'Diagnostic & Pathology Lab' }
+                      ]}
+                      onChange={(nextType) => handleChange({ target: { name: 'type', value: nextType } })}
+                      accent="emerald"
+                      triggerClassName="px-4 py-2.5 text-sm font-medium"
+                    />
                   </div>
                 </div>
 

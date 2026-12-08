@@ -14,6 +14,10 @@ export const normalizeRole = (role) => {
   if (r === 'NURSE') return 'NURSE';
   if (r === 'PHARMACIST') return 'PHARMACIST';
   if (r === 'LAB_TECHNICIAN' || r === 'LAB' || r === 'LABTECH') return 'LAB_TECHNICIAN';
+  if (r === 'RADIOLOGIST' || r === 'RADIOLOGY') return 'RADIOLOGIST';
+  if (r === 'ACCOUNTANT' || r === 'FINANCE' || r === 'BILLING') return 'ACCOUNTANT';
+  if (r === 'HR_MANAGER' || r === 'HR') return 'HR_MANAGER';
+  if (r === 'INVENTORY_MANAGER' || r === 'INVENTORY') return 'INVENTORY_MANAGER';
   return r;
 };
 

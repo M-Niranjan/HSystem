@@ -15,6 +15,7 @@ import {
   Notification 
 } from '../models/HospitalEntities.js';
 import { Patient, HospitalMembership } from '../models/UnifiedPatientEntities.js';
+import { DoctorProfile } from '../models/MedicareEntities.js';
 import { unifiedSandboxDB } from './unifiedPatientController.js';
 import { hydrateSandboxStore, saveSandboxStore } from '../utils/sandboxStore.js';
 
@@ -114,8 +115,14 @@ export const sandboxDB = {
     { id: 'usr_doc6', email: 'sanjay.gupta@medicare.com', password: '', role: 'doctor', fullName: 'Dr. Sanjay Gupta', hospitalId: 'hosp_default_1', status: 'active' },
     { id: 'usr_pat1', email: 'alice@example.com', password: '', role: 'patient', fullName: 'Alice Miller', hospitalId: 'hosp_default_1', status: 'active' },
     { id: 'usr_pat_rahul', email: 'rahul.sharma@example.com', password: '', role: 'patient', fullName: 'Rahul Sharma', globalPatientId: 'MED-PAT-0001', hospitalId: 'hosp_default_1', status: 'active' },
-    { id: 'usr_doc_sunita', email: 'sunita.kulkarni@citycare.org', password: '', role: 'doctor', fullName: 'Dr. Sunita Kulkarni', hospitalId: 'hosp_cch_2', status: 'active' },
-    { id: 'usr_doc_meera', email: 'meera.nambiar@apollomulti.org', password: '', role: 'doctor', fullName: 'Dr. Meera Nambiar', hospitalId: 'hosp_amh_3', status: 'active' },
+    { id: 'usr_admin_cch', email: 'admin@citycare.org', password: '', role: 'HOSPITAL_ADMIN', fullName: 'City Care Administrator', employeeId: 'ADM-CCH1', hospitalId: 'hosp_cch_2', status: 'active' },
+    { id: 'usr_doc_sunita', email: 'sunita.kulkarni@citycare.org', password: '', role: 'doctor', fullName: 'Dr. Sunita Kulkarni', employeeId: 'CCH-101', hospitalId: 'hosp_cch_2', status: 'active' },
+    { id: 'usr_doc_arjun', email: 'arjun.menon@citycare.org', password: '', role: 'doctor', fullName: 'Dr. Arjun Menon', employeeId: 'CCH-102', hospitalId: 'hosp_cch_2', status: 'active' },
+    { id: 'usr_doc_neha', email: 'neha.kapoor@citycare.org', password: '', role: 'doctor', fullName: 'Dr. Neha Kapoor', employeeId: 'CCH-103', hospitalId: 'hosp_cch_2', status: 'active' },
+    { id: 'usr_admin_amh', email: 'admin@apollomulti.org', password: '', role: 'HOSPITAL_ADMIN', fullName: 'Apollo Administrator', employeeId: 'ADM-AMH1', hospitalId: 'hosp_amh_3', status: 'active' },
+    { id: 'usr_doc_meera', email: 'meera.nambiar@apollomulti.org', password: '', role: 'doctor', fullName: 'Dr. Meera Nambiar', employeeId: 'AMH-101', hospitalId: 'hosp_amh_3', status: 'active' },
+    { id: 'usr_doc_karthik', email: 'karthik.subramanian@apollomulti.org', password: '', role: 'doctor', fullName: 'Dr. Karthik Subramanian', employeeId: 'AMH-102', hospitalId: 'hosp_amh_3', status: 'active' },
+    { id: 'usr_doc_lakshmi', email: 'lakshmi.venkat@apollomulti.org', password: '', role: 'doctor', fullName: 'Dr. Lakshmi Venkat', employeeId: 'AMH-103', hospitalId: 'hosp_amh_3', status: 'active' },
     { id: 'usr_recep', email: 'recep@medicare.com', password: '', role: 'receptionist', fullName: 'John Receptionist', department: 'Front Desk', employeeId: 'REC-301', hospitalId: 'hosp_default_1', status: 'active' },
     { id: 'usr_pharm', email: 'pharm@medicare.com', password: '', role: 'pharmacist', fullName: 'Mary Pharmacist', department: 'Pharmacy', employeeId: 'PHM-401', hospitalId: 'hosp_default_1', status: 'active' },
     { id: 'usr_lab', email: 'lab@medicare.com', password: '', role: 'lab_technician', fullName: 'David Labtech', department: 'Diagnostic Lab', employeeId: 'LAB-501', hospitalId: 'hosp_default_1', status: 'active' },
@@ -669,6 +676,9 @@ export const deleteStaff = async (req, res) => {
       const deleted = await User.findOneAndDelete({ _id: id, hospitalId });
       if (!deleted) {
         return res.status(404).json({ message: 'Staff member not found in this hospital or unauthorized' });
+      }
+      if (deleted.email && String(deleted.role || '').toLowerCase() === 'doctor') {
+        await DoctorProfile.deleteMany({ email: deleted.email.toLowerCase(), hospitalId });
       }
       res.json({ message: 'Staff member pruned successfully from hospital directory' });
     } catch (error) {

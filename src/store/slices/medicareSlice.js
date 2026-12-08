@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import axios from 'axios';
 import { getApiUrl } from '../../utils/api';
+import { cachedGet, invalidateCache } from '../../utils/requestCache';
 import {
   DEFAULT_SEEDED_HOSPITALS,
   getOfflineActiveHospitalsPayload,
@@ -15,7 +16,7 @@ const API_URL = getApiUrl();
 
 const FALLBACK_DOCTORS = [
   {
-    _id: "doc_1", id: "doc_1",
+    _id: "doc_1", id: "doc_1", hospitalId: "hosp_default_1",
     name: "Dr. Shalini Sharma", specialty: "Cardiology", gender: "Female", rating: 4.9, reviewsCount: 124, successRate: "98%", fees: 150,
     image: "/doctor_shalini_sharma.jpg",
     email: "shalini.sharma@medicare.com",
@@ -28,7 +29,7 @@ const FALLBACK_DOCTORS = [
     ]
   },
   {
-    _id: "doc_2", id: "doc_2",
+    _id: "doc_2", id: "doc_2", hospitalId: "hosp_default_1",
     name: "Dr. Rajesh Malhotra", specialty: "Neurology", gender: "Male", rating: 4.8, reviewsCount: 98, successRate: "95%", fees: 180,
     image: "/doctor_rajesh_malhotra.jpg",
     email: "rajesh.malhotra@medicare.com",
@@ -38,7 +39,7 @@ const FALLBACK_DOCTORS = [
     reviews: [{ name: "Robert Chen", rating: 4.8, comment: "Professional and knowledgeable. treatment has made a huge difference." }]
   },
   {
-    _id: "doc_3", id: "doc_3",
+    _id: "doc_3", id: "doc_3", hospitalId: "hosp_default_1",
     name: "Dr. Ananya Sen", specialty: "Pediatrics", gender: "Female", rating: 4.9, reviewsCount: 215, successRate: "99%", fees: 120,
     image: "/doctor_ananya_sen.jpg",
     email: "ananya.sen@medicare.com",
@@ -48,7 +49,7 @@ const FALLBACK_DOCTORS = [
     reviews: [{ name: "Emily Watson", rating: 5, comment: "My kids absolutely love Dr. Ananya. Warm and patient." }]
   },
   {
-    _id: "doc_4", id: "doc_4",
+    _id: "doc_4", id: "doc_4", hospitalId: "hosp_default_1",
     name: "Dr. Amit Verma", specialty: "General Physician", gender: "Male", rating: 4.8, reviewsCount: 142, successRate: "96%", fees: 100,
     image: "/doctor_amit_verma.jpg",
     email: "amit.verma@medicare.com",
@@ -58,7 +59,7 @@ const FALLBACK_DOCTORS = [
     reviews: [{ name: "Sarah Connor", rating: 5, comment: "Very polite and explains things clearly." }]
   },
   {
-    _id: "doc_5", id: "doc_5",
+    _id: "doc_5", id: "doc_5", hospitalId: "hosp_default_1",
     name: "Dr. Divya Patel", specialty: "Gynecologist", gender: "Female", rating: 4.9, reviewsCount: 167, successRate: "97%", fees: 130,
     image: "/doctor_divya_patel.jpg",
     email: "divya.patel@medicare.com",
@@ -611,10 +612,17 @@ export const fetchPublicHospitalsThunk = createAsyncThunk(
   'medicare/fetchPublicHospitals',
   async () => {
     try {
-      const response = await axios.get(`${API_URL}/hospitals/public`);
-      const list = Array.isArray(response.data) 
-        ? response.data 
-        : (response.data?.hospitals || []);
+      const data = await cachedGet(
+        'medicare:publicHospitals',
+        async () => {
+          const response = await axios.get(`${API_URL}/hospitals/public`);
+          return response.data;
+        },
+        { ttlMs: 25000 }
+      );
+      const list = Array.isArray(data) 
+        ? data 
+        : (data?.hospitals || []);
       const normalized = mergeServerHospitalsWithLocal(
         list.map(h => ({
           ...h,
@@ -628,7 +636,7 @@ export const fetchPublicHospitalsThunk = createAsyncThunk(
       const offlinePending = getOfflineActiveHospitalsPayload()?.pendingCount || 0;
       return {
         hospitals: normalized,
-        pendingCount: Math.max(response.data?.pendingCount || 0, offlinePending)
+        pendingCount: Math.max(data?.pendingCount || 0, offlinePending)
       };
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback public hospitals list:', error.message);
@@ -765,31 +773,82 @@ export const updateHospitalProfileThunk = createAsyncThunk(
   }
 );
 
+const STAFF_SCOPED_ROLES = ['doctor', 'hospital_admin', 'admin', 'nurse', 'receptionist', 'pharmacist', 'lab_technician'];
+
+const isActiveDoctorStatus = (status) => {
+  if (!status) return true;
+  const s = String(status).toLowerCase();
+  return s === 'active' || s === 'approved';
+};
+
 export const fetchDoctorsThunk = createAsyncThunk(
   'medicare/fetchDoctors',
   async (targetHospitalId, { getState }) => {
     const state = getState();
-    const hospId = targetHospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId || 'hosp_default_1';
+    const userRole = String(state.auth?.user?.role || '').toLowerCase();
+    const userHospId = state.auth?.user?.hospitalId;
+    const isStaffUser = STAFF_SCOPED_ROLES.includes(userRole);
+    const hospId =
+      targetHospitalId ||
+      (isStaffUser ? userHospId : null) ||
+      state.medicare?.selectedHospital?._id ||
+      userHospId ||
+      'hosp_default_1';
+
     let docs;
     try {
       const url = `${API_URL}/doctors?hospitalId=${hospId}`;
-      const response = await axios.get(url, getAuthHeaders(hospId));
-      docs = Array.isArray(response.data) ? [...response.data] : [];
+      const rawData = await cachedGet(
+        `medicare:doctors:${hospId}`,
+        async () => {
+          const response = await axios.get(url, getAuthHeaders(hospId));
+          return response.data;
+        },
+        { ttlMs: 20000 }
+      );
+      const raw = Array.isArray(rawData) ? rawData : [];
+      // Strictly enforce hospitalId match on response so cross-tenant records never render
+      docs = raw.filter(
+        (d) =>
+          d &&
+          String(d.hospitalId || 'hosp_default_1') === String(hospId) &&
+          isActiveDoctorStatus(d.status)
+      );
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback local doctors list:', error.message);
       const localDocs = localStorage.getItem('sh_doctors');
       const rawDocs = localDocs ? JSON.parse(localDocs) : FALLBACK_DOCTORS;
-      docs = rawDocs.filter((d) => (d.hospitalId || 'hosp_default_1') === hospId);
+      docs = rawDocs.filter(
+        (d) =>
+          d &&
+          String(d.hospitalId || 'hosp_default_1') === String(hospId) &&
+          isActiveDoctorStatus(d.status)
+      );
     }
 
-    // Strictly merge ONLY doctors belonging to the active hospital (never cross-tenant leak)
+    // Strictly merge ONLY active registered doctors belonging to the active hospital
     try {
       const mockUsers = JSON.parse(localStorage.getItem('sh_mock_users') || '[]');
+      const statusByEmail = new Map(
+        mockUsers
+          .filter((u) => String(u.hospitalId || 'hosp_default_1') === String(hospId))
+          .map((u) => [(u.email || '').toLowerCase(), u.status])
+      );
+      // Remove any cached doctor whose local staff account for this hospital was deactivated/pending
+      docs = docs.filter((d) => {
+        const localStatus = statusByEmail.get((d.email || '').toLowerCase());
+        return isActiveDoctorStatus(localStatus) && isActiveDoctorStatus(d.status);
+      });
+
       const mockDoctors = mockUsers.filter(
-        (u) => u.role === 'doctor' && (u.hospitalId || 'hosp_default_1') === hospId
+        (u) =>
+          String(u.role || '').toLowerCase() === 'doctor' &&
+          Boolean(u.hospitalId) &&
+          String(u.hospitalId) === String(hospId) &&
+          isActiveDoctorStatus(u.status)
       );
       for (const md of mockDoctors) {
-        if (!docs.some(d => d.email?.toLowerCase() === md.email?.toLowerCase())) {
+        if (!docs.some((d) => d.email?.toLowerCase() === md.email?.toLowerCase())) {
           docs.push({
             _id: md.id || md.uid,
             id: md.id || md.uid,
@@ -823,6 +882,7 @@ export const onboardDoctorThunk = createAsyncThunk(
     const scopedPayload = { ...docData, hospitalId: hospId };
     try {
       const response = await axios.post(`${API_URL}/doctors/onboard`, scopedPayload, getAuthHeaders(hospId));
+      invalidateCache(`medicare:doctors:${hospId}`, 'medicare:adminStats');
       dispatch(fetchDoctorsThunk(hospId));
       return response.data;
     } catch (error) {
@@ -868,11 +928,15 @@ export const onboardDoctorThunk = createAsyncThunk(
 
 export const pruneDoctorThunk = createAsyncThunk(
   'medicare/pruneDoctor',
-  async (docId, { rejectWithValue, dispatch, getState }) => {
+  async (docPayload, { rejectWithValue, dispatch, getState }) => {
     const state = getState();
+    const docId = typeof docPayload === 'object' ? docPayload?.id || docPayload?._id : docPayload;
+    const docEmail = typeof docPayload === 'object' ? (docPayload?.email || '').toLowerCase().trim() : '';
     const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
-      const response = await axios.delete(`${API_URL}/doctors/${docId}`, getAuthHeaders(hospId));
+      const query = docEmail ? `?email=${encodeURIComponent(docEmail)}` : '';
+      const response = await axios.delete(`${API_URL}/doctors/${docId}${query}`, getAuthHeaders(hospId));
+      invalidateCache(`medicare:doctors:${hospId}`, 'medicare:adminStats');
       dispatch(fetchDoctorsThunk(hospId));
       return response.data;
     } catch (error) {
@@ -880,7 +944,11 @@ export const pruneDoctorThunk = createAsyncThunk(
         console.warn('Backend offline, pruning doctor in local storage...');
         const doctors = JSON.parse(localStorage.getItem('sh_doctors') || JSON.stringify(FALLBACK_DOCTORS));
         const filtered = doctors.filter(
-          (d) => !((d._id === docId || d.id === docId) && (d.hospitalId || 'hosp_default_1') === hospId)
+          (d) =>
+            !(
+              ((d._id === docId || d.id === docId) || (docEmail && (d.email || '').toLowerCase() === docEmail)) &&
+              String(d.hospitalId || 'hosp_default_1') === String(hospId)
+            )
         );
         localStorage.setItem('sh_doctors', JSON.stringify(filtered));
         dispatch(fetchDoctorsThunk(hospId));
@@ -898,6 +966,7 @@ export const updateDoctorScheduleThunk = createAsyncThunk(
     const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
       const response = await axios.put(`${API_URL}/doctors/schedule/${id}`, { availableDays, availableSlots }, getAuthHeaders(hospId));
+      invalidateCache(`medicare:doctors:${hospId}`);
       dispatch(fetchDoctorsThunk(hospId));
       return response.data;
     } catch (error) {
@@ -925,6 +994,7 @@ export const updateDoctorFeesThunk = createAsyncThunk(
     const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
       const response = await axios.put(`${API_URL}/doctors/fees/${id}`, { fees }, getAuthHeaders(hospId));
+      invalidateCache(`medicare:doctors:${hospId}`);
       dispatch(fetchDoctorsThunk(hospId));
       return response.data;
     } catch (error) {
@@ -952,8 +1022,14 @@ export const fetchServicesThunk = createAsyncThunk(
     const hospId = targetHospitalId || state.medicare?.selectedHospital?._id || state.auth?.user?.hospitalId || 'hosp_default_1';
     try {
       const url = `${API_URL}/services?hospitalId=${hospId}`;
-      const response = await axios.get(url, getAuthHeaders(hospId));
-      return response.data;
+      return await cachedGet(
+        `medicare:services:${hospId}`,
+        async () => {
+          const response = await axios.get(url, getAuthHeaders(hospId));
+          return response.data;
+        },
+        { ttlMs: 25000 }
+      );
     } catch (error) {
       console.warn('Backend server offline or unreachable. Using fallback local services list:', error.message);
       const localServices = localStorage.getItem('sh_services');
@@ -970,6 +1046,7 @@ export const onboardServiceThunk = createAsyncThunk(
     const hospId = servData.hospitalId || state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
       const response = await axios.post(`${API_URL}/services/onboard`, { ...servData, hospitalId: hospId }, getAuthHeaders(hospId));
+      invalidateCache(`medicare:services:${hospId}`, 'medicare:adminStats');
       dispatch(fetchServicesThunk(hospId));
       return response.data;
     } catch (error) {
@@ -1072,6 +1149,7 @@ export const bookMedicareAppointmentThunk = createAsyncThunk(
     const payload = { ...appData, hospitalId: hospId };
     try {
       const response = await axios.post(`${API_URL}/appointments/book`, payload, getAuthHeaders(hospId));
+      invalidateCache('medicare:adminStats', 'medicare:appointments');
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error' || error.response?.status === 404) {
@@ -1147,6 +1225,7 @@ export const updateAppointmentStatusThunk = createAsyncThunk(
     const hospId = state.auth?.user?.hospitalId || state.medicare?.selectedHospital?._id || 'hosp_default_1';
     try {
       const response = await axios.put(`${API_URL}/appointments/status/${id}`, { status }, getAuthHeaders(hospId));
+      invalidateCache('medicare:adminStats', 'medicare:appointments');
       return response.data;
     } catch (error) {
       if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
@@ -1236,6 +1315,12 @@ const medicareSlice = createSlice({
       state.duplicatePopup = null;
     },
     setSelectedHospital: (state, action) => {
+      const prevId = state.selectedHospital?._id;
+      const nextId = action.payload?._id;
+      if (prevId !== nextId) {
+        state.doctors = [];
+        state.services = [];
+      }
       state.selectedHospital = action.payload;
       if (action.payload) {
         localStorage.setItem('sh_selected_hospital', JSON.stringify(action.payload));
@@ -1315,6 +1400,7 @@ const medicareSlice = createSlice({
         state.adminStats = action.payload;
       })
       .addCase('auth/logout', (state) => {
+        state.doctors = [];
         state.appointments = [];
         state.adminStats = null;
         state.bookingSuccess = false;

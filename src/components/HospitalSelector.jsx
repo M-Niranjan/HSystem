@@ -20,9 +20,12 @@ import {
   setSelectedHospital, 
   fetchDoctorsThunk, 
   fetchServicesThunk,
-  setView 
+  setView,
+  triggerToast
 } from '../store/slices/medicareSlice';
+import { logout } from '../store/slices/authSlice';
 import { reconcilePendingNoticesWithActive } from '../utils/localHospitals';
+import { getRoleDisplayName, isSingleHospitalStaffSession } from '../utils/portalGuard';
 
 export default function HospitalSelector({ 
   compact = false,
@@ -31,21 +34,44 @@ export default function HospitalSelector({
   hideTrigger = false
 }) {
   const dispatch = useDispatch();
-  const { publicHospitals, pendingHospitalsCount, selectedHospital, loading } = useSelector(state => state.medicare);
+  const { publicHospitals, pendingHospitalsCount, selectedHospital, loading, currentView } = useSelector(state => state.medicare);
+  const { isAuthenticated, user, role } = useSelector(state => state.auth);
   const [internalOpen, setInternalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('All Campuses');
+  const [pendingSwitchHospital, setPendingSwitchHospital] = useState(null);
+
+  const isHospitalSessionLocked = isSingleHospitalStaffSession({ isAuthenticated, role, user });
+  const lockedHospitalId = isHospitalSessionLocked ? String(user.hospitalId) : null;
 
   const isControlled = externalIsOpen !== undefined;
   const isModalOpen = isControlled ? Boolean(externalIsOpen) : internalOpen;
 
   const handleClose = useCallback(() => {
+    setPendingSwitchHospital(null);
     if (isControlled) {
       if (externalOnClose) externalOnClose();
     } else {
       setInternalOpen(false);
     }
   }, [isControlled, externalOnClose]);
+
+  const hospitalList = Array.isArray(publicHospitals)
+    ? publicHospitals
+    : (publicHospitals?.hospitals || []);
+
+  // Keep selectedHospital aligned with a logged-in single-hospital Staff/Admin's assigned campus
+  useEffect(() => {
+    if (!isHospitalSessionLocked || !lockedHospitalId || hospitalList.length === 0) return;
+    if (String(selectedHospital?._id || '') !== lockedHospitalId) {
+      const assigned = hospitalList.find((h) => String(h?._id || '') === lockedHospitalId);
+      if (assigned) {
+        dispatch(setSelectedHospital(assigned));
+        dispatch(fetchDoctorsThunk(assigned._id));
+        dispatch(fetchServicesThunk(assigned._id));
+      }
+    }
+  }, [isHospitalSessionLocked, lockedHospitalId, hospitalList, selectedHospital?._id, dispatch]);
 
   const hasHospitals = Array.isArray(publicHospitals)
     ? publicHospitals.length > 0
@@ -69,10 +95,6 @@ export default function HospitalSelector({
     }
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isModalOpen, handleClose]);
-
-  const hospitalList = Array.isArray(publicHospitals) 
-    ? publicHospitals 
-    : (publicHospitals?.hospitals || []);
 
   const pendingNotices = isModalOpen ? reconcilePendingNoticesWithActive(hospitalList) : [];
   const totalPendingCount = Math.max(pendingHospitalsCount || 0, pendingNotices.length);
@@ -105,9 +127,27 @@ export default function HospitalSelector({
   });
 
   const handleSelectHospital = (hospital) => {
+    if (isHospitalSessionLocked && lockedHospitalId && String(hospital?._id || '') !== lockedHospitalId) {
+      setPendingSwitchHospital(hospital);
+      return;
+    }
     dispatch(setSelectedHospital(hospital));
     dispatch(fetchDoctorsThunk(hospital._id));
     dispatch(fetchServicesThunk(hospital._id));
+    handleClose();
+  };
+
+  const handleConfirmSignOutAndSwitch = () => {
+    if (!pendingSwitchHospital) return;
+    const target = pendingSwitchHospital;
+    dispatch(logout());
+    dispatch(setSelectedHospital(target));
+    dispatch(fetchDoctorsThunk(target._id));
+    dispatch(fetchServicesThunk(target._id));
+    if (['admin-panel', 'doctor-dashboard', 'staff-dashboard', 'super-admin-dashboard'].includes(currentView)) {
+      dispatch(setView('patient-home'));
+    }
+    dispatch(triggerToast(`Signed out and switched to ${target.name || target.hospitalName}.`, 'info'));
     handleClose();
   };
 
@@ -225,6 +265,38 @@ export default function HospitalSelector({
           className="overflow-y-auto overscroll-contain hide-scrollbar p-3.5 sm:p-4 space-y-3 flex-1"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
+          {pendingSwitchHospital && (
+            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-left space-y-2.5">
+              <div className="flex items-start gap-2.5 text-amber-800 dark:text-amber-200">
+                <ShieldCheck className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <div className="text-xs leading-relaxed">
+                  <p className="font-bold">Sign Out Required Before Switching Hospital</p>
+                  <p className="opacity-90 mt-0.5">
+                    You are signed in as <strong>{getRoleDisplayName(role)}</strong> for{' '}
+                    <strong>{selectedHospital?.name || user?.hospitalName || 'your assigned hospital'}</strong>.
+                    Sign out first before switching to{' '}
+                    <strong>{pendingSwitchHospital.name || pendingSwitchHospital.hospitalName}</strong>.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingSwitchHospital(null)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition cursor-pointer"
+                >
+                  Stay Here
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmSignOutAndSwitch}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+                >
+                  Sign Out &amp; Switch
+                </button>
+              </div>
+            </div>
+          )}
           {filteredHospitals.length === 0 ? (
             <div className="text-center py-12 px-4">
               <Activity className="w-9 h-9 text-slate-400 dark:text-slate-600 mx-auto mb-2.5 animate-pulse" />
@@ -288,7 +360,7 @@ export default function HospitalSelector({
                       </span>
                     ) : (
                       <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold text-slate-500 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 transition border border-transparent group-hover:border-emerald-500/20">
-                        Select Campus
+                        {isHospitalSessionLocked ? 'Sign Out to Switch' : 'Select Campus'}
                       </span>
                     )}
                   </div>
@@ -363,14 +435,16 @@ export default function HospitalSelector({
               setInternalOpen(true);
             }
           }}
-          className="h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 sm:px-2.5 transition text-left cursor-pointer group shrink-0 whitespace-nowrap"
+          className={`h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 sm:px-2.5 transition text-left cursor-pointer group min-w-0 max-w-full whitespace-nowrap ${
+            compact ? 'lg:shrink-0' : 'shrink-0'
+          }`}
           title={`Selected: ${selectedHospital?.name || selectedHospital?.hospitalName || 'MediCare+ Central'}`}
         >
           <div className="flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-lg bg-emerald-600 text-white font-bold group-hover:scale-105 transition shrink-0 relative">
             <Building2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-slate-900 animate-pulse" />
           </div>
-          <div className="leading-tight hidden xs:block max-w-[85px] sm:max-w-[120px] lg:max-w-[115px] xl:max-w-[145px] 2xl:max-w-[175px] truncate">
+          <div className="leading-tight hidden xs:block min-w-0 flex-1 max-w-[115px] sm:max-w-[135px] lg:max-w-[125px] xl:max-w-[155px] 2xl:max-w-[180px] truncate">
             <div className="font-bold text-[11px] text-slate-800 dark:text-slate-200 truncate">
               {selectedHospital?.name || selectedHospital?.hospitalName || 'MediCare+ Central'}
             </div>

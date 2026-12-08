@@ -7,6 +7,8 @@ import hospitalRoutes from './routes/hospitalRoutes.js';
 import medicareRoutes from './routes/medicareRoutes.js';
 import apiRoutes from './routes/apiRoutes.js';
 import unifiedPatientRoutes from './routes/unifiedPatientRoutes.js';
+import saasRoutes from './routes/saasRoutes.js';
+import { securityHeaders, createRateLimiter, sanitizeInputs } from './middleware/securityMiddleware.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import { runMultiTenantMigration } from './migrations/migrateToMultiTenant.js';
 import { seedUnifiedPatientData } from './migrations/seedUnifiedPatientData.js';
@@ -20,10 +22,40 @@ dotenv.config();
 
 const app = express();
 
-// Middlewares
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Security Middlewares, CORS & Rate Limiting
+const configuredOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+app.use(securityHeaders);
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      if (
+        configuredOrigins.includes(origin) ||
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+        /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin) ||
+        /^capacitor:\/\/localhost$/i.test(origin)
+      ) {
+        return callback(null, true);
+      }
+      return configuredOrigins.length === 0 ? callback(null, true) : callback(new Error('Origin not allowed by CORS'));
+    },
+    credentials: true
+  })
+);
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true, limit: '5mb' }));
+app.use(sanitizeInputs);
+
+const authLimiter = createRateLimiter({ windowMs: 15 * 60_000, max: 60, keyPrefix: 'auth' });
+const apiLimiter = createRateLimiter({ windowMs: 60_000, max: 350, keyPrefix: 'api' });
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/platform/auth/login', authLimiter);
+app.use('/api', apiLimiter);
 
 // Database Connection
 const dbOnline = await connectDB();
@@ -503,10 +535,22 @@ if (dbOnline) {
   }
 }
 
+// Health endpoint for load balancers & monitoring
+app.get('/api/health', (req, res) => {
+  res.json({
+    ok: true,
+    service: 'medicare-saas-api',
+    database: dbOnline ? 'connected' : 'sandbox',
+    uptimeSeconds: Math.round(process.uptime()),
+    timestamp: new Date().toISOString()
+  });
+});
+
 // REST API routes mount
 app.use('/api/platform', platformRoutes);
 app.use('/api/hospitals', hospitalRoutes);
 app.use('/api/hospital', hospitalRoutes); // Alias
+app.use('/api/saas', saasRoutes);
 app.use('/api', unifiedPatientRoutes); // Unified Patient Health Records & Consent Sharing
 app.use('/api', medicareRoutes);
 app.use('/api', apiRoutes); // Enable pharmacy, lab, beds, emergency, receptionist routes on /api

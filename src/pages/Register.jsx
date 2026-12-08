@@ -4,6 +4,7 @@ import { registerUserThunk, loginUserThunk, loginWithGoogleThunk, clearError } f
 import { setView, showDuplicatePopup } from '../store/slices/medicareSlice';
 import { buildDuplicateConflictPayload, isDuplicateErrorMessage } from '../utils/duplicatePopup';
 import { User, Mail, KeyRound, Phone, ArrowLeft, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import BoundedSelect from '../components/BoundedSelect';
 import './Login.css';
 
 export default function Register({ onSwitchToLogin }) {
@@ -168,15 +169,18 @@ export default function Register({ onSwitchToLogin }) {
 
               <div className="glass-input-wrapper">
                 <label>Gender</label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Gender"
                   value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className="glass-input cursor-pointer"
-                >
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
+                  options={[
+                    { value: 'Male', label: 'Male' },
+                    { value: 'Female', label: 'Female' },
+                    { value: 'Other', label: 'Other' }
+                  ]}
+                  onChange={setGender}
+                  accent="teal"
+                  triggerClassName="py-2.5 px-3.5 rounded-xl bg-white/75 dark:bg-slate-900/60 border-slate-200/80 dark:border-white/15"
+                />
               </div>
             </div>
           </div>

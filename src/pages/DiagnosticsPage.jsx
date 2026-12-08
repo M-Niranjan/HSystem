@@ -21,6 +21,7 @@ import {
 } from '../components/MobileDiscoveryKit';
 import StripeModal from '../components/StripeModal';
 import ClerkModal from '../components/ClerkModal';
+import BoundedSelect from '../components/BoundedSelect';
 import {
   Search,
   Activity,
@@ -274,22 +275,21 @@ export default function DiagnosticsPage() {
           <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">
             Timing Slot
           </label>
-          <div className="relative">
-            <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 pointer-events-none">
-              <Clock className="w-4 h-4" />
-            </span>
-            <select
-              value={bookingSlot}
-              onChange={(e) => setBookingSlot(e.target.value)}
-              className="w-full pl-9 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white focus:outline-none focus:border-emerald-500 transition"
-            >
-              <option value="09:00 AM">09:00 AM (Morning Draw)</option>
-              <option value="10:30 AM">10:30 AM</option>
-              <option value="12:00 PM">12:00 PM (Midday)</option>
-              <option value="02:30 PM">02:30 PM</option>
-              <option value="04:00 PM">04:00 PM (Evening Draw)</option>
-            </select>
-          </div>
+          <BoundedSelect
+            ariaLabel="Timing Slot"
+            value={bookingSlot}
+            leadingIcon={<Clock className="w-4 h-4 text-slate-400" />}
+            options={[
+              { value: '09:00 AM', label: '09:00 AM (Morning Draw)' },
+              { value: '10:30 AM', label: '10:30 AM' },
+              { value: '12:00 PM', label: '12:00 PM (Midday)' },
+              { value: '02:30 PM', label: '02:30 PM' },
+              { value: '04:00 PM', label: '04:00 PM (Evening Draw)' }
+            ]}
+            onChange={setBookingSlot}
+            accent="emerald"
+            triggerClassName="py-2.5 font-medium"
+          />
         </div>
 
         <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800">

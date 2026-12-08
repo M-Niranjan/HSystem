@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, memo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   LayoutGrid,
   Stethoscope,
@@ -20,9 +20,10 @@ const PROFILE_VIEWS = [
   'super-admin-dashboard'
 ];
 
-export default function LiquidGlassDock({ currentView, theme }) {
+function LiquidGlassDock({ currentView, theme }) {
   const dispatch = useDispatch();
   const { isAuthenticated, role } = useSelector((state) => state.auth);
+  const prefersReducedMotion = useReducedMotion();
 
   // Explicitly track active dock section ('home' | 'doctors' | 'services' | 'profile')
   const [selectedSection, setSelectedSection] = useState('home');
@@ -54,19 +55,13 @@ export default function LiquidGlassDock({ currentView, theme }) {
       dispatch(setPatientDashboardTab(patientTab));
     }
     dispatch(setView(viewId));
-    try {
-      const path = viewId === 'patient-home' ? '/' : `/${viewId}`;
-      window.history.pushState(null, '', path);
-    } catch {
-      // Ignored in sandboxed iframes
-    }
     if (scrollTargetId) {
       setTimeout(() => {
         const el = document.getElementById(scrollTargetId);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (el) el.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
       }, 120);
     } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
     }
   };
 
@@ -155,33 +150,28 @@ export default function LiquidGlassDock({ currentView, theme }) {
         className="lg:hidden fixed left-1/2 -translate-x-1/2 z-40 bottom-[max(0.75rem,env(safe-area-inset-bottom))] w-[calc(100vw-1rem)] max-w-[360px] xs:max-w-[390px] sm:max-w-[420px] select-none transition-all duration-300"
       >
         <div
-          style={{
-            boxShadow: isDark
-              ? '0 14px 36px -4px var(--accent-glow, rgba(16, 185, 129, 0.32)), 0 0 24px -4px var(--accent-tint, rgba(16, 185, 129, 0.16)), 0 18px 45px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.16)'
-              : '0 12px 32px -4px var(--accent-glow, rgba(16, 185, 129, 0.26)), 0 0 18px -4px var(--accent-tint, rgba(16, 185, 129, 0.14)), 0 14px 34px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95)'
-          }}
           className={`p-1.5 rounded-full backdrop-blur-2xl border transition-all duration-300 ${
             isDark
-              ? 'bg-[#0b101d]/82 border-emerald-400/25'
-              : 'bg-white/90 border-emerald-200/80'
+              ? 'bg-[#0b101d]/88 border-white/12'
+              : 'bg-white/92 border-slate-200/85'
           }`}
         >
           {/* Relative track enabling deterministic sliding across all 4 slots */}
           <div className="relative grid grid-cols-4 items-center">
-            {/* Raised Liquid Glass Active Pill Selector */}
+            {/* Raised Liquid Glass Active Pill Selector (Shadow strictly inside moving board) */}
             <motion.div
               aria-hidden="true"
               initial={false}
               animate={{ x: `${activeIndex * 100}%` }}
-              transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
+              transition={prefersReducedMotion ? { duration: 0.01 } : { type: 'spring', stiffness: 420, damping: 32, mass: 0.85 }}
               style={{
                 boxShadow: isDark
-                  ? '0 6px 20px -2px var(--accent-glow, rgba(16, 185, 129, 0.35)), inset 0 1px 1px rgba(255, 255, 255, 0.3)'
-                  : '0 6px 18px -2px var(--accent-glow, rgba(16, 185, 129, 0.28)), inset 0 1px 1px rgba(255, 255, 255, 1)'
+                  ? 'inset 0 0 18px var(--accent-glow, rgba(16, 185, 129, 0.4)), inset 0 1px 1px rgba(255, 255, 255, 0.28)'
+                  : 'inset 0 0 16px var(--accent-glow, rgba(16, 185, 129, 0.28)), inset 0 1px 1px rgba(255, 255, 255, 0.95)'
               }}
               className={`absolute inset-y-0 left-0 w-1/4 rounded-full pointer-events-none transition-colors duration-300 ${
                 isDark
-                  ? 'bg-gradient-to-b from-emerald-500/22 via-white/[0.12] to-white/[0.04] border border-emerald-400/35'
+                  ? 'bg-gradient-to-b from-emerald-500/22 via-white/[0.1] to-white/[0.03] border border-emerald-400/35'
                   : 'bg-gradient-to-b from-cyan-50/95 to-emerald-50/95 border border-emerald-300/80'
               }`}
             />
@@ -240,3 +230,5 @@ export default function LiquidGlassDock({ currentView, theme }) {
     </>
   );
 }
+
+export default memo(LiquidGlassDock);

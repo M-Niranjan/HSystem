@@ -10,7 +10,15 @@ import {
   updateHospitalStatus,
   getSubscriptionPlans,
   updateHospitalSubscription,
-  deleteHospital
+  deleteHospital,
+  getPlatformUsers,
+  updatePlatformUserStatus,
+  getPlatformHealth,
+  getPlatformAuditLogs,
+  getPlatformTickets,
+  updatePlatformTicket,
+  getPlatformSettings,
+  updatePlatformSettings
 } from '../controllers/platformController.js';
 
 const router = express.Router();
@@ -31,5 +39,15 @@ router.put('/hospitals/:id/status', updateHospitalStatus);
 router.get('/subscriptions', getSubscriptionPlans);
 router.put('/hospitals/:id/subscription', updateHospitalSubscription);
 router.delete('/hospitals/:id', deleteHospital);
+
+// --- SaaS Governance, Users, Health, Audit, Tickets & Settings ---
+router.get('/users', getPlatformUsers);
+router.put('/users/:id/status', updatePlatformUserStatus);
+router.get('/health', getPlatformHealth);
+router.get('/audit-logs', getPlatformAuditLogs);
+router.get('/tickets', getPlatformTickets);
+router.put('/tickets/:id', updatePlatformTicket);
+router.get('/settings', getPlatformSettings);
+router.put('/settings', updatePlatformSettings);
 
 export default router;

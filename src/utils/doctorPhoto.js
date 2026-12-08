@@ -1,14 +1,15 @@
 const FEMALE_NAME_HINTS = [
   'mrs', 'ms', 'miss', 'dr. shalini', 'dr. ananya', 'dr. divya',
+  'dr. sunita', 'dr. neha', 'dr. meera', 'dr. lakshmi',
   'priya', 'pooja', 'sneha', 'neha', 'anita', 'sunita', 'kavita',
-  'deepa', 'swati', 'sarah', 'emily', 'jessica', 'maria',
-  'elizabeth', 'rachel', 'lisa', 'laura', 'anna'
+  'deepa', 'swati', 'sarah', 'mary', 'meera', 'lakshmi', 'emily',
+  'jessica', 'maria', 'elizabeth', 'rachel', 'lisa', 'laura', 'anna'
 ];
 
-/** Resolve the best local or uploaded portrait photo for a doctor profile. */
+/** Resolve the best local or uploaded portrait photo for a doctor or staff profile. */
 export const getDoctorPhoto = (doc) => {
   if (!doc) return '/doctor_male_default.jpg';
-  const name = (doc.name || '').toLowerCase();
+  const name = (doc.name || doc.fullName || '').toLowerCase();
 
   if (
     doc.image &&

@@ -10,7 +10,9 @@ let touchStartY = 0;
 const isElementActuallyVisible = (el) => {
   if (!el || !el.isConnected) return false;
   if (el.getAttribute('aria-hidden') === 'true') return false;
-  if (el.classList.contains('pointer-events-none')) return false;
+  if (el.classList.contains('pointer-events-none') || el.classList.contains('hidden') || el.classList.contains('opacity-0')) {
+    return false;
+  }
   const style = window.getComputedStyle(el);
   if (
     style.display === 'none' ||
@@ -27,8 +29,9 @@ const isElementActuallyVisible = (el) => {
 export const getActiveOverlays = () => {
   if (typeof document === 'undefined') return [];
   const candidates = document.querySelectorAll(
-    '.fixed.inset-0, .menu-overlay.pointer-events-auto, [role="dialog"][aria-modal="true"]'
+    '.fixed.inset-0:not(.pointer-events-none):not(.hidden), .menu-overlay.pointer-events-auto, [role="dialog"][aria-modal="true"]'
   );
+  if (candidates.length === 0) return [];
   const active = [];
   candidates.forEach((el) => {
     if (isElementActuallyVisible(el)) {

@@ -22,7 +22,18 @@ export const tenantScope = async (req, res, next) => {
 
     // 2. For authenticated Hospital Staff & Admins:
     // hospitalId MUST come from verified req.user context, never trusted from frontend body or query
-    if (req.user && ['HOSPITAL_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'NURSE', 'PHARMACIST', 'LAB_TECHNICIAN'].includes(req.user.role)) {
+    if (req.user && [
+      'HOSPITAL_ADMIN',
+      'DOCTOR',
+      'RECEPTIONIST',
+      'NURSE',
+      'PHARMACIST',
+      'LAB_TECHNICIAN',
+      'RADIOLOGIST',
+      'ACCOUNTANT',
+      'HR_MANAGER',
+      'INVENTORY_MANAGER'
+    ].includes(req.user.role)) {
       if (!req.user.hospitalId) {
         return res.status(403).json({ 
           message: 'Security error: User account is not assigned to any hospital.' 

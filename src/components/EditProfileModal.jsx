@@ -20,6 +20,7 @@ import { updateAuthUser } from '../store/slices/authSlice';
 import { updateGlobalPatientProfileThunk, patchPatientOverview } from '../store/slices/dataSlice';
 import { triggerToast } from '../store/slices/medicareSlice';
 import { addNotification } from '../utils/notifications';
+import BoundedSelect from './BoundedSelect';
 
 const BLOOD_GROUPS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'];
 const GENDERS = ['Male', 'Female', 'Other'];
@@ -637,17 +638,13 @@ export default function EditProfileModal({ isOpen, onClose }) {
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5 block">
                 Gender
               </label>
-              <select
+              <BoundedSelect
+                ariaLabel="Gender"
                 value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition cursor-pointer"
-              >
-                {GENDERS.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
+                options={GENDERS.map((g) => ({ value: g, label: g }))}
+                onChange={setGender}
+                accent="emerald"
+              />
             </div>
           </div>
 
@@ -660,17 +657,13 @@ export default function EditProfileModal({ isOpen, onClose }) {
                     <HeartPulse className="w-3.5 h-3.5 text-rose-500" />
                     <span>Blood Group</span>
                   </label>
-                  <select
+                  <BoundedSelect
+                    ariaLabel="Blood Group"
                     value={bloodGroup}
-                    onChange={(e) => setBloodGroup(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/50 focus:border-emerald-500 transition cursor-pointer"
-                  >
-                    {BLOOD_GROUPS.map((bg) => (
-                      <option key={bg} value={bg}>
-                        {bg}
-                      </option>
-                    ))}
-                  </select>
+                    options={BLOOD_GROUPS.map((bg) => ({ value: bg, label: bg }))}
+                    onChange={setBloodGroup}
+                    accent="emerald"
+                  />
                 </div>
 
                 <div>

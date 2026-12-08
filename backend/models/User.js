@@ -26,6 +26,10 @@ const userSchema = new mongoose.Schema({
       'NURSE',
       'PHARMACIST',
       'LAB_TECHNICIAN',
+      'RADIOLOGIST',
+      'ACCOUNTANT',
+      'HR_MANAGER',
+      'INVENTORY_MANAGER',
       // Legacy backwards-compatible lowercase strings
       'admin',
       'staff',
@@ -34,7 +38,13 @@ const userSchema = new mongoose.Schema({
       'receptionist',
       'nurse',
       'pharmacist',
-      'lab_technician'
+      'lab_technician',
+      'radiologist',
+      'accountant',
+      'hr_manager',
+      'hr',
+      'inventory_manager',
+      'inventory'
     ],
     index: true 
   },

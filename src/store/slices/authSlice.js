@@ -65,18 +65,32 @@ const initialState = {
 
 // Known baseline hospital accounts for robust fallback / offline sandbox
 const BASELINE_USERS = [
-  { email: 'admin@medicare.com', role: 'admin', status: 'active', fullName: 'Super Administrator', department: 'Management', employeeId: 'ADM-001', hospitalId: 'hosp_default_1' },
-  { email: 'shalini.sharma@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Shalini Sharma', department: 'Cardiology', specialization: 'Cardiology', employeeId: 'DOC-101', hospitalId: 'hosp_default_1' },
-  { email: 'rajesh.malhotra@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Rajesh Malhotra', department: 'Neurology', specialization: 'Neurology', employeeId: 'DOC-102', hospitalId: 'hosp_default_1' },
-  { email: 'ananya.sen@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Ananya Sen', department: 'Pediatrics', specialization: 'Pediatrics', employeeId: 'DOC-103', hospitalId: 'hosp_default_1' },
-  { email: 'amit.verma@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Amit Verma', department: 'General Medicine', specialization: 'General Physician', employeeId: 'DOC-104', hospitalId: 'hosp_default_1' },
-  { email: 'divya.patel@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Divya Patel', department: 'Gynecology', specialization: 'Gynecologist', employeeId: 'DOC-105', hospitalId: 'hosp_default_1' },
-  { email: 'sanjay.gupta@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Sanjay Gupta', department: 'Dermatology', specialization: 'Dermatologist', employeeId: 'DOC-106', hospitalId: 'hosp_default_1' },
-  { email: 'nurse.sarah@medicare.com', role: 'nurse', status: 'active', fullName: 'Sarah Jenkins, RN', department: 'ICU Ward', employeeId: 'NUR-201', hospitalId: 'hosp_default_1' },
-  { email: 'recep@medicare.com', role: 'receptionist', status: 'active', fullName: 'John Receptionist', department: 'Front Desk', employeeId: 'REC-301', hospitalId: 'hosp_default_1' },
-  { email: 'pharm@medicare.com', role: 'pharmacist', status: 'active', fullName: 'Mary Pharmacist', department: 'Pharmacy', employeeId: 'PHM-401', hospitalId: 'hosp_default_1' },
-  { email: 'lab@medicare.com', role: 'lab_technician', status: 'active', fullName: 'David Labtech', department: 'Diagnostic Lab', employeeId: 'LAB-501', hospitalId: 'hosp_default_1' },
-  { email: 'alice@example.com', role: 'patient', status: 'active', fullName: 'Alice Miller', department: '', employeeId: 'PAT-901', hospitalId: 'hosp_default_1' }
+  { email: 'admin@medicare.com', role: 'admin', status: 'active', fullName: 'Central Hospital Administrator', department: 'Management', employeeId: 'ADM-001', hospitalId: 'hosp_default_1', hospitalName: 'MediCare+ Central Hospital', hospitalCode: 'MED-001', gender: 'Male' },
+  { email: 'shalini.sharma@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Shalini Sharma', department: 'Cardiology', specialization: 'Cardiology', employeeId: 'DOC-101', hospitalId: 'hosp_default_1', gender: 'Female', image: '/doctor_shalini_sharma.jpg' },
+  { email: 'rajesh.malhotra@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Rajesh Malhotra', department: 'Neurology', specialization: 'Neurology', employeeId: 'DOC-102', hospitalId: 'hosp_default_1', gender: 'Male', image: '/doctor_rajesh_malhotra.jpg' },
+  { email: 'ananya.sen@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Ananya Sen', department: 'Pediatrics', specialization: 'Pediatrics', employeeId: 'DOC-103', hospitalId: 'hosp_default_1', gender: 'Female', image: '/doctor_ananya_sen.jpg' },
+  { email: 'amit.verma@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Amit Verma', department: 'General Medicine', specialization: 'General Physician', employeeId: 'DOC-104', hospitalId: 'hosp_default_1', gender: 'Male', image: '/doctor_amit_verma.jpg' },
+  { email: 'divya.patel@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Divya Patel', department: 'Gynecology', specialization: 'Gynecologist', employeeId: 'DOC-105', hospitalId: 'hosp_default_1', gender: 'Female', image: '/doctor_divya_patel.jpg' },
+  { email: 'sanjay.gupta@medicare.com', role: 'doctor', status: 'active', fullName: 'Dr. Sanjay Gupta', department: 'Dermatology', specialization: 'Dermatologist', employeeId: 'DOC-106', hospitalId: 'hosp_default_1', gender: 'Male', image: '/doctor_sanjay_gupta.jpg' },
+  { email: 'nurse.sarah@medicare.com', role: 'nurse', status: 'active', fullName: 'Sarah Jenkins, RN', department: 'ICU Ward', employeeId: 'NUR-201', hospitalId: 'hosp_default_1', gender: 'Female' },
+  { email: 'recep@medicare.com', role: 'receptionist', status: 'active', fullName: 'John Receptionist', department: 'Front Desk', employeeId: 'REC-301', hospitalId: 'hosp_default_1', gender: 'Male' },
+  { email: 'pharm@medicare.com', role: 'pharmacist', status: 'active', fullName: 'Mary Pharmacist', department: 'Pharmacy', employeeId: 'PHM-401', hospitalId: 'hosp_default_1', gender: 'Female' },
+  { email: 'lab@medicare.com', role: 'lab_technician', status: 'active', fullName: 'David Labtech', department: 'Diagnostic Lab', employeeId: 'LAB-501', hospitalId: 'hosp_default_1', gender: 'Male' },
+  { email: 'radiology@medicare.com', role: 'radiologist', status: 'active', fullName: 'Dr. R. Nair (Radiology)', department: 'Radiology & Imaging', employeeId: 'RAD-601', hospitalId: 'hosp_default_1', gender: 'Male' },
+  { email: 'accounts@medicare.com', role: 'accountant', status: 'active', fullName: 'Vikram Kapoor (Finance)', department: 'Billing & Revenue', employeeId: 'FIN-701', hospitalId: 'hosp_default_1', gender: 'Male' },
+  { email: 'hr@medicare.com', role: 'hr_manager', status: 'active', fullName: 'Priya Menon (HR)', department: 'Human Resources', employeeId: 'HRM-801', hospitalId: 'hosp_default_1', gender: 'Female' },
+  { email: 'inventory@medicare.com', role: 'inventory_manager', status: 'active', fullName: 'Karan Mehta (Stores)', department: 'Supply & Equipment', employeeId: 'INV-901', hospitalId: 'hosp_default_1', gender: 'Male' },
+  { email: 'alice@example.com', role: 'patient', status: 'active', fullName: 'Alice Miller', department: '', employeeId: 'PAT-901', hospitalId: 'hosp_default_1', gender: 'Female' },
+  // City Care Hospital (hosp_cch_2)
+  { email: 'admin@citycare.org', role: 'hospital_admin', status: 'active', fullName: 'City Care Administrator', department: 'Management', employeeId: 'ADM-CCH1', hospitalId: 'hosp_cch_2', hospitalName: 'City Care Hospital', hospitalCode: 'CCH-002', gender: 'Male' },
+  { email: 'sunita.kulkarni@citycare.org', role: 'doctor', status: 'active', fullName: 'Dr. Sunita Kulkarni', department: 'Endocrinology', specialization: 'Endocrinology', employeeId: 'CCH-101', hospitalId: 'hosp_cch_2', gender: 'Female', image: '/doctor_female_default.jpg' },
+  { email: 'arjun.menon@citycare.org', role: 'doctor', status: 'active', fullName: 'Dr. Arjun Menon', department: 'Orthopedics', specialization: 'Orthopedics', employeeId: 'CCH-102', hospitalId: 'hosp_cch_2', gender: 'Male', image: '/doctor_male_default.jpg' },
+  { email: 'neha.kapoor@citycare.org', role: 'doctor', status: 'active', fullName: 'Dr. Neha Kapoor', department: 'General Medicine', specialization: 'General Physician', employeeId: 'CCH-103', hospitalId: 'hosp_cch_2', gender: 'Female', image: '/doctor_female_default.jpg' },
+  // Apollo Multispeciality Hospital (hosp_amh_3)
+  { email: 'admin@apollomulti.org', role: 'hospital_admin', status: 'active', fullName: 'Apollo Administrator', department: 'Management', employeeId: 'ADM-AMH1', hospitalId: 'hosp_amh_3', hospitalName: 'Apollo Multispeciality Hospital', hospitalCode: 'AMH-003', gender: 'Male' },
+  { email: 'meera.nambiar@apollomulti.org', role: 'doctor', status: 'active', fullName: 'Dr. Meera Nambiar', department: 'Oncology', specialization: 'Oncology', employeeId: 'AMH-101', hospitalId: 'hosp_amh_3', gender: 'Female', image: '/doctor_female_default.jpg' },
+  { email: 'karthik.subramanian@apollomulti.org', role: 'doctor', status: 'active', fullName: 'Dr. Karthik Subramanian', department: 'Gastroenterology', specialization: 'Gastroenterology', employeeId: 'AMH-102', hospitalId: 'hosp_amh_3', gender: 'Male', image: '/doctor_male_default.jpg' },
+  { email: 'lakshmi.venkat@apollomulti.org', role: 'doctor', status: 'active', fullName: 'Dr. Lakshmi Venkat', department: 'Ophthalmology', specialization: 'Ophthalmology', employeeId: 'AMH-103', hospitalId: 'hosp_amh_3', gender: 'Female', image: '/doctor_female_default.jpg' }
 ];
 
 // Helper: Ensure user record exists in Firestore users collection
@@ -331,7 +345,19 @@ export const loginUserThunk = createAsyncThunk(
 
       // 4. STRICT ROLE-BASED ACCESS CONTROL (RBAC) VERIFICATION
       const userRole = (userProfile.role || 'patient').toLowerCase();
-      const staffRoles = ['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'];
+      const staffRoles = [
+        'nurse',
+        'receptionist',
+        'pharmacist',
+        'lab_technician',
+        'radiologist',
+        'accountant',
+        'hr_manager',
+        'hr',
+        'inventory_manager',
+        'inventory',
+        'staff'
+      ];
 
       if (targetPortal === 'admin') {
         if (userRole !== 'admin' && userRole !== 'hospital_admin' && userRole !== 'platform_super_admin') {
@@ -637,18 +663,16 @@ export const fetchEmployeesThunk = createAsyncThunk(
         // Ignore storage errors
       }
 
-      // 4. Only include BASELINE_USERS when managing MediCare+ Central Hospital (hosp_default_1)
-      if (targetHospitalId === 'hosp_default_1') {
-        BASELINE_USERS.filter(u => u.role !== 'patient' && (u.hospitalId || 'hosp_default_1') === targetHospitalId).forEach(base => {
-          if (!employees.some(e => e.email.toLowerCase() === base.email.toLowerCase())) {
-            employees.push({
-              id: `usr_${base.employeeId}`,
-              uid: `usr_${base.employeeId}`,
-              ...base
-            });
-          }
-        });
-      }
+      // 4. Include hospital-matched baseline records for seeded hospitals (never cross-tenant)
+      BASELINE_USERS.filter(u => u.role !== 'patient' && (u.hospitalId || 'hosp_default_1') === targetHospitalId).forEach(base => {
+        if (!employees.some(e => e.email.toLowerCase() === base.email.toLowerCase())) {
+          employees.push({
+            id: `usr_${base.employeeId}`,
+            uid: `usr_${base.employeeId}`,
+            ...base
+          });
+        }
+      });
 
       return employees;
     } catch (err) {
@@ -892,6 +916,18 @@ export const updateEmployeeStatusThunk = createAsyncThunk(
       });
       localStorage.setItem('sh_mock_users', JSON.stringify(updated));
 
+      // Keep local doctor directory status synchronized
+      const storedDocs = localStorage.getItem('sh_doctors');
+      if (storedDocs) {
+        const parsedDocs = JSON.parse(storedDocs);
+        const syncedDocs = parsedDocs.map((d) =>
+          (cleanEmail && (d.email || '').toLowerCase() === cleanEmail) || d._id === employeeId || d.id === employeeId
+            ? { ...d, status: newStatus }
+            : d
+        );
+        localStorage.setItem('sh_doctors', JSON.stringify(syncedDocs));
+      }
+
       return { employeeId, email: cleanEmail, newStatus };
     } catch (err) {
       return rejectWithValue(err.message || 'Failed to update employee status.');
@@ -927,6 +963,20 @@ export const deleteEmployeeThunk = createAsyncThunk(
       const mockUsers = JSON.parse(localStorage.getItem('sh_mock_users') || '[]');
       const filtered = mockUsers.filter(u => u.email.toLowerCase() !== cleanEmail && u.id !== employeeId && u.uid !== employeeId);
       localStorage.setItem('sh_mock_users', JSON.stringify(filtered));
+
+      // Remove matching doctor profile from local doctor cache if deleted
+      const storedDocs = localStorage.getItem('sh_doctors');
+      if (storedDocs) {
+        const parsedDocs = JSON.parse(storedDocs);
+        const filteredDocs = parsedDocs.filter(
+          (d) => !(
+            (cleanEmail && (d.email || '').toLowerCase() === cleanEmail) ||
+            d._id === employeeId ||
+            d.id === employeeId
+          )
+        );
+        localStorage.setItem('sh_doctors', JSON.stringify(filteredDocs));
+      }
 
       return { employeeId, email: cleanEmail };
     } catch (err) {

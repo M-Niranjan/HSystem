@@ -481,22 +481,47 @@ const isDBConnected = () => mongoose.connection.readyState === 1;
 // --- DOCTORS CONTROLLERS (Multi-Tenant Scoped) ---
 
 export const getDoctors = async (req, res) => {
-  const hospitalId = req.hospitalId || req.query.hospitalId || req.headers['x-hospital-id'];
+  const hospitalId = req.query.hospitalId || req.headers['x-hospital-id'] || req.hospitalId;
 
   if (isDBConnected()) {
     try {
-      if (hospitalId && !mongoose.Types.ObjectId.isValid(hospitalId)) {
+      if (!hospitalId || !mongoose.Types.ObjectId.isValid(hospitalId)) {
         return res.json([]);
       }
-      const query = hospitalId ? { hospitalId } : {};
-      const docs = await DoctorProfile.find(query);
-      res.json(docs);
+      const docs = await DoctorProfile.find({ hospitalId });
+      // Filter out any doctors whose linked staff user account is pending/disabled/suspended
+      const docEmails = docs.map((d) => (d.email || '').toLowerCase()).filter(Boolean);
+      const staffUsers = docEmails.length
+        ? await User.find({ hospitalId, email: { $in: docEmails } }).select('email status')
+        : [];
+      const userStatusByEmail = new Map(
+        staffUsers.map((u) => [(u.email || '').toLowerCase(), (u.status || 'active').toLowerCase()])
+      );
+      const activeDocs = docs.filter((d) => {
+        const status = userStatusByEmail.get((d.email || '').toLowerCase());
+        return !status || status === 'active' || status === 'approved';
+      });
+      res.json(activeDocs);
     } catch (error) {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const targetHosp = hospitalId || 'hosp_default_1';
-    res.json(sandboxDB.doctors.filter(d => d.hospitalId === targetHosp));
+    const targetHosp = hospitalId ? String(hospitalId) : '';
+    if (!targetHosp) {
+      return res.json([]);
+    }
+    const sandboxUsers = Array.isArray(sandboxDB.users) ? sandboxDB.users : [];
+    const statusByEmail = new Map(
+      sandboxUsers
+        .filter((u) => String(u.hospitalId || 'hosp_default_1') === targetHosp)
+        .map((u) => [(u.email || '').toLowerCase(), (u.status || 'active').toLowerCase()])
+    );
+    const activeSandboxDocs = sandboxDB.doctors.filter((d) => {
+      if (String(d.hospitalId || 'hosp_default_1') !== targetHosp) return false;
+      const status = statusByEmail.get((d.email || '').toLowerCase());
+      return !status || status === 'active' || status === 'approved';
+    });
+    res.json(activeSandboxDocs);
   }
 };
 
@@ -615,11 +640,18 @@ export const onboardDoctor = async (req, res) => {
 
 export const pruneDoctor = async (req, res) => {
   const { id } = req.params;
+  const { email } = req.query || {};
   const hospitalId = req.hospitalId;
+  const cleanEmail = (email || '').toLowerCase().trim();
 
   if (isDBConnected()) {
     try {
-      const doc = await DoctorProfile.findOneAndDelete({ _id: id, hospitalId });
+      let doc = mongoose.Types.ObjectId.isValid(id)
+        ? await DoctorProfile.findOneAndDelete({ _id: id, hospitalId })
+        : null;
+      if (!doc && cleanEmail) {
+        doc = await DoctorProfile.findOneAndDelete({ email: cleanEmail, hospitalId });
+      }
       if (!doc) {
         return res.status(404).json({ message: 'Doctor not found in this hospital' });
       }
@@ -631,7 +663,11 @@ export const pruneDoctor = async (req, res) => {
       res.status(500).json({ message: error.message });
     }
   } else {
-    const index = sandboxDB.doctors.findIndex(d => (d.id === id || d._id === id) && d.hospitalId === hospitalId);
+    const index = sandboxDB.doctors.findIndex(
+      (d) =>
+        ((d.id === id || d._id === id) || (cleanEmail && (d.email || '').toLowerCase() === cleanEmail)) &&
+        String(d.hospitalId || 'hosp_default_1') === String(hospitalId)
+    );
     if (index !== -1) {
       sandboxDB.doctors.splice(index, 1);
       res.json({ message: 'Doctor pruned successfully' });

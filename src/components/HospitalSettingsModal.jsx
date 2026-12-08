@@ -13,8 +13,14 @@ import {
   Trash2,
   PhoneCall,
   Palette,
-  Check
+  Check,
+  Type
 } from 'lucide-react';
+import {
+  FONT_SIZE_PRESETS,
+  getSavedFontSizePreset,
+  applyFontSizePreset
+} from '../utils/fontScale';
 import { setView, setPatientDashboardTab, triggerToast } from '../store/slices/medicareSlice';
 import {
   isBiometricsEnabled,
@@ -150,6 +156,8 @@ export default function HospitalSettingsModal({
     }
   });
 
+  const [fontSizeId, setFontSizeId] = useState(() => getSavedFontSizePreset());
+
   const activePalette = ACCENT_PALETTES.find((p) => p.id === accentId) || ACCENT_PALETTES[0];
 
   useEffect(() => {
@@ -256,6 +264,12 @@ export default function HospitalSettingsModal({
     dispatch(triggerToast(`Theme color switched to ${label} across MediCare+.`, 'success'));
   };
 
+  const handleSelectFontSize = (presetId) => {
+    const applied = applyFontSizePreset(presetId);
+    setFontSizeId(applied.id);
+    dispatch(triggerToast(`Display font size set to ${applied.label} (${applied.subtitle}).`, 'success'));
+  };
+
   const handleManageConsents = () => {
     onClose();
     if (isAuthenticated && normRole === 'patient') {
@@ -281,6 +295,8 @@ export default function HospitalSettingsModal({
     setClinicalAlerts(true);
     setStrictConsent(true);
     setAccentId('emerald');
+    applyFontSizePreset('default');
+    setFontSizeId('default');
     dispatch(triggerToast('Hospital preference cache reset to defaults.', 'success'));
   };
 
@@ -410,6 +426,64 @@ export default function HospitalSettingsModal({
                   );
                 })}
               </div>
+            </div>
+          </div>
+
+          {/* 2b. Display Font Size (Teal / Neutral Adaptive Scaling) */}
+          <div className="p-3.5 rounded-2xl border border-teal-200/80 dark:border-teal-500/20 bg-teal-50/40 dark:bg-teal-500/[0.05] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-teal-400 to-emerald-600 text-white flex items-center justify-center shadow-md shadow-teal-500/20 shrink-0">
+                  <Type className="w-4.5 h-4.5" />
+                </div>
+                <div className="min-w-0 text-left">
+                  <p className="font-bold text-[#172033] dark:text-white leading-tight truncate">
+                    Display Font Size
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    Adjust text &amp; layout comfort across screens
+                  </p>
+                </div>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/85 dark:bg-white/[0.08] border border-teal-200/80 dark:border-white/15 text-[#172033] dark:text-slate-100 shrink-0">
+                {(FONT_SIZE_PRESETS.find((p) => p.id === fontSizeId) || FONT_SIZE_PRESETS[1]).label}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+              {FONT_SIZE_PRESETS.map((preset) => {
+                const selected = preset.id === fontSizeId;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleSelectFontSize(preset.id)}
+                    style={
+                      selected
+                        ? {
+                            backgroundImage: activePalette.gradient,
+                            boxShadow: activePalette.glow
+                          }
+                        : undefined
+                    }
+                    className={`py-2 px-1.5 rounded-xl border text-center transition cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                      selected
+                        ? 'text-white border-transparent'
+                        : 'bg-white/85 dark:bg-white/[0.05] border-slate-200/80 dark:border-white/10 text-[#172033] dark:text-slate-200 hover:border-teal-400/60'
+                    }`}
+                  >
+                    <span
+                      style={{ fontSize: `${preset.previewPx}px` }}
+                      className="font-extrabold leading-none"
+                    >
+                      Aa
+                    </span>
+                    <span className="text-[10px] font-bold leading-tight mt-0.5">
+                      {preset.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 

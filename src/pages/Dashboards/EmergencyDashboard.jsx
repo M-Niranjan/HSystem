@@ -9,6 +9,7 @@ import {
 } from '../../store/slices/dataSlice';
 import { triggerToast } from '../../store/slices/medicareSlice';
 import MetricCard from '../../components/MetricCard';
+import BoundedSelect from '../../components/BoundedSelect';
 import { ShieldAlert, Activity, Truck, UserPlus, BedDouble } from 'lucide-react';
 
 export default function EmergencyDashboard({ activeTab }) {
@@ -79,7 +80,7 @@ export default function EmergencyDashboard({ activeTab }) {
     <div className="space-y-8 text-left" data-active-tab={activeTab || 'triage'}>
       
       {/* Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         <MetricCard
           title="Active Trauma Cases"
           value={totalCases}
@@ -113,7 +114,7 @@ export default function EmergencyDashboard({ activeTab }) {
           
           {/* Trauma queue */}
           <div className="space-y-4">
-            <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap justify-between items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
               <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">Active Emergency Cases Log</h3>
               <button
                 onClick={() => setShowAddForm(!showAddForm)}
@@ -140,7 +141,7 @@ export default function EmergencyDashboard({ activeTab }) {
                         }`}>{c.severity}</span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-4 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-4 text-xs text-slate-500 dark:text-slate-400">
                         <p>Bed Allocation: <strong className="text-slate-800 dark:text-slate-200">{c.bedAllocated || 'Awaiting bed...'}</strong></p>
                         <p>Ambulance Dispatch: <strong className="text-slate-800 dark:text-slate-200">{c.ambulanceAssigned || 'None'}</strong></p>
                       </div>
@@ -243,18 +244,21 @@ export default function EmergencyDashboard({ activeTab }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Severity *</label>
-                  <select
+                  <BoundedSelect
+                    ariaLabel="Severity"
                     value={severity}
-                    onChange={(e) => setSeverity(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
-                  >
-                    <option value="Critical">Critical (ICU)</option>
-                    <option value="Moderate">Moderate (ER)</option>
-                    <option value="Minor">Minor (Observation)</option>
-                  </select>
+                    options={[
+                      { value: 'Critical', label: 'Critical (ICU)', dot: 'bg-rose-500' },
+                      { value: 'Moderate', label: 'Moderate (ER)', dot: 'bg-amber-400' },
+                      { value: 'Minor', label: 'Minor (Observation)', dot: 'bg-emerald-500' }
+                    ]}
+                    onChange={setSeverity}
+                    accent="rose"
+                    triggerClassName="py-2"
+                  />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Trauma Bed Bed</label>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Trauma Bed</label>
                   <input
                     type="text"
                     required
@@ -268,20 +272,21 @@ export default function EmergencyDashboard({ activeTab }) {
 
               <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Ambulance Vehicle</label>
-                <select
+                <BoundedSelect
+                  ariaLabel="Ambulance Vehicle"
                   value={ambulanceAssigned}
-                  onChange={(e) => setAmbulanceAssigned(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-900 dark:text-white"
-                >
-                  {availableAmbs.map(a => (
-                    <option key={a._id || a.id} value={`${a.vehicleNumber} (${a.driverName})`}>
-                      {a.vehicleNumber} ({a.driverName})
-                    </option>
-                  ))}
-                  {availableAmbs.length === 0 && (
-                    <option value="">No vehicles available</option>
-                  )}
-                </select>
+                  options={
+                    availableAmbs.length > 0
+                      ? availableAmbs.map((a) => ({
+                          value: `${a.vehicleNumber} (${a.driverName})`,
+                          label: `${a.vehicleNumber} (${a.driverName})`
+                        }))
+                      : [{ value: '', label: 'No vehicles available', disabled: true }]
+                  }
+                  onChange={setAmbulanceAssigned}
+                  accent="rose"
+                  triggerClassName="py-2"
+                />
               </div>
 
               <button

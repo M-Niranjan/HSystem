@@ -110,7 +110,7 @@ export default function PharmacyDashboard({ activeTab }) {
     <div className="space-y-8 text-left">
       
       {/* Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5">
         <MetricCard
           title="Total Medicines Catalog"
           value={totalMedsCount}
@@ -123,12 +123,14 @@ export default function PharmacyDashboard({ activeTab }) {
           icon={AlertTriangle}
           color={lowStockMeds.length > 0 ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-slate-50 text-slate-400'}
         />
-        <MetricCard
-          title="Critical Alerts"
-          value={lowStockMeds.length > 0 ? 'Action Required' : 'All Wards Stocked'}
-          icon={BadgeAlert}
-          color={lowStockMeds.length > 0 ? 'bg-amber-50 text-amber-600 border-amber-100' : 'bg-slate-50 text-slate-400'}
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <MetricCard
+            title="Critical Alerts"
+            value={lowStockMeds.length > 0 ? 'Action Required' : 'All Wards Stocked'}
+            icon={BadgeAlert}
+            color={lowStockMeds.length > 0 ? 'bg-amber-50 text-amber-600 border-amber-100' : 'bg-slate-50 text-slate-400'}
+          />
+        </div>
       </div>
 
       {/* Main Stock Table & Stock Add Form split */}
@@ -136,7 +138,7 @@ export default function PharmacyDashboard({ activeTab }) {
         
         {/* Medicine stock grid */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex flex-wrap justify-between items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
               <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">Pharmacy Inventory Directory</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">Track and adjust stock levels. Low stock items are flagged.</p>

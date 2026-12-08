@@ -18,6 +18,8 @@ import {
   Prescription
 } from '../models/HospitalEntities.js';
 import { HospitalMembership } from '../models/UnifiedPatientEntities.js';
+import { AuditLog, SupportTicket } from '../models/SaaSEntities.js';
+import { ensureSandboxSaaS, recordAudit } from './saasController.js';
 import { sandboxDB } from './apiController.js';
 import { saveSandboxStore } from '../utils/sandboxStore.js';
 
@@ -619,4 +621,168 @@ export const deleteHospital = async (req, res) => {
     console.error('Delete Hospital Error:', error);
     return res.status(500).json({ message: 'Failed to remove hospital' });
   }
+};
+
+// 9. Platform-Wide Users Governance
+export const getPlatformUsers = async (req, res) => {
+  try {
+    const { role = 'ALL', status = 'ALL', search = '', page = 1, limit = 25 } = req.query;
+    const cleanSearch = String(search || '').toLowerCase().trim();
+
+    if (mongoose.connection.readyState === 1) {
+      const query = { role: { $ne: 'PLATFORM_SUPER_ADMIN' } };
+      if (role !== 'ALL') query.role = new RegExp(`^${role}$`, 'i');
+      if (status !== 'ALL') query.status = status.toLowerCase();
+      if (cleanSearch) {
+        query.$or = [
+          { fullName: { $regex: cleanSearch, $options: 'i' } },
+          { email: { $regex: cleanSearch, $options: 'i' } },
+          { employeeId: { $regex: cleanSearch, $options: 'i' } }
+        ];
+      }
+      const skip = (Number(page) - 1) * Number(limit);
+      const [users, total] = await Promise.all([
+        User.find(query).select('-password').sort({ createdAt: -1 }).skip(skip).limit(Number(limit)),
+        User.countDocuments(query)
+      ]);
+      return res.json({ users, total, page: Number(page), pages: Math.ceil(total / Number(limit)) });
+    }
+
+    const users = (sandboxDB.users || [])
+      .filter((u) => {
+        if (String(u.role).toUpperCase() === 'PLATFORM_SUPER_ADMIN') return false;
+        if (role !== 'ALL' && String(u.role || '').toLowerCase() !== String(role).toLowerCase()) return false;
+        if (status !== 'ALL' && String(u.status || 'active').toLowerCase() !== String(status).toLowerCase()) return false;
+        if (cleanSearch) {
+          return (
+            (u.fullName || '').toLowerCase().includes(cleanSearch) ||
+            (u.email || '').toLowerCase().includes(cleanSearch) ||
+            (u.employeeId || '').toLowerCase().includes(cleanSearch)
+          );
+        }
+        return true;
+      })
+      .map(({ password, ...rest }) => rest);
+
+    return res.json({ users, total: users.length, page: 1, pages: 1 });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || 'Failed to load platform users' });
+  }
+};
+
+export const updatePlatformUserStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    if (!['active', 'approved', 'pending', 'disabled', 'suspended'].includes(String(status || '').toLowerCase())) {
+      return res.status(400).json({ message: 'Invalid target user status.' });
+    }
+    const cleanStatus = String(status).toLowerCase();
+
+    if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(id)) {
+      const user = await User.findByIdAndUpdate(id, { status: cleanStatus }, { new: true }).select('-password');
+      if (!user) return res.status(404).json({ message: 'User account not found.' });
+      await recordAudit({ hospitalId: user.hospitalId || 'PLATFORM', user: req.user, action: `User Status -> ${cleanStatus}`, module: 'Platform Users', target: user.email, severity: 'warning' });
+      return res.json({ user });
+    }
+
+    const user = (sandboxDB.users || []).find((u) => u.id === id || u._id === id);
+    if (!user) return res.status(404).json({ message: 'User account not found.' });
+    user.status = cleanStatus;
+    saveSandboxStore(sandboxDB);
+    await recordAudit({ hospitalId: user.hospitalId || 'PLATFORM', user: req.user, action: `User Status -> ${cleanStatus}`, module: 'Platform Users', target: user.email, severity: 'warning' });
+    return res.json({ user });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || 'Failed to update user status' });
+  }
+};
+
+// 10. System Health & Infrastructure Telemetry
+export const getPlatformHealth = async (req, res) => {
+  ensureSandboxSaaS();
+  const mem = process.memoryUsage();
+  const dbOnline = mongoose.connection.readyState === 1;
+  return res.json({
+    ok: true,
+    service: 'MediCare+ Multi-Tenant SaaS API',
+    uptimeSeconds: Math.round(process.uptime()),
+    database: {
+      connected: dbOnline,
+      mode: dbOnline ? 'MongoDB Primary' : 'Persistent File Sandbox (sandbox-store.json)'
+    },
+    memory: {
+      rssMB: Math.round(mem.rss / (1024 * 1024)),
+      heapUsedMB: Math.round(mem.heapUsed / (1024 * 1024))
+    },
+    counts: {
+      hospitals: dbOnline ? await Hospital.countDocuments({}) : sandboxDB.hospitals.length,
+      users: dbOnline ? await User.countDocuments({}) : sandboxDB.users.length,
+      openTickets: dbOnline ? await SupportTicket.countDocuments({ status: { $in: ['Open', 'In Progress'] } }) : sandboxDB.supportTickets.filter((t) => ['Open', 'In Progress'].includes(t.status)).length
+    },
+    timestamp: new Date().toISOString()
+  });
+};
+
+// 11. Platform Global Audit Logs
+export const getPlatformAuditLogs = async (req, res) => {
+  ensureSandboxSaaS();
+  if (mongoose.connection.readyState === 1) {
+    const logs = await AuditLog.find({}).sort({ createdAt: -1 }).limit(120);
+    return res.json(logs);
+  }
+  return res.json(sandboxDB.auditLogs.slice(0, 120));
+};
+
+// 12. Support Tickets Governance
+export const getPlatformTickets = async (req, res) => {
+  ensureSandboxSaaS();
+  if (mongoose.connection.readyState === 1) {
+    const tickets = await SupportTicket.find({}).sort({ createdAt: -1 });
+    return res.json(tickets);
+  }
+  return res.json(sandboxDB.supportTickets);
+};
+
+export const updatePlatformTicket = async (req, res) => {
+  const { id } = req.params;
+  const { status, resolutionNote } = req.body;
+  ensureSandboxSaaS();
+
+  if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(id)) {
+    const ticket = await SupportTicket.findByIdAndUpdate(
+      id,
+      { ...(status ? { status } : {}), ...(resolutionNote !== undefined ? { resolutionNote } : {}) },
+      { new: true }
+    );
+    if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+    await recordAudit({ hospitalId: ticket.hospitalId, user: req.user, action: `Ticket ${ticket.status}`, module: 'Support', target: ticket.subject });
+    return res.json(ticket);
+  }
+
+  const ticket = sandboxDB.supportTickets.find((t) => t._id === id || t.id === id);
+  if (!ticket) return res.status(404).json({ message: 'Ticket not found.' });
+  if (status) ticket.status = status;
+  if (resolutionNote !== undefined) ticket.resolutionNote = resolutionNote;
+  saveSandboxStore(sandboxDB);
+  await recordAudit({ hospitalId: ticket.hospitalId, user: req.user, action: `Ticket ${ticket.status}`, module: 'Support', target: ticket.subject });
+  return res.json(ticket);
+};
+
+// 13. Platform Settings Governance
+export const getPlatformSettings = async (req, res) => {
+  ensureSandboxSaaS();
+  return res.json(sandboxDB.platformSettings);
+};
+
+export const updatePlatformSettings = async (req, res) => {
+  ensureSandboxSaaS();
+  const allowed = ['platformName', 'maintenanceMode', 'allowPublicHospitalRegistration', 'enforceStrictTenantLock', 'sessionTimeoutMinutes', 'defaultPlan', 'supportEmail'];
+  for (const key of allowed) {
+    if (req.body[key] !== undefined) {
+      sandboxDB.platformSettings[key] = req.body[key];
+    }
+  }
+  saveSandboxStore(sandboxDB);
+  await recordAudit({ hospitalId: 'PLATFORM', user: req.user, action: 'Platform Settings Updated', module: 'Platform Settings', target: sandboxDB.platformSettings.platformName });
+  return res.json(sandboxDB.platformSettings);
 };

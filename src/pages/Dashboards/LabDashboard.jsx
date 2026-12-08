@@ -42,7 +42,7 @@ export default function LabDashboard({ activeTab }) {
     <div className="space-y-8 text-left">
       
       {/* Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-5">
         <MetricCard
           title="Awaiting Lab Analysis"
           value={pendingReports.length}
@@ -55,12 +55,14 @@ export default function LabDashboard({ activeTab }) {
           icon={ClipboardCheck}
           color="bg-emerald-50 text-emerald-700 border-emerald-100"
         />
-        <MetricCard
-          title="Total Requisitions"
-          value={labReports.length}
-          icon={FlaskConical}
-          color="bg-blue-50 text-blue-600 border-blue-100"
-        />
+        <div className="col-span-2 sm:col-span-1">
+          <MetricCard
+            title="Total Requisitions"
+            value={labReports.length}
+            icon={FlaskConical}
+            color="bg-blue-50 text-blue-600 border-blue-100"
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">

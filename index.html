@@ -27,6 +27,21 @@
           if (meta) {
             meta.setAttribute('content', theme === 'dark' ? '#070b14' : '#ffffff');
           }
+          // Lock baseline 1rem === 16px across Android devices, then apply user's saved Font Size preference
+          root.style.fontSize = '16px';
+          var computedRootSize = parseFloat(window.getComputedStyle(root).fontSize);
+          var osScale =
+            Number.isFinite(computedRootSize) && computedRootSize > 8 && computedRootSize < 40
+              ? computedRootSize / 16
+              : 1;
+          window.__medicareOsTextScale = osScale;
+          var fontMap = { small: 14, default: 16, medium: 17, large: 18.5 };
+          var savedFontKey = localStorage.getItem('medicare_font_size') || 'default';
+          if (!fontMap[savedFontKey]) savedFontKey = 'default';
+          var targetFontPx = fontMap[savedFontKey];
+          var compensated = Math.max(9, Math.min(26, targetFontPx / (osScale || 1)));
+          root.style.fontSize = compensated.toFixed(3) + 'px';
+          root.setAttribute('data-font-size', savedFontKey);
         } catch (e) {}
       })();
     </script>

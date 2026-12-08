@@ -36,6 +36,14 @@
   --breakpoint-xs: 380px;
 }
 
+html {
+  font-size: 16px;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 :root {
   /* Centralized Apple Font System Variables */
   --font-primary: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", "Avenir Next", "Avenir", "Helvetica Neue", Helvetica, "Segoe UI", Roboto, "Plus Jakarta Sans", sans-serif;
@@ -101,6 +109,10 @@
 
 body {
   font-family: var(--font-primary);
+  font-size: 1rem;
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   background-color: var(--bg-primary);
   color: var(--text-primary);
   min-height: 100vh;
@@ -236,18 +248,146 @@ body.black-theme select optgroup {
 
 /* Custom styles for animations & marquee scroll */
 @keyframes marquee {
-  0% { transform: translateX(0%); }
-  100% { transform: translateX(-50%); }
+  0% { transform: translate3d(0%, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
 }
 
 .animate-marquee {
   display: flex;
   width: max-content;
+  will-change: transform;
   animation: marquee 30s linear infinite;
 }
 
 .animate-marquee:hover {
   animation-play-state: paused;
+}
+
+/* =============================================================================
+   FLUID ELASTIC MOTION ENGINE & ACCESSIBILITY (Apple-style spring ergonomics)
+   ============================================================================= */
+@keyframes medicare-enter {
+  from {
+    opacity: var(--enter-opacity, 1);
+    transform: translate3d(var(--enter-x, 0px), var(--enter-y, 0px), 0)
+      scale(var(--enter-scale, 1))
+      rotate(var(--enter-rotate, 0deg));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes medicare-page-stage {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes medicare-tab-stage {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes medicare-drawer-right {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes medicare-drawer-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Drop-in compatibility for animate-in / fade-in / zoom-in-95 / slide-in / spin-in */
+.animate-in {
+  animation: medicare-enter var(--enter-duration, 220ms) var(--enter-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  will-change: transform, opacity;
+}
+.fade-in {
+  --enter-opacity: 0;
+}
+.zoom-in-95 {
+  --enter-scale: 0.95;
+  --enter-ease: cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+.slide-in-from-top-2 {
+  --enter-y: -8px;
+}
+.slide-in-from-bottom-2 {
+  --enter-y: 8px;
+}
+.slide-in-from-right {
+  animation: medicare-drawer-right 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.slide-in-from-left {
+  animation: medicare-drawer-left 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.spin-in-180 {
+  --enter-rotate: -180deg;
+  --enter-scale: 0.85;
+  --enter-ease: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.animate-in.duration-150 { --enter-duration: 160ms; }
+.animate-in.duration-200 { --enter-duration: 220ms; }
+.animate-in.duration-300 { --enter-duration: 300ms; }
+
+/* View & Dashboard Tab Stage Entrances (GPU-only, zero layout shift) */
+.page-stage-enter {
+  animation: medicare-page-stage 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tab-stage-enter {
+  animation: medicare-tab-stage 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Immediate Tactile Feedback & Fluid Button Physics */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled):not(.no-press-scale),
+[role="button"]:not([aria-disabled="true"]):not(.no-press-scale) {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-duration: 180ms;
+}
+
+button:not(:disabled):not(.no-press-scale):active,
+[role="button"]:not([aria-disabled="true"]):not(.no-press-scale):active {
+  transform: scale(0.975);
+}
+
+/* Smooth momentum touch scrolling for horizontal tab strips & scrollable containers */
+.overflow-x-auto,
+.overflow-y-auto {
+  -webkit-overflow-scrolling: touch;
 }
 
 /* Universal Cross-Browser Hide Scrollbar Utility */
@@ -807,4 +947,30 @@ html.modal-scroll-locked .fixed.inset-0:not(.pointer-events-none),
 html.modal-scroll-locked [role="dialog"][aria-modal="true"] {
   overscroll-behavior: contain;
   touch-action: pan-y;
+}
+
+/* Respect Reduced Motion Accessibility Preferences Globally */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-marquee {
+    animation: none !important;
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:not([aria-disabled="true"]):active {
+    transform: none !important;
+  }
 }
