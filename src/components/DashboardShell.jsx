@@ -14,10 +14,11 @@ import {
   Building2,
   ShieldCheck,
   CheckCheck,
-  Type
+  Type,
+  Home
 } from 'lucide-react';
 import { logout } from '../store/slices/authSlice';
-import { triggerToast } from '../store/slices/medicareSlice';
+import { triggerToast, setView } from '../store/slices/medicareSlice';
 import { getApiUrl } from '../utils/api';
 import { cachedGet, invalidateCache } from '../utils/requestCache';
 import { getNotifications as getLocalNotifications, markAllNotificationsRead as markAllLocalRead } from '../utils/notifications';
@@ -178,25 +179,35 @@ function DashboardShell({
     dispatch(triggerToast(`Signed out of ${workspaceTitle}.`, 'info'));
   };
 
+  const handleGoHome = () => {
+    setMobileOpen(false);
+    dispatch(setView('patient-home'));
+  };
+
   const renderSidebarContent = (isMobileDrawer = false) => (
     <div className="flex flex-col h-full justify-between select-none">
       <div className="flex flex-col flex-1 min-h-0">
         {/* Brand Header */}
         <div className="h-16 px-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between gap-2 shrink-0">
           {(!sidebarCollapsed || isMobileDrawer) && (
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className={`w-9 h-9 rounded-xl ${accentBadge} flex items-center justify-center font-black text-sm shadow-md shrink-0`}>
+            <button
+              type="button"
+              onClick={handleGoHome}
+              title="Return to MediCare+ Home Page"
+              className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+            >
+              <div className={`w-9 h-9 rounded-xl ${accentBadge} flex items-center justify-center font-black text-sm shadow-md shrink-0 group-hover:scale-105 transition-transform`}>
                 M+
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-black font-heading text-slate-900 dark:text-white truncate">
+                <p className="text-sm font-black font-heading text-slate-900 dark:text-white truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                   MediCare+ SaaS
                 </p>
                 <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
                   {roleLabel}
                 </p>
               </div>
-            </div>
+            </button>
           )}
 
           {isMobileDrawer ? (
@@ -290,8 +301,18 @@ function DashboardShell({
         </nav>
       </div>
 
-      {/* Sign Out Footer */}
-      <div className="p-3 border-t border-slate-200/80 dark:border-white/10 shrink-0">
+      {/* Navigation Footer: Back to Home + Sign Out */}
+      <div className="p-3 border-t border-slate-200/80 dark:border-white/10 shrink-0 space-y-2">
+        <button
+          type="button"
+          onClick={handleGoHome}
+          title="Back to Home Page"
+          className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/10 border border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-bold transition cursor-pointer"
+        >
+          <Home className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          {(!sidebarCollapsed || isMobileDrawer) && <span>Home Page</span>}
+        </button>
+
         <button
           type="button"
           onClick={handleSignOut}
@@ -333,8 +354,8 @@ function DashboardShell({
       {/* Workspace Column */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Sticky Top Workspace Header (Breadcrumbs + Tools + Notifications — NO Public Nav) */}
-        <header className="sticky top-0 z-30 h-16 px-3 sm:px-6 border-b border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-[#070b14]/90 backdrop-blur-xl flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="sticky top-0 z-30 h-16 px-2.5 sm:px-6 border-b border-slate-200/80 dark:border-white/10 bg-white/90 dark:bg-[#070b14]/90 backdrop-blur-xl flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -345,7 +366,7 @@ function DashboardShell({
             </button>
 
             {/* Breadcrumbs */}
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs min-w-0">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs sm:text-sm min-w-0">
               <span className="hidden sm:inline font-bold text-slate-400 dark:text-slate-500 truncate">
                 {workspaceTitle}
               </span>
@@ -357,8 +378,18 @@ function DashboardShell({
           </div>
 
           {/* Right Workspace Actions */}
-          <div ref={toolsRef} className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div ref={toolsRef} className="flex items-center gap-1 sm:gap-2 shrink-0">
             {headerActions}
+
+            <button
+              type="button"
+              onClick={handleGoHome}
+              title="Back to Home Page"
+              aria-label="Back to Home Page"
+              className="p-2 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer transition shrink-0"
+            >
+              <Home className="w-4 h-4" />
+            </button>
 
             <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
               <ShieldCheck className="w-3.5 h-3.5" />

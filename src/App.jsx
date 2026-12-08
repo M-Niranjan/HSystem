@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { Provider, useDispatch, useSelector } from 'react-redux';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import store from './store/store';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -37,14 +38,70 @@ const StaffPortal = lazy(() => import('./pages/StaffPortal'));
 const AdminPanel = lazy(() => import('./pages/AdminPanel'));
 const SuperAdminDashboard = lazy(() => import('./pages/SuperAdmin/SuperAdminDashboard'));
 
+const VIEW_ORDER = [
+  'patient-home',
+  'patient-portal',
+  'doctors',
+  'doctor-profile',
+  'diagnostics',
+  'departments',
+  'about',
+  'contact',
+  'hospital-registration',
+  'register-hospital',
+  'patient-dashboard',
+  'health-record',
+  'my-records',
+  'my-appointments',
+  'login',
+  'register',
+  'doctor-dashboard',
+  'staff-dashboard',
+  'admin-panel',
+  'super-admin-dashboard'
+];
+
+const pageStageVariants = {
+  initial: (dir) => ({
+    opacity: 0,
+    x: dir * 24,
+    y: 8,
+    scale: 0.986
+  }),
+  animate: {
+    opacity: 1,
+    x: 0,
+    y: 0,
+    scale: 1,
+    transition: {
+      type: 'spring',
+      stiffness: 320,
+      damping: 24,
+      mass: 0.78
+    }
+  },
+  exit: (dir) => ({
+    opacity: 0,
+    x: dir * -16,
+    y: -4,
+    scale: 0.992,
+    transition: {
+      duration: 0.14,
+      ease: [0.4, 0, 1, 1]
+    }
+  })
+};
+
 function AppContent() {
   const dispatch = useDispatch();
   const { currentView, toast, patientDashboardTab } = useSelector(state => state.medicare);
   const { isAuthenticated, role, user } = useSelector(state => state.auth);
 
   const [routeTab, setRouteTab] = useState(() => parseLocationToRoute(window.location.pathname, window.location.search).tab || '');
+  const [navDirection, setNavDirection] = useState(1);
   const prevViewRef = useRef(currentView);
   const isPoppingRef = useRef(false);
+  const shouldScrollTopRef = useRef(false);
 
   // Synchronize browser URL <-> view on mount AND support Back / Forward buttons (popstate)
   useEffect(() => {
@@ -64,17 +121,25 @@ function AppContent() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [dispatch]);
 
-  // Keep browser URL synced whenever currentView changes (supports refresh persistence & single-click Back)
+  // Keep browser URL synced & compute elastic slide direction whenever currentView changes
   useEffect(() => {
-    const viewChanged = prevViewRef.current !== currentView;
+    const prevView = prevViewRef.current;
+    const viewChanged = prevView !== currentView;
     prevViewRef.current = currentView;
 
-    if (viewChanged && !isPoppingRef.current) {
-      if (routeTab) {
-        setRouteTab('');
+    if (viewChanged) {
+      const prevIdx = VIEW_ORDER.indexOf(prevView || 'patient-home');
+      const nextIdx = VIEW_ORDER.indexOf(currentView || 'patient-home');
+      if (prevIdx !== -1 && nextIdx !== -1 && prevIdx !== nextIdx) {
+        setNavDirection(nextIdx >= prevIdx ? 1 : -1);
+      } else {
+        setNavDirection(isPoppingRef.current ? -1 : 1);
       }
-      if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+      if (!isPoppingRef.current) {
+        if (routeTab) {
+          setRouteTab('');
+        }
+        shouldScrollTopRef.current = true;
       }
     }
 
@@ -186,9 +251,13 @@ function AppContent() {
   useEffect(() => {
     const warmChunks = () => {
       import('./pages/DoctorsPage').catch(() => {});
+      import('./pages/DoctorProfile').catch(() => {});
       import('./pages/DiagnosticsPage').catch(() => {});
+      import('./pages/PublicPages').catch(() => {});
+      import('./pages/HospitalRegistration').catch(() => {});
       import('./pages/UnifiedPatientDashboard').catch(() => {});
       import('./pages/Login').catch(() => {});
+      import('./pages/Register').catch(() => {});
     };
     if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
       const id = window.requestIdleCallback(warmChunks, { timeout: 2000 });
@@ -536,25 +605,44 @@ function AppContent() {
 
       {/* Main Content Area */}
       <main
-        className={`flex-1 min-h-0 flex flex-col ${
+        className={`flex-1 min-h-0 flex flex-col overflow-x-clip ${
           isAuthScreen
             ? 'overflow-hidden'
             : `justify-between ${currentView === 'doctor-dashboard' ? 'lg:overflow-hidden' : ''} ${showLiquidDock ? 'pb-24 lg:pb-0' : ''}`
         }`}
       >
-        <div
-          key={currentView || 'patient-home'}
-          className={
-            isAuthScreen
-              ? 'flex-1 min-h-0 flex flex-col overflow-hidden page-stage-enter'
-              : 'flex-grow page-stage-enter'
-          }
+        <AnimatePresence
+          mode="wait"
+          custom={navDirection}
+          initial={false}
+          onExitComplete={() => {
+            if (shouldScrollTopRef.current && typeof window !== 'undefined') {
+              shouldScrollTopRef.current = false;
+              window.scrollTo({ top: 0, behavior: 'auto' });
+            }
+          }}
         >
-          {renderActiveView()}
-        </div>
-
-        {/* Footer strictly on the Home Page only */}
-        {isHomePage && <Footer theme={theme} setTheme={setTheme} />}
+          <motion.div
+            key={currentView || 'patient-home'}
+            custom={navDirection}
+            variants={pageStageVariants}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            style={{ transformOrigin: '50% 25%' }}
+            className={
+              isAuthScreen
+                ? 'flex-1 min-h-0 flex flex-col overflow-hidden'
+                : 'flex-grow flex flex-col justify-between'
+            }
+          >
+            <div className={isAuthScreen ? 'flex-1 min-h-0 flex flex-col overflow-hidden' : 'flex-grow'}>
+              {renderActiveView()}
+            </div>
+            {/* Footer strictly on the Home Page only */}
+            {isHomePage && <Footer theme={theme} setTheme={setTheme} />}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Premium Liquid Glass Floating Bottom Navigation Dock */}
@@ -592,9 +680,11 @@ function AppContent() {
 export default function App() {
   return (
     <Provider store={store}>
-      <AppErrorBoundary onReset={() => window.location.assign('/')}>
-        <AppContent />
-      </AppErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <AppErrorBoundary onReset={() => window.location.assign('/')}>
+          <AppContent />
+        </AppErrorBoundary>
+      </MotionConfig>
     </Provider>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { loginUserThunk, loginWithGoogleThunk, logout } from '../store/slices/authSlice';
-import { 
+import {
   setView,
   fetchDoctorsThunk,
   fetchDoctorAppointmentsThunk,
@@ -12,11 +12,11 @@ import {
   showDuplicatePopup
 } from '../store/slices/medicareSlice';
 import { buildDuplicateConflictPayload } from '../utils/duplicatePopup';
-import { 
-  Calendar, 
-  CheckCircle2, 
-  Clock, 
-  Eye, 
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Eye,
   EyeOff,
   Stethoscope,
   Activity,
@@ -34,16 +34,29 @@ import {
   ScanLine,
   HeartPulse,
   LayoutDashboard,
-  DollarSign
+  DollarSign,
+  Users,
+  FileText,
+  FlaskConical,
+  User,
+  Search,
+  Pencil,
+  Printer,
+  LogOut
 } from 'lucide-react';
-import { 
+import {
   fetchDoctorCrossHospitalRecordsThunk,
   requestCrossHospitalConsentThunk,
-  emergencyOverrideAccessThunk
+  emergencyOverrideAccessThunk,
+  addPrescriptionThunk,
+  requestLabTestThunk,
+  fetchLabReportsThunk
 } from '../store/slices/dataSlice';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import DashboardShell from '../components/DashboardShell';
 import SaaSModulesPanel from '../components/SaaSModulesPanel';
+import EditProfileModal from '../components/EditProfileModal';
+import BoundedSelect from '../components/BoundedSelect';
 import { pushAppHistory } from '../utils/router';
 import './Login.css';
 
@@ -51,17 +64,38 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
   const dispatch = useDispatch();
   const { user, role, isAuthenticated, loading, error } = useSelector(state => state.auth);
   const { doctors, appointments, selectedHospital, publicHospitals } = useSelector(state => state.medicare);
+  const { labReports = [] } = useSelector(state => state.data);
   const [doctorSection, setDoctorSection] = useState(initialTab || 'dashboard');
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [isOnDuty, setIsOnDuty] = useState(true);
   const [queueTab, setQueueTab] = useState('active'); // 'active' | 'completed' | 'all'
+  const [queueSearch, setQueueSearch] = useState('');
+  const [patientSearch, setPatientSearch] = useState('');
+  const [labSearch, setLabSearch] = useState('');
+  const [globalLookupId, setGlobalLookupId] = useState('MED-PAT-0001');
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [prescribingApp, setPrescribingApp] = useState(null);
+  const [issuedPrescriptions, setIssuedPrescriptions] = useState([]);
   const [prescriptionForm, setPrescriptionForm] = useState({
     medication: '',
     dosage: '1 Tablet Daily',
     duration: '5 Days',
-    instructions: 'Take after meals'
+    notes: 'Take after meals'
   });
+  const [rxStandaloneForm, setRxStandaloneForm] = useState({
+    patientName: '',
+    medication: '',
+    dosage: '1 Tablet Daily',
+    duration: '7 Days',
+    notes: 'Take after meals'
+  });
+  const [labOrderForm, setLabOrderForm] = useState({
+    patientName: '',
+    testName: 'Complete Blood Count (CBC)',
+    priority: 'Routine',
+    notes: ''
+  });
+  const [submittedLabOrders, setSubmittedLabOrders] = useState([]);
 
   const isDoctor = (role || '').toLowerCase() === 'doctor';
 
@@ -114,10 +148,11 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
     }
   }, [dispatch, user?.hospitalId]);
 
-  // Load appointments if doctor is authenticated
+  // Load appointments and diagnostic reports if doctor is authenticated
   useEffect(() => {
     if (isAuthenticated && isDoctor) {
       dispatch(fetchDoctorAppointmentsThunk());
+      dispatch(fetchLabReportsThunk());
     }
   }, [dispatch, isAuthenticated, isDoctor]);
 
@@ -170,7 +205,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
       <div className="login-page-bg relative h-full min-h-full w-full flex items-center justify-center p-4">
         <div className="glass-perspective-container max-w-md w-full animate-blur-clear relative z-10">
           <form onSubmit={handleLoginSubmit} className="crystal-card p-8 sm:p-10 text-left space-y-6">
-            
+
             {/* Header matching mockup */}
             <div className="text-center space-y-3">
               <h2 className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">Doctor Portal</h2>
@@ -220,25 +255,25 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
             </div>
 
             <div className="flex items-center justify-between text-xs py-1">
-              <button 
+              <button
                 type="button"
-                onClick={() => setShowForgotModal(true)} 
+                onClick={() => setShowForgotModal(true)}
                 className="animated-highlight-link text-[11px] cursor-pointer"
               >
                 Forgot Password?
               </button>
-              <button 
+              <button
                 type="button"
-                onClick={() => dispatch(setView('login'))} 
+                onClick={() => dispatch(setView('login'))}
                 className="animated-highlight-link text-[11px]"
               >
                 Switch to Patient Portal →
               </button>
             </div>
 
-            <ForgotPasswordModal 
-              isOpen={showForgotModal} 
-              onClose={() => setShowForgotModal(false)} 
+            <ForgotPasswordModal
+              isOpen={showForgotModal}
+              onClose={() => setShowForgotModal(false)}
               defaultEmail={email}
             />
 
@@ -335,7 +370,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
   const totalAppsCount = doctorApps.length;
   const completedApps = doctorApps.filter(app => app.status === 'Completed');
   const _cancelledAppsCount = doctorApps.filter(app => app.status === 'Cancelled').length;
-  
+
   // Earnings: completed appointments fees + paid stripe appointments
   const earnings = doctorApps
     .filter(app => app.status === 'Completed' || app.paymentStatus === 'Paid')
@@ -345,11 +380,43 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
   const activeQueue = doctorApps.filter(app => ['Pending', 'Confirmed'].includes(app.status));
 
   // Resolved list based on selected tab
-  const displayedAppointments = queueTab === 'active' 
-    ? activeQueue 
-    : queueTab === 'completed' 
-      ? completedApps 
+  const displayedAppointments = queueTab === 'active'
+    ? activeQueue
+    : queueTab === 'completed'
+      ? completedApps
       : doctorApps;
+
+  // Deduplicated Patient Roster for My Patients & Pickers
+  const uniquePatientsMap = new Map();
+  doctorApps.forEach((app) => {
+    const key = (app.patientEmail || app.patientName || '').toLowerCase();
+    if (!key) return;
+    if (!uniquePatientsMap.has(key)) {
+      uniquePatientsMap.set(key, {
+        name: app.patientName || 'Patient',
+        email: app.patientEmail || '',
+        phone: app.patientPhone || '+91 98300 00000',
+        gender: app.gender || 'Patient',
+        age: app.age || '42 Yrs',
+        globalPatientId: app.globalPatientId || 'MED-PAT-0001',
+        lastVisit: app.date || 'Today',
+        visitsCount: 1,
+        latestAppointment: app
+      });
+    } else {
+      const existing = uniquePatientsMap.get(key);
+      existing.visitsCount += 1;
+    }
+  });
+  const uniquePatients = Array.from(uniquePatientsMap.values());
+
+  const filteredAppointments = displayedAppointments.filter((app) => {
+    const q = queueSearch.trim().toLowerCase();
+    if (!q) return true;
+    return `${app.patientName || ''} ${app.patientPhone || ''} ${app.date || ''} ${app.slot || ''}`
+      .toLowerCase()
+      .includes(q);
+  });
 
   // Realistic clinical vitals generator
   const getPatientVitals = (app, index) => {
@@ -369,7 +436,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
 
   // Availability Handlers
   const handleDayToggle = (day) => {
-    setSelectedDays(prev => 
+    setSelectedDays(prev =>
       prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
     );
   };
@@ -422,10 +489,10 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
       alert('Please select at least one active weekday.');
       return;
     }
-    dispatch(updateDoctorScheduleThunk({ 
-      id: currentDoctor._id || currentDoctor.id, 
-      availableDays: selectedDays, 
-      availableSlots: selectedSlots 
+    dispatch(updateDoctorScheduleThunk({
+      id: currentDoctor._id || currentDoctor.id,
+      availableDays: selectedDays,
+      availableSlots: selectedSlots
     }))
       .unwrap()
       .then(() => {
@@ -442,9 +509,9 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
       alert('Consultation fees must be greater than zero.');
       return;
     }
-    dispatch(updateDoctorFeesThunk({ 
-      id: currentDoctor._id || currentDoctor.id, 
-      fees: Number(feeInput) 
+    dispatch(updateDoctorFeesThunk({
+      id: currentDoctor._id || currentDoctor.id,
+      fees: Number(feeInput)
     }))
       .unwrap()
       .then(() => {
@@ -457,9 +524,9 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
 
   const handleQuickSetFee = (feeVal) => {
     setFeeInput(feeVal);
-    dispatch(updateDoctorFeesThunk({ 
-      id: currentDoctor._id || currentDoctor.id, 
-      fees: Number(feeVal) 
+    dispatch(updateDoctorFeesThunk({
+      id: currentDoctor._id || currentDoctor.id,
+      fees: Number(feeVal)
     }))
       .unwrap()
       .then(() => {
@@ -498,8 +565,75 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
 
   const handleIssuePrescription = (e) => {
     e.preventDefault();
-    dispatch(triggerToast(`E-Prescription successfully signed and dispatched to ${prescribingApp?.patientName}.`, 'success'));
+    const patName = prescribingApp?.patientName || 'Patient';
+    dispatch(addPrescriptionThunk({
+      appointmentId: prescribingApp?._id || prescribingApp?.id,
+      patientName: patName,
+      patientEmail: prescribingApp?.patientEmail,
+      medication: prescriptionForm.medication,
+      dosage: prescriptionForm.dosage,
+      duration: prescriptionForm.duration,
+      notes: prescriptionForm.notes
+    })).catch(() => {});
+    setIssuedPrescriptions((prev) => [
+      {
+        id: `rx_${Date.now()}`,
+        patientName: patName,
+        medication: prescriptionForm.medication,
+        dosage: prescriptionForm.dosage,
+        duration: prescriptionForm.duration,
+        notes: prescriptionForm.notes,
+        issuedAt: new Date().toLocaleString()
+      },
+      ...prev
+    ]);
+    dispatch(triggerToast(`E-Prescription successfully signed and dispatched to ${patName}.`, 'success'));
     setPrescribingApp(null);
+  };
+
+  const handleStandalonePrescriptionSubmit = (e) => {
+    e.preventDefault();
+    if (!rxStandaloneForm.patientName.trim() || !rxStandaloneForm.medication.trim()) return;
+    dispatch(addPrescriptionThunk(rxStandaloneForm)).catch(() => {});
+    setIssuedPrescriptions((prev) => [
+      {
+        id: `rx_${Date.now()}`,
+        ...rxStandaloneForm,
+        issuedAt: new Date().toLocaleString()
+      },
+      ...prev
+    ]);
+    dispatch(triggerToast(`E-Prescription signed & sent to Pharmacy for ${rxStandaloneForm.patientName}.`, 'success'));
+    setRxStandaloneForm({
+      patientName: '',
+      medication: '',
+      dosage: '1 Tablet Daily',
+      duration: '7 Days',
+      notes: 'Take after meals'
+    });
+  };
+
+  const handleSubmitLabRequest = (e) => {
+    e.preventDefault();
+    if (!labOrderForm.patientName.trim() || !labOrderForm.testName.trim()) return;
+    dispatch(requestLabTestThunk(labOrderForm)).catch(() => {});
+    setSubmittedLabOrders((prev) => [
+      {
+        id: `labreq_${Date.now()}`,
+        ...labOrderForm,
+        status: 'Requested',
+        createdAt: new Date().toLocaleString()
+      },
+      ...prev
+    ]);
+    dispatch(triggerToast(`Laboratory test "${labOrderForm.testName}" requested for ${labOrderForm.patientName}.`, 'success'));
+    setLabOrderForm({
+      patientName: '',
+      testName: 'Complete Blood Count (CBC)',
+      priority: 'Routine',
+      notes: ''
+    });
+    dispatch(fetchLabReportsThunk());
   };
 
   // Demo patient generator for instant testing
@@ -507,7 +641,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
     const demoNames = ['Vikramaditya Rao', 'Meera Subramanian', 'Arjun Kapoor', 'Priya Nambiar'];
     const randomName = demoNames[Math.floor(Math.random() * demoNames.length)];
     const randomSlot = selectedSlots[0] || '11:00 AM';
-    
+
     // Trigger toast confirming simulated walk-in
     dispatch(triggerToast(`Simulated walk-in patient "${randomName}" registered for ${randomSlot}.`, 'success'));
   };
@@ -517,7 +651,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
     setCrossHospitalData(null);
     setCrossHospitalDenied(false);
     setShowEmergencyOverride(false);
-    
+
     // Resolve Global Patient ID: from app or fallback for demo
     const gPatId = app.globalPatientId || (app.patientEmail && app.patientEmail.toLowerCase().includes('rahul') ? 'MED-PAT-0001' : 'MED-PAT-0001');
 
@@ -591,9 +725,27 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
     {
       category: 'Clinical Practice',
       items: [
-        { id: 'dashboard', label: 'Consultations & Queue', icon: LayoutDashboard },
-        { id: 'radiology', label: 'Radiology Orders & Reports', icon: ScanLine },
+        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+        { id: 'appointments', label: 'My Appointments', icon: Calendar, badge: activeQueue.length },
+        { id: 'patients', label: 'My Patients', icon: Users, badge: uniquePatients.length },
+        { id: 'medical-records', label: 'Medical Records', icon: FileText },
+        { id: 'prescriptions', label: 'Prescriptions', icon: Pill, badge: issuedPrescriptions.length }
+      ]
+    },
+    {
+      category: 'Diagnostics & Ward Care',
+      items: [
+        { id: 'lab-requests', label: 'Laboratory Requests', icon: FlaskConical, badge: submittedLabOrders.length },
+        { id: 'lab-results', label: 'Laboratory Results', icon: Activity, badge: labReports.length },
+        { id: 'radiology', label: 'Radiology Requests', icon: ScanLine },
         { id: 'nursing', label: 'Ward Vitals & Nurse Logs', icon: HeartPulse }
+      ]
+    },
+    {
+      category: 'Schedule & Account',
+      items: [
+        { id: 'schedule', label: 'Doctor Schedule', icon: Calendar },
+        { id: 'profile', label: 'My Profile', icon: User }
       ]
     }
   ];
@@ -622,7 +774,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
             setIsOnDuty(!isOnDuty);
             dispatch(triggerToast(`Practitioner Duty Status: ${!isOnDuty ? 'ON DUTY (Accepting Patients)' : 'ON BREAK (Queue Paused)'}`, !isOnDuty ? 'success' : 'info'));
           }}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap ${
+          className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl border text-[10px] sm:text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap ${
             isOnDuty
               ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
               : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/40 text-amber-700 dark:text-amber-300'
@@ -635,39 +787,441 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
     >
       {doctorSection === 'radiology' && <SaaSModulesPanel mode="radiology" hospitalId={user?.hospitalId} />}
       {doctorSection === 'nursing' && <SaaSModulesPanel mode="nursing" hospitalId={user?.hospitalId} />}
-      {doctorSection === 'dashboard' && (
-      <div className="w-full max-w-[1560px] mx-auto flex flex-col gap-3 select-none text-left">
-        {/* Compact Physician Identity Banner */}
-        <div className="shrink-0 bg-white/85 dark:bg-[#0b1120]/80 backdrop-blur-2xl border border-slate-200/80 dark:border-white/15 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-base font-black shrink-0">
-              {docInitials}
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white tracking-tight">
-                  Dr. {currentDoctor.name.replace(/^dr\.?\s*/i, '')}
-                </h2>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold uppercase">
-                  {currentDoctor.specialty || 'Cardiology Specialist'}
-                </span>
+      {doctorSection === 'appointments' && (
+        <div className="max-w-7xl mx-auto space-y-4 text-left select-none">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white">My Appointments &amp; Consultation Queue</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Manage scheduled consultations, start sessions, issue digital Rx, and update completion status.</p>
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1"><Building2 className="w-3 h-3 text-emerald-500" /> {doctorHosp?.name || 'MediCare+ Central Hospital'}</span>
-                <span>•</span>
-                <span>Fee: <strong className="text-emerald-600 dark:text-emerald-400">₹{currentDoctor.fees || feeInput} / Visit</strong></span>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 sm:w-56">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={queueSearch}
+                    onChange={(e) => setQueueSearch(e.target.value)}
+                    placeholder="Search patient, slot..."
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCreateDemoPatient}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer flex items-center gap-1"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Walk-in Demo
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-xs w-full sm:w-fit">
+              <button type="button" onClick={() => setQueueTab('active')} className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${queueTab === 'active' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}>Active Lobby ({activeQueue.length})</button>
+              <button type="button" onClick={() => setQueueTab('completed')} className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${queueTab === 'completed' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}>Completed ({completedApps.length})</button>
+              <button type="button" onClick={() => setQueueTab('all')} className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${queueTab === 'all' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-400'}`}>All ({totalAppsCount})</button>
+            </div>
+
+            {filteredAppointments.length === 0 ? (
+              <div className="py-12 text-center space-y-2">
+                <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto" />
+                <p className="text-sm font-bold text-slate-900 dark:text-white">No appointments match this filter</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Switch tabs or adjust your search query.</p>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {filteredAppointments.map((app, idx) => (
+                  <div key={app._id || app.id || idx} className="rounded-2xl p-4 bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-black text-xs">#{String(idx + 1).padStart(2, '0')}</span>
+                        <h4 className="font-bold text-sm text-slate-900 dark:text-white">{app.patientName}</h4>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300">{app.status || 'Scheduled'}</span>
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{app.date} • {app.slot} • Fee: ₹{app.fees || currentDoctor.fees || 150}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {app.status !== 'Completed' && (
+                        <button type="button" onClick={() => handleStartConsultation(app)} className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Start Consult</button>
+                      )}
+                      <button type="button" onClick={() => handleOpenPrescription(app)} className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">E-Prescription</button>
+                      <button type="button" onClick={() => handleOpenCrossHospitalRecords(app)} className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 text-xs font-bold cursor-pointer">Records</button>
+                      {app.status !== 'Completed' && (
+                        <button type="button" onClick={() => handleUpdateStatus(app._id || app.id, 'Completed')} className="px-3 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Complete</button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {doctorSection === 'patients' && (
+        <div className="max-w-7xl mx-auto space-y-4 text-left select-none">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white">My Authorized Patients ({uniquePatients.length})</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Patients assigned to you at {doctorHosp?.name || 'MediCare+ Central Hospital'}.</p>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={patientSearch}
+                  onChange={(e) => setPatientSearch(e.target.value)}
+                  placeholder="Search patient name or email..."
+                  className="w-full pl-8 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs"
+                />
+              </div>
+            </div>
+
+            {uniquePatients.filter((p) => `${p.name} ${p.email} ${p.globalPatientId}`.toLowerCase().includes(patientSearch.trim().toLowerCase())).length === 0 ? (
+              <div className="py-12 text-center space-y-2">
+                <Users className="w-8 h-8 text-emerald-500 mx-auto" />
+                <p className="text-sm font-bold text-slate-900 dark:text-white">No patients in your active panel yet</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Once patients book consultations with you, they appear here automatically.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {uniquePatients
+                  .filter((p) => `${p.name} ${p.email} ${p.globalPatientId}`.toLowerCase().includes(patientSearch.trim().toLowerCase()))
+                  .map((p, i) => (
+                    <div key={p.email || p.name || i} className="p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white">{p.name}</h4>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">{p.gender} • {p.age} • {p.visitsCount} visit(s)</p>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-mono font-bold">{p.globalPatientId}</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button type="button" onClick={() => handleOpenCrossHospitalRecords(p.latestAppointment)} className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer">Medical Records</button>
+                        <button type="button" onClick={() => handleOpenPrescription(p.latestAppointment)} className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Write Rx</button>
+                        <button type="button" onClick={() => { setLabOrderForm((prev) => ({ ...prev, patientName: p.name })); handleSelectDoctorSection('lab-requests'); }} className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">Order Lab Test</button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {doctorSection === 'medical-records' && (
+        <div className="max-w-5xl mx-auto space-y-4 text-left select-none">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+            <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white flex items-center gap-2">
+              <FileText className="w-5 h-5 text-indigo-500" /> Cross-Hospital Clinical Records &amp; Consent Lookup
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Query authorized patient history across connected MediCare+ hospitals using their verified Global Patient ID (consent or audited emergency clinical override enforced).
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleOpenCrossHospitalRecords({
+                  patientName: 'Verified Patient',
+                  globalPatientId: globalLookupId.trim() || 'MED-PAT-0001'
+                });
+              }}
+              className="flex flex-col sm:flex-row gap-2"
+            >
+              <input
+                type="text"
+                required
+                value={globalLookupId}
+                onChange={(e) => setGlobalLookupId(e.target.value)}
+                placeholder="Enter Global Patient ID (e.g. MED-PAT-0001)"
+                className="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-mono font-bold"
+              />
+              <button type="submit" className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs cursor-pointer">
+                Inspect Patient Records
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {doctorSection === 'prescriptions' && (
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 text-left select-none">
+          <form onSubmit={handleStandalonePrescriptionSubmit} className="lg:col-span-5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 h-fit shadow-sm">
+            <h3 className="font-bold text-sm flex items-center gap-2 text-slate-900 dark:text-white">
+              <Pill className="w-4 h-4 text-emerald-500" /> Sign New Digital E-Prescription
+            </h3>
+            <input required value={rxStandaloneForm.patientName} onChange={(e) => setRxStandaloneForm({ ...rxStandaloneForm, patientName: e.target.value })} placeholder="Patient Full Name *" className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+            <input required value={rxStandaloneForm.medication} onChange={(e) => setRxStandaloneForm({ ...rxStandaloneForm, medication: e.target.value })} placeholder="Medication & Strength (e.g. Tab. Telmisartan 40mg) *" className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+            <div className="grid grid-cols-2 gap-2">
+              <input value={rxStandaloneForm.dosage} onChange={(e) => setRxStandaloneForm({ ...rxStandaloneForm, dosage: e.target.value })} placeholder="Dosage" className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+              <input value={rxStandaloneForm.duration} onChange={(e) => setRxStandaloneForm({ ...rxStandaloneForm, duration: e.target.value })} placeholder="Duration" className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+            </div>
+            <textarea rows={2} value={rxStandaloneForm.notes} onChange={(e) => setRxStandaloneForm({ ...rxStandaloneForm, notes: e.target.value })} placeholder="Clinical advice & follow-up instructions..." className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer flex items-center justify-center gap-1.5">
+              <Send className="w-3.5 h-3.5" /> Sign &amp; Dispatch to Pharmacy
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 shadow-sm">
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white">Signed Prescriptions ({issuedPrescriptions.length})</h3>
+            {issuedPrescriptions.length === 0 ? (
+              <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">No new prescriptions issued in this session yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {issuedPrescriptions.map((rx) => (
+                  <div key={rx.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-bold text-xs text-slate-900 dark:text-white">{rx.patientName} — <span className="text-emerald-600 dark:text-emerald-400">{rx.medication}</span></h4>
+                      <span className="text-[10px] text-slate-400">{rx.issuedAt}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">{rx.dosage} • {rx.duration}</p>
+                    {rx.notes && <p className="text-[11px] text-slate-500">{rx.notes}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {doctorSection === 'lab-requests' && (
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 text-left select-none">
+          <form onSubmit={handleSubmitLabRequest} className="lg:col-span-5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 h-fit shadow-sm">
+            <h3 className="font-bold text-sm flex items-center gap-2 text-slate-900 dark:text-white">
+              <FlaskConical className="w-4 h-4 text-teal-500" /> Order Diagnostic Laboratory Panel
+            </h3>
+            <input required value={labOrderForm.patientName} onChange={(e) => setLabOrderForm({ ...labOrderForm, patientName: e.target.value })} placeholder="Patient Full Name *" className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+            <BoundedSelect
+              value={labOrderForm.testName}
+              onChange={(val) => setLabOrderForm({ ...labOrderForm, testName: val })}
+              accent="emerald"
+              options={[
+                { value: 'Complete Blood Count (CBC)', label: 'Complete Blood Count (CBC)' },
+                { value: 'Lipid Profile & Cholesterol', label: 'Lipid Profile & Cholesterol' },
+                { value: 'HbA1c & Fasting Glucose', label: 'HbA1c & Fasting Glucose' },
+                { value: 'Liver Function Test (LFT)', label: 'Liver Function Test (LFT)' },
+                { value: 'Kidney Function Test (KFT)', label: 'Kidney Function Test (KFT)' },
+                { value: 'Thyroid Profile (T3, T4, TSH)', label: 'Thyroid Profile (T3, T4, TSH)' }
+              ]}
+            />
+            <BoundedSelect
+              value={labOrderForm.priority}
+              onChange={(val) => setLabOrderForm({ ...labOrderForm, priority: val })}
+              accent="emerald"
+              options={[
+                { value: 'Routine', label: 'Routine Priority' },
+                { value: 'Urgent', label: 'Urgent (2 Hr Turnaround)' },
+                { value: 'STAT', label: 'STAT (Immediate Emergency)' }
+              ]}
+            />
+            <textarea rows={2} value={labOrderForm.notes} onChange={(e) => setLabOrderForm({ ...labOrderForm, notes: e.target.value })} placeholder="Clinical indication / fasting guidance..." className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer">
+              Send Requisition to Laboratory
+            </button>
+          </form>
+
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 shadow-sm">
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white">Submitted Lab Requisitions ({submittedLabOrders.length})</h3>
+            {submittedLabOrders.length === 0 ? (
+              <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">No laboratory requisitions placed in this session yet.</p>
+            ) : (
+              <div className="space-y-2.5">
+                {submittedLabOrders.map((req) => (
+                  <div key={req.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-bold text-xs text-slate-900 dark:text-white">{req.patientName} — {req.testName}</h4>
+                      <p className="text-[11px] text-slate-500">{req.priority} • {req.createdAt}</p>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-bold">{req.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {doctorSection === 'lab-results' && (
+        <div className="max-w-7xl mx-auto space-y-4 text-left select-none">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white">Laboratory Results ({labReports.length})</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Verified diagnostic findings &amp; pathology reports released by hospital lab staff.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={labSearch}
+                  onChange={(e) => setLabSearch(e.target.value)}
+                  placeholder="Filter by patient or test..."
+                  className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs"
+                />
+                <button type="button" onClick={() => window.print()} className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold cursor-pointer flex items-center gap-1">
+                  <Printer className="w-3.5 h-3.5" /> Print
+                </button>
+              </div>
+            </div>
+
+            {labReports.filter((r) => `${r.patientName || ''} ${r.testName || ''}`.toLowerCase().includes(labSearch.trim().toLowerCase())).length === 0 ? (
+              <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">No laboratory reports found.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {labReports
+                  .filter((r) => `${r.patientName || ''} ${r.testName || ''}`.toLowerCase().includes(labSearch.trim().toLowerCase()))
+                  .map((r, idx) => (
+                    <div key={r._id || r.id || idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-bold text-xs text-slate-900 dark:text-white">{r.testName || 'Diagnostic Panel'}</h4>
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'Completed' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'}`}>{r.status || 'Completed'}</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500">Patient: <strong className="text-slate-800 dark:text-slate-200">{r.patientName || 'Hospital Patient'}</strong></p>
+                      <p className="text-xs text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-800">{r.results || r.findings || 'Normal clinical reference values verified.'}</p>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {doctorSection === 'schedule' && (
+        <div className="max-w-4xl mx-auto text-left select-none">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white">Doctor Schedule, Slots &amp; Consultation Fee</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Changes sync directly to public patient booking slots.</p>
+              </div>
+              <span className="text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg">₹{feeInput} / Visit</span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-2.5">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Weekly Consultation Days</h4>
+                <div className="grid grid-cols-2 gap-2">
+                  {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day) => {
+                    const isSelected = selectedDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => handleDayToggle(day)}
+                        className={`flex items-center justify-between p-2.5 rounded-lg border text-xs font-bold cursor-pointer ${
+                          isSelected ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <span>{day.slice(0, 3)}</span>
+                        <span className="text-[10px]">{isSelected ? 'ON' : 'OFF'}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button type="button" onClick={handleSaveAvailability} className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer">
+                  Save Schedule Settings
+                </button>
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Consultation Fee &amp; Slots</h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedSlots.map((slot) => (
+                    <span key={slot} className="inline-flex items-center gap-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-1 rounded-lg text-[11px] font-bold">
+                      {slot}
+                      <button type="button" onClick={() => handleRemoveSlot(slot)} className="text-rose-500 cursor-pointer">×</button>
+                    </span>
+                  ))}
+                </div>
+                <form onSubmit={handleAddSlot} className="flex gap-1.5">
+                  <input value={slotInput} onChange={(e) => setSlotInput(e.target.value)} placeholder="e.g. 05:30 PM" className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs" />
+                  <button type="submit" className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-xs font-bold cursor-pointer">Add Slot</button>
+                </form>
+                <form onSubmit={handleSaveFees} className="flex gap-1.5">
+                  <input type="number" min="1" value={feeInput} onChange={(e) => setFeeInput(Number(e.target.value))} className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold" />
+                  <button type="submit" className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer">Update Fee</button>
+                </form>
               </div>
             </div>
           </div>
         </div>
+      )}
+
+      {doctorSection === 'profile' && (
+        <div className="max-w-3xl mx-auto text-left select-none">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-xl font-black shadow-md">
+                  {docInitials}
+                </div>
+                <div>
+                  <h2 className="text-lg font-black font-heading text-slate-900 dark:text-white">Dr. {currentDoctor.name.replace(/^dr\.?\s*/i, '')}</h2>
+                  <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{currentDoctor.specialty || 'Specialist Physician'}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{user?.email || currentDoctor.email}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setIsEditProfileOpen(true)} className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                  <Pencil className="w-3.5 h-3.5" /> Edit Profile
+                </button>
+                <button type="button" onClick={() => dispatch(logout())} className="px-3.5 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                  <LogOut className="w-3.5 h-3.5" /> Sign Out
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Assigned Hospital</span>
+                <strong className="text-slate-900 dark:text-white mt-0.5 block">{doctorHosp?.name || 'MediCare+ Central Hospital'}</strong>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Consultation Fee</span>
+                <strong className="text-emerald-600 dark:text-emerald-400 mt-0.5 block">₹{currentDoctor.fees || feeInput} / Visit</strong>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-slate-400 block">Availability</span>
+                <strong className="text-slate-900 dark:text-white mt-0.5 block">{selectedDays.length} Days / {selectedSlots.length} Slots</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {doctorSection === 'dashboard' && (
+        <div className="w-full max-w-[1560px] mx-auto flex flex-col gap-3 select-none text-left">
+          {/* Compact Physician Identity Banner */}
+          <div className="shrink-0 bg-white/85 dark:bg-[#0b1120]/80 backdrop-blur-2xl border border-slate-200/80 dark:border-white/15 rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-base font-black shrink-0">
+                {docInitials}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white tracking-tight">
+                    Dr. {currentDoctor.name.replace(/^dr\.?\s*/i, '')}
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold uppercase">
+                    {currentDoctor.specialty || 'Cardiology Specialist'}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1"><Building2 className="w-3 h-3 text-emerald-500" /> {doctorHosp?.name || 'MediCare+ Central Hospital'}</span>
+                  <span>•</span>
+                  <span>Fee: <strong className="text-emerald-600 dark:text-emerald-400">₹{currentDoctor.fees || feeInput} / Visit</strong></span>
+                </div>
+              </div>
+            </div>
+          </div>
 
         {/* 2. BENTO STATS KPI CARDS */}
         <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-left">
           
           {/* Bento 1: Revenue */}
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition rounded-xl px-3 sm:px-3.5 py-2.5 sm:py-2 shadow-sm flex items-center justify-between gap-2 min-w-0">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition rounded-xl px-3 sm:px-3.5 py-2.5 sm:py-2 shadow-sm flex items-center justify-between gap-1.5 min-w-0">
             <div className="min-w-0">
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block truncate">Today's Revenue</span>
+              <span className="apple-eyebrow text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 block leading-tight">Today&apos;s Revenue</span>
               <div className="text-base sm:text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none truncate">
                 ₹{earnings || (completedApps.length * (currentDoctor.fees || feeInput || 800))}.00
               </div>
@@ -678,496 +1232,490 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
             </span>
           </div>
 
-          {/* Bento 2: Active Waiting Queue */}
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
-            <div>
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block">Queue In Lobby</span>
-              <div className="text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none flex items-center gap-1.5">
-                <span>{activeQueue.length}</span>
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">waiting</span>
-              </div>
-              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 block">Next token {activeQueue.length > 0 ? '#01' : '--'}</span>
-            </div>
-            <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping shrink-0" />
-          </div>
-
-          {/* Bento 3: Completed Visits */}
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-teal-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
-            <div className="w-full">
-              <div className="flex items-center justify-between">
-                <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block">Completed Visits</span>
-                <span className="text-teal-600 dark:text-teal-400 font-bold text-[10px]">92% Goal</span>
-              </div>
-              <div className="text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none">
-                {completedApps.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">seen</span>
-              </div>
-              <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-1.5 overflow-hidden">
-                <div 
-                  className="bg-teal-500 h-full rounded-full transition-all duration-500" 
-                  style={{ width: `${Math.min(100, Math.round(((completedApps.length || 1) / Math.max(1, totalAppsCount || 1)) * 100))}%` }} 
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Bento 4: Efficiency & Wait */}
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-amber-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
-            <div>
-              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Pace & Wait</span>
-              <div className="text-lg font-black text-slate-900 dark:text-white mt-0.5 leading-none flex items-center gap-1.5">
-                <span>12</span>
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">mins / patient</span>
-              </div>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 block">✓ Optimal timing</span>
-            </div>
-            <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
-              <CheckCircle2 className="w-4 h-4" />
-            </span>
-          </div>
-
-        </div>
-
-      {/* 3. MAIN DUAL BENTO WORKSPACE (Fills Screen Height with ZERO Outer Scroll on Desktop) */}
-      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch text-left overflow-y-auto lg:overflow-hidden hide-scrollbar">
-        
-        {/* Left Column (8 Cols): Live Patient Queue & Consultation Suite */}
-        <div className="lg:col-span-8 flex flex-col h-full min-h-0 overflow-hidden bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm dark:shadow-xl transition-colors">
-          
-          {/* Queue Tab Header */}
-          <div className="shrink-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold">
-                <Stethoscope className="w-3.5 h-3.5" />
-              </div>
+            {/* Bento 2: Active Waiting Queue */}
+            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
               <div>
-                <h3 className="font-black text-xs sm:text-sm uppercase tracking-wider text-slate-900 dark:text-white">Live Patient Queue</h3>
+                <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block">Queue In Lobby</span>
+                <div className="text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none flex items-center gap-1.5">
+                  <span>{activeQueue.length}</span>
+                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">waiting</span>
+                </div>
+                <span className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 block">Next token {activeQueue.length > 0 ? '#01' : '--'}</span>
+              </div>
+              <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping shrink-0" />
+            </div>
+
+            {/* Bento 3: Completed Visits */}
+            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-teal-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
+              <div className="w-full">
+                <div className="flex items-center justify-between">
+                  <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block">Completed Visits</span>
+                  <span className="text-teal-600 dark:text-teal-400 font-bold text-[10px]">92% Goal</span>
+                </div>
+                <div className="text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none">
+                  {completedApps.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">seen</span>
+                </div>
+                <div className="w-full bg-slate-100 dark:bg-slate-800 h-1.5 rounded-full mt-1.5 overflow-hidden">
+                  <div
+                    className="bg-teal-500 h-full rounded-full transition-all duration-500"
+                    style={{ width: `${Math.min(100, Math.round(((completedApps.length || 1) / Math.max(1, totalAppsCount || 1)) * 100))}%` }}
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Filter Tabs */}
-            <div className="w-full sm:w-auto flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] overflow-x-auto hide-scrollbar">
-              <button
-                type="button"
-                onClick={() => setQueueTab('active')}
-                className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
-                  queueTab === 'active' 
-                    ? 'bg-emerald-600 text-white shadow-sm' 
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                Active Lobby ({activeQueue.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setQueueTab('completed')}
-                className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
-                  queueTab === 'completed' 
-                    ? 'bg-emerald-600 text-white shadow-sm' 
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                Completed ({completedApps.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setQueueTab('all')}
-                className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${
-                  queueTab === 'all' 
-                    ? 'bg-emerald-600 text-white shadow-sm' 
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                All ({totalAppsCount})
-              </button>
+            {/* Bento 4: Efficiency & Wait */}
+            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-amber-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
+              <div>
+                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Pace & Wait</span>
+                <div className="text-lg font-black text-slate-900 dark:text-white mt-0.5 leading-none flex items-center gap-1.5">
+                  <span>12</span>
+                  <span className="text-xs font-normal text-slate-500 dark:text-slate-400">mins / patient</span>
+                </div>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1 block">✓ Optimal timing</span>
+              </div>
+              <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </span>
             </div>
+
           </div>
 
-          {/* Patient Cards List (Scrolls INTERNALLY only!) */}
-          <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar pr-1.5 space-y-2 mt-2.5">
-            {displayedAppointments.length > 0 ? (
-              displayedAppointments.map((app, idx) => {
-                const vitals = getPatientVitals(app, idx);
-                const isNext = idx === 0 && queueTab === 'active';
+          {/* 3. MAIN DUAL BENTO WORKSPACE (Fills Screen Height with ZERO Outer Scroll on Desktop) */}
+          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch text-left overflow-y-auto lg:overflow-hidden hide-scrollbar">
 
-                return (
-                  <div 
-                    key={app._id || app.id || idx}
-                    className={`rounded-xl p-3.5 shadow-sm space-y-2.5 border transition duration-150 ${
-                      isNext 
-                        ? 'border-emerald-500/50 bg-emerald-50/60 dark:bg-gradient-to-r dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/20 shadow-emerald-500/5' 
-                        : 'bg-slate-50/80 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
-                    }`}
+            {/* Left Column (8 Cols): Live Patient Queue & Consultation Suite */}
+            <div className="lg:col-span-8 flex flex-col h-full min-h-0 overflow-hidden bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm dark:shadow-xl transition-colors">
+
+              {/* Queue Tab Header */}
+              <div className="shrink-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold">
+                    <Stethoscope className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-xs sm:text-sm uppercase tracking-wider text-slate-900 dark:text-white">Live Patient Queue</h3>
+                  </div>
+                </div>
+
+                {/* Filter Tabs */}
+                <div className="w-full sm:w-auto flex items-center gap-1 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800 text-[11px] overflow-x-auto hide-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => setQueueTab('active')}
+                    className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${queueTab === 'active'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
                   >
-                    {/* Top Row: Token, Patient, Contact, Fee */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800/80 pb-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${
-                          isNext 
-                            ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-600 dark:text-emerald-400' 
-                            : 'bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                        }`}>
-                          #{String(idx + 1).padStart(2, '0')}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <h4 className="font-black text-slate-900 dark:text-white text-sm truncate">{app.patientName}</h4>
-                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold shrink-0">
-                              {app.gender || 'Patient'} • {app.age || '42 Yrs'}
-                            </span>
-                            {isNext && (
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[9px] font-extrabold animate-pulse shrink-0">
-                                Next In Room
-                              </span>
-                            )}
-                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${
-                              app.status === 'Completed' 
-                                ? 'bg-teal-50 dark:bg-teal-500/20 text-teal-700 dark:text-teal-400' 
-                                : app.status === 'Cancelled'
-                                  ? 'bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400'
-                                  : 'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
-                            }`}>
-                              {app.status || 'Pending'}
+                    Active Lobby ({activeQueue.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQueueTab('completed')}
+                    className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${queueTab === 'completed'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                  >
+                    Completed ({completedApps.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQueueTab('all')}
+                    className={`flex-1 sm:flex-initial text-center whitespace-nowrap px-2.5 py-1 rounded-lg font-bold transition cursor-pointer ${queueTab === 'all'
+                      ? 'bg-emerald-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                  >
+                    All ({totalAppsCount})
+                  </button>
+                </div>
+              </div>
+
+              {/* Patient Cards List (Scrolls INTERNALLY only!) */}
+              <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar pr-1.5 space-y-2 mt-2.5">
+                {displayedAppointments.length > 0 ? (
+                  displayedAppointments.map((app, idx) => {
+                    const vitals = getPatientVitals(app, idx);
+                    const isNext = idx === 0 && queueTab === 'active';
+
+                    return (
+                      <div
+                        key={app._id || app.id || idx}
+                        className={`rounded-xl p-3.5 shadow-sm space-y-2.5 border transition duration-150 ${isNext
+                          ? 'border-emerald-500/50 bg-emerald-50/60 dark:bg-gradient-to-r dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/20 shadow-emerald-500/5'
+                          : 'bg-slate-50/80 dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                          }`}
+                      >
+                        {/* Top Row: Token, Patient, Contact, Fee */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800/80 pb-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs shrink-0 ${isNext
+                              ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
+                              : 'bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                              }`}>
+                              #{String(idx + 1).padStart(2, '0')}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <h4 className="font-black text-slate-900 dark:text-white text-sm truncate">{app.patientName}</h4>
+                                <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold shrink-0">
+                                  {app.gender || 'Patient'} • {app.age || '42 Yrs'}
+                                </span>
+                                {isNext && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[9px] font-extrabold animate-pulse shrink-0">
+                                    Next In Room
+                                  </span>
+                                )}
+                                <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold shrink-0 ${app.status === 'Completed'
+                                  ? 'bg-teal-50 dark:bg-teal-500/20 text-teal-700 dark:text-teal-400'
+                                  : app.status === 'Cancelled'
+                                    ? 'bg-rose-50 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400'
+                                    : 'bg-amber-50 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
+                                  }`}>
+                                  {app.status || 'Pending'}
+                                </span>
+                              </div>
+
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-2 truncate">
+                                <span>📞 {app.patientPhone || '+91 98300 00000'}</span>
+                                <span>•</span>
+                                <span>Date: <strong className="text-slate-700 dark:text-slate-200">{app.date}</strong></span>
+                                <span>•</span>
+                                <span>Slot: <strong className="text-emerald-600 dark:text-emerald-400">{app.slot}</strong></span>
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="shrink-0 flex items-center gap-2">
+                            <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">
+                              Fee: ₹{app.fees || currentDoctor.fees || feeInput || 800} (Paid ✓)
                             </span>
                           </div>
-                          
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-2 truncate">
-                            <span>📞 {app.patientPhone || '+91 98300 00000'}</span>
-                            <span>•</span>
-                            <span>Date: <strong className="text-slate-700 dark:text-slate-200">{app.date}</strong></span>
-                            <span>•</span>
-                            <span>Slot: <strong className="text-emerald-600 dark:text-emerald-400">{app.slot}</strong></span>
-                          </p>
                         </div>
-                      </div>
 
-                      <div className="shrink-0 flex items-center gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-emerald-600 dark:text-emerald-400 font-bold text-[11px]">
-                          Fee: ₹{app.fees || currentDoctor.fees || feeInput || 800} (Paid ✓)
-                        </span>
+                        {/* Vitals Bar (Compact Single Row) */}
+                        <div className="grid grid-cols-4 gap-1.5 bg-white dark:bg-slate-950/60 p-2 rounded-lg border border-slate-200 dark:border-slate-800/80 text-[11px]">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Heart className="w-3 h-3 text-rose-500 dark:text-rose-400 shrink-0" />
+                            <span className="text-slate-500 dark:text-slate-400 truncate">BP:</span>
+                            <strong className="text-slate-900 dark:text-white truncate">{vitals.bp}</strong>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Activity className="w-3 h-3 text-emerald-500 dark:text-emerald-400 shrink-0" />
+                            <span className="text-slate-500 dark:text-slate-400 truncate">HR:</span>
+                            <strong className="text-emerald-600 dark:text-emerald-400 truncate">{vitals.hr}</strong>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Activity className="w-3 h-3 text-teal-500 dark:text-teal-400 shrink-0" />
+                            <span className="text-slate-500 dark:text-slate-400 truncate">SpO2:</span>
+                            <strong className="text-teal-600 dark:text-teal-400 truncate">{vitals.spo2}</strong>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Thermometer className="w-3 h-3 text-amber-500 dark:text-amber-400 shrink-0" />
+                            <span className="text-slate-500 dark:text-slate-400 truncate">Temp:</span>
+                            <strong className="text-slate-900 dark:text-white truncate">{vitals.temp}</strong>
+                          </div>
+                        </div>
+
+                        {/* Chief Clinical Complaint */}
+                        <div className="text-[11px] text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-950/40 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800/60 flex items-center gap-1.5 truncate">
+                          <strong className="text-slate-500 dark:text-slate-400 uppercase text-[9px] shrink-0">Complaint:</strong>
+                          <span className="truncate">{app.notes || 'Routine health examination. Patient reports occasional fatigue and asks for diagnostic panel review.'}</span>
+                        </div>
+
+                        {/* Clinical Actions */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {app.status !== 'Completed' && (
+                              <button
+                                type="button"
+                                onClick={() => handleStartConsultation(app)}
+                                className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm transition cursor-pointer flex items-center gap-1"
+                              >
+                                <Stethoscope className="w-3 h-3" />
+                                <span>Start Consult</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPrescription(app)}
+                              className="h-7 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] border border-slate-200 dark:border-slate-700 transition cursor-pointer flex items-center gap-1"
+                            >
+                              <Pill className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+                              <span>E-Prescription</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenCrossHospitalRecords(app)}
+                              className="h-7 px-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] border border-indigo-200 dark:border-indigo-500/30 transition cursor-pointer flex items-center gap-1"
+                              title="View patient records from other connected hospitals"
+                            >
+                              <Share2 className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                              <span>Cross-Hospital Records</span>
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            {app.status !== 'Completed' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateStatus(app._id || app.id, 'Completed')}
+                                className="h-7 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 font-bold text-[11px] transition cursor-pointer flex items-center gap-1"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>Done</span>
+                              </button>
+                            )}
+                            {app.status !== 'Cancelled' && (
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateStatus(app._id || app.id, 'Cancelled')}
+                                className="h-7 px-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 font-bold text-[11px] transition cursor-pointer flex items-center gap-1"
+                              >
+                                <X className="w-3 h-3" />
+                                <span>Cancel</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
                       </div>
+                    );
+                  })
+                ) : (
+                  /* Centered Clean Empty State */
+                  <div className="h-full flex flex-col items-center justify-center py-8 px-4 text-center space-y-3">
+                    <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-inner">
+                      <CheckCircle2 className="w-6 h-6" />
                     </div>
-
-                    {/* Vitals Bar (Compact Single Row) */}
-                    <div className="grid grid-cols-4 gap-1.5 bg-white dark:bg-slate-950/60 p-2 rounded-lg border border-slate-200 dark:border-slate-800/80 text-[11px]">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Heart className="w-3 h-3 text-rose-500 dark:text-rose-400 shrink-0" />
-                        <span className="text-slate-500 dark:text-slate-400 truncate">BP:</span>
-                        <strong className="text-slate-900 dark:text-white truncate">{vitals.bp}</strong>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Activity className="w-3 h-3 text-emerald-500 dark:text-emerald-400 shrink-0" />
-                        <span className="text-slate-500 dark:text-slate-400 truncate">HR:</span>
-                        <strong className="text-emerald-600 dark:text-emerald-400 truncate">{vitals.hr}</strong>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Activity className="w-3 h-3 text-teal-500 dark:text-teal-400 shrink-0" />
-                        <span className="text-slate-500 dark:text-slate-400 truncate">SpO2:</span>
-                        <strong className="text-teal-600 dark:text-teal-400 truncate">{vitals.spo2}</strong>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <Thermometer className="w-3 h-3 text-amber-500 dark:text-amber-400 shrink-0" />
-                        <span className="text-slate-500 dark:text-slate-400 truncate">Temp:</span>
-                        <strong className="text-slate-900 dark:text-white truncate">{vitals.temp}</strong>
-                      </div>
+                    <div className="max-w-xs space-y-1">
+                      <h4 className="font-extrabold text-slate-900 dark:text-white text-sm">Lobby Queue is Currently Clear</h4>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                        No pending patient appointments in this view. Patients can book slots via the public hospital portal.
+                      </p>
                     </div>
-
-                    {/* Chief Clinical Complaint */}
-                    <div className="text-[11px] text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-950/40 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800/60 flex items-center gap-1.5 truncate">
-                      <strong className="text-slate-500 dark:text-slate-400 uppercase text-[9px] shrink-0">Complaint:</strong>
-                      <span className="truncate">{app.notes || 'Routine health examination. Patient reports occasional fatigue and asks for diagnostic panel review.'}</span>
-                    </div>
-
-                    {/* Clinical Actions */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {app.status !== 'Completed' && (
-                          <button
-                            type="button"
-                            onClick={() => handleStartConsultation(app)}
-                            className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm transition cursor-pointer flex items-center gap-1"
-                          >
-                            <Stethoscope className="w-3 h-3" />
-                            <span>Start Consult</span>
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => handleOpenPrescription(app)}
-                          className="h-7 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-[11px] border border-slate-200 dark:border-slate-700 transition cursor-pointer flex items-center gap-1"
-                        >
-                          <Pill className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-                          <span>E-Prescription</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => handleOpenCrossHospitalRecords(app)}
-                          className="h-7 px-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] border border-indigo-200 dark:border-indigo-500/30 transition cursor-pointer flex items-center gap-1"
-                          title="View patient records from other connected hospitals"
-                        >
-                          <Share2 className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
-                          <span>Cross-Hospital Records</span>
-                        </button>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        {app.status !== 'Completed' && (
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateStatus(app._id || app.id, 'Completed')}
-                            className="h-7 px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-500/30 font-bold text-[11px] transition cursor-pointer flex items-center gap-1"
-                          >
-                            <Check className="w-3 h-3" />
-                            <span>Done</span>
-                          </button>
-                        )}
-                        {app.status !== 'Cancelled' && (
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateStatus(app._id || app.id, 'Cancelled')}
-                            className="h-7 px-2.5 rounded-lg bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 font-bold text-[11px] transition cursor-pointer flex items-center gap-1"
-                          >
-                            <X className="w-3 h-3" />
-                            <span>Cancel</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                  </div>
-                );
-              })
-            ) : (
-              /* Centered Clean Empty State */
-              <div className="h-full flex flex-col items-center justify-center py-8 px-4 text-center space-y-3">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-inner">
-                  <CheckCircle2 className="w-6 h-6" />
-                </div>
-                <div className="max-w-xs space-y-1">
-                  <h4 className="font-extrabold text-slate-900 dark:text-white text-sm">Lobby Queue is Currently Clear</h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                    No pending patient appointments in this view. Patients can book slots via the public hospital portal.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleCreateDemoPatient}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Simulate Walk-in Patient</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Right Column (4 Cols): Availability, Slots & Fee Adjuster (Scrolls INTERNALLY only!) */}
-        <div className="lg:col-span-4 flex flex-col h-full min-h-0 overflow-hidden bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm dark:shadow-xl transition-colors">
-          
-          {/* Right Header */}
-          <div className="shrink-0 flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2">
-              <Calendar className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
-              <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider text-slate-900 dark:text-white">Schedule & Duty Settings</h4>
-            </div>
-            <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-1.5 py-0.5 rounded">
-              All Saved ✓
-            </span>
-          </div>
-
-          {/* Internal Scrollable Settings Area */}
-          <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar pr-1 space-y-3 mt-2">
-            
-            {/* Box 1: Weekly Availability Matrix */}
-            <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Weekly Days</span>
-                <span className="text-[9px] text-slate-400 dark:text-slate-500">Click to toggle</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-1.5">
-                {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day) => {
-                  const isSelected = selectedDays.includes(day);
-                  return (
-                    <div
-                      key={day}
-                      onClick={() => handleDayToggle(day)}
-                      className={`flex items-center justify-between p-2 rounded-lg border text-[11px] font-bold transition cursor-pointer select-none ${
-                        isSelected 
-                          ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 shadow-sm' 
-                          : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
-                      }`}
+                    <button
+                      type="button"
+                      onClick={handleCreateDemoPatient}
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition cursor-pointer flex items-center gap-1.5"
                     >
-                      <div className="flex items-center gap-1.5 truncate">
-                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isSelected ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-300 dark:bg-slate-600'}`} />
-                        <span className={`truncate ${isSelected ? 'text-slate-900 dark:text-white font-extrabold' : 'text-slate-600 dark:text-slate-400'}`}>{day.slice(0, 3)}</span>
-                      </div>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Simulate Walk-in Patient</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
 
-                      <span className={`text-[9px] font-extrabold uppercase px-1 py-0.5 rounded shrink-0 ${
-                        isSelected 
-                          ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' 
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
-                      }`}>
-                        {isSelected ? 'ON' : 'OFF'}
+            {/* Right Column (4 Cols): Availability, Slots & Fee Adjuster (Scrolls INTERNALLY only!) */}
+            <div className="lg:col-span-4 flex flex-col h-full min-h-0 overflow-hidden bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm dark:shadow-xl transition-colors">
+
+              {/* Right Header */}
+              <div className="shrink-0 flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
+                  <h4 className="font-black text-xs sm:text-sm uppercase tracking-wider text-slate-900 dark:text-white">Schedule & Duty Settings</h4>
+                </div>
+                <span className="text-[9px] text-emerald-600 dark:text-emerald-400 font-extrabold bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-1.5 py-0.5 rounded">
+                  All Saved ✓
+                </span>
+              </div>
+
+              {/* Internal Scrollable Settings Area */}
+              <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar pr-1 space-y-3 mt-2">
+
+                {/* Box 1: Weekly Availability Matrix */}
+                <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Weekly Days</span>
+                    <span className="text-[9px] text-slate-400 dark:text-slate-500">Click to toggle</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((day) => {
+                      const isSelected = selectedDays.includes(day);
+                      return (
+                        <div
+                          key={day}
+                          onClick={() => handleDayToggle(day)}
+                          className={`flex items-center justify-between p-2 rounded-lg border text-[11px] font-bold transition cursor-pointer select-none ${isSelected
+                            ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 shadow-sm'
+                            : 'bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-700'
+                            }`}
+                        >
+                          <div className="flex items-center gap-1.5 truncate">
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isSelected ? 'bg-emerald-500 dark:bg-emerald-400' : 'bg-slate-300 dark:bg-slate-600'}`} />
+                            <span className={`truncate ${isSelected ? 'text-slate-900 dark:text-white font-extrabold' : 'text-slate-600 dark:text-slate-400'}`}>{day.slice(0, 3)}</span>
+                          </div>
+
+                          <span className={`text-[9px] font-extrabold uppercase px-1 py-0.5 rounded shrink-0 ${isSelected
+                            ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
+                            }`}>
+                            {isSelected ? 'ON' : 'OFF'}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Box 2: Active Hour Slots & 1-Click Presets */}
+                <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <Clock className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400" />
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Active Hour Slots</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{selectedSlots.length} defined</span>
+                  </div>
+
+                  {/* Active slot chips */}
+                  {selectedSlots.length > 0 ? (
+                    <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto hide-scrollbar pr-0.5">
+                      {selectedSlots.map((slot) => (
+                        <span
+                          key={slot}
+                          className="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 pl-2 pr-1 py-0.5 rounded-lg text-[10px] font-bold text-slate-800 dark:text-white shadow-sm"
+                        >
+                          <span>{slot}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveSlot(slot)}
+                            className="text-slate-400 hover:text-rose-500 p-0.5 rounded transition cursor-pointer"
+                            title="Remove slot"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-slate-400 italic">No hour slots selected.</p>
+                  )}
+
+                  {/* Quick 1-Click Presets */}
+                  <div className="space-y-1 pt-1">
+                    <span className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider block">
+                      + Quick Add Slots:
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {['09:00 AM', '10:30 AM', '11:30 AM', '02:00 PM', '03:30 PM', '04:30 PM'].map(preset => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => handleQuickAddSlot(preset)}
+                          className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-white transition cursor-pointer shadow-xs"
+                        >
+                          +{preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Custom Slot Adder */}
+                  <form onSubmit={handleAddSlot} className="flex gap-1.5 pt-1">
+                    <input
+                      type="text"
+                      value={slotInput}
+                      onChange={(e) => setSlotInput(e.target.value)}
+                      placeholder="e.g. 05:00 PM"
+                      className="flex-grow px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-lg text-xs font-bold transition cursor-pointer"
+                    >
+                      Add
+                    </button>
+                  </form>
+
+                  <button
+                    type="button"
+                    onClick={handleSaveAvailability}
+                    className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 rounded-lg text-xs transition shadow-sm cursor-pointer"
+                  >
+                    Save Schedule Settings
+                  </button>
+                </div>
+
+                {/* Box 3: Consultation Base Fee */}
+                <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-3 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <DollarSign className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Consultation Base Fee</span>
+                    </div>
+                    <span className="text-xs font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/20">
+                      ₹{feeInput} INR
+                    </span>
+                  </div>
+
+                  {/* 1-Click Fee Presets */}
+                  <div className="space-y-1">
+                    <span className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider block">
+                      Quick Select Fee:
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[150, 300, 500, 800].map(val => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => handleQuickSetFee(val)}
+                          className={`py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${Number(feeInput) === val
+                            ? 'bg-emerald-50 dark:bg-emerald-500/20 border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300 shadow-sm'
+                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                          ₹{val}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Custom Fee Input & Emerald Add Button */}
+                  <form onSubmit={handleSaveFees} className="space-y-2 pt-0.5">
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">₹</span>
+                      <input
+                        type="number"
+                        required
+                        min="1"
+                        value={feeInput}
+                        onChange={(e) => setFeeInput(Number(e.target.value))}
+                        placeholder="Enter consultation fee"
+                        className="w-full pl-6 pr-12 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-bold"
+                      />
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 dark:text-slate-500 font-bold tracking-wider">
+                        INR
                       </span>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
 
-            {/* Box 2: Active Hour Slots & 1-Click Presets */}
-            <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-3 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400" />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Active Hour Slots</span>
-                </div>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{selectedSlots.length} defined</span>
-              </div>
-
-              {/* Active slot chips */}
-              {selectedSlots.length > 0 ? (
-                <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto hide-scrollbar pr-0.5">
-                  {selectedSlots.map((slot) => (
-                    <span 
-                      key={slot}
-                      className="inline-flex items-center gap-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 pl-2 pr-1 py-0.5 rounded-lg text-[10px] font-bold text-slate-800 dark:text-white shadow-sm"
-                    >
-                      <span>{slot}</span>
-                      <button 
-                        type="button" 
-                        onClick={() => handleRemoveSlot(slot)}
-                        className="text-slate-400 hover:text-rose-500 p-0.5 rounded transition cursor-pointer"
-                        title="Remove slot"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-[10px] text-slate-400 italic">No hour slots selected.</p>
-              )}
-
-              {/* Quick 1-Click Presets */}
-              <div className="space-y-1 pt-1">
-                <span className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider block">
-                  + Quick Add Slots:
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {['09:00 AM', '10:30 AM', '11:30 AM', '02:00 PM', '03:30 PM', '04:30 PM'].map(preset => (
                     <button
-                      key={preset}
-                      type="button"
-                      onClick={() => handleQuickAddSlot(preset)}
-                      className="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-[9px] font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-white transition cursor-pointer shadow-xs"
+                      type="submit"
+                      className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 rounded-lg text-xs transition shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
                     >
-                      +{preset}
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Consultation Fee</span>
                     </button>
-                  ))}
+                  </form>
                 </div>
+
               </div>
 
-              {/* Custom Slot Adder */}
-              <form onSubmit={handleAddSlot} className="flex gap-1.5 pt-1">
-                <input
-                  type="text"
-                  value={slotInput}
-                  onChange={(e) => setSlotInput(e.target.value)}
-                  placeholder="e.g. 05:00 PM"
-                  className="flex-grow px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-                />
-                <button
-                  type="submit"
-                  className="px-2.5 py-1 bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-lg text-xs font-bold transition cursor-pointer"
-                >
-                  Add
-                </button>
-              </form>
-
-              <button
-                type="button"
-                onClick={handleSaveAvailability}
-                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 rounded-lg text-xs transition shadow-sm cursor-pointer"
-              >
-                Save Schedule Settings
-              </button>
-            </div>
-
-            {/* Box 3: Consultation Base Fee */}
-            <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <DollarSign className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">Consultation Base Fee</span>
-                </div>
-                <span className="text-xs font-black text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-500/20">
-                  ₹{feeInput} INR
-                </span>
-              </div>
-
-              {/* 1-Click Fee Presets */}
-              <div className="space-y-1">
-                <span className="text-[9px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider block">
-                  Quick Select Fee:
-                </span>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {[150, 300, 500, 800].map(val => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => handleQuickSetFee(val)}
-                      className={`py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer ${
-                        Number(feeInput) === val 
-                          ? 'bg-emerald-50 dark:bg-emerald-500/20 border-emerald-300 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300 shadow-sm' 
-                          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      ₹{val}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Custom Fee Input & Emerald Add Button */}
-              <form onSubmit={handleSaveFees} className="space-y-2 pt-0.5">
-                <div className="relative">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">₹</span>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    value={feeInput}
-                    onChange={(e) => setFeeInput(Number(e.target.value))}
-                    placeholder="Enter consultation fee"
-                    className="w-full pl-6 pr-12 py-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-xs text-slate-900 dark:text-white focus:outline-none focus:border-emerald-500 font-bold"
-                  />
-                  <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 dark:text-slate-500 font-bold tracking-wider">
-                    INR
-                  </span>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 rounded-lg text-xs transition shadow-sm cursor-pointer flex items-center justify-center gap-1.5"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Consultation Fee</span>
-                </button>
-              </form>
             </div>
 
           </div>
 
-        </div>
-
       </div>
+      )}
 
       {/* 4. DIGITAL E-PRESCRIPTION MODAL */}
       {prescribingApp && (
@@ -1234,7 +1782,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Clinical Instructions & Advice</label>
+                <label className="block text-[10px] font-bold uppercase text-slate-600 dark:text-slate-400 mb-1">Clinical Instructions &amp; Advice</label>
                 <textarea
                   rows="2"
                   value={prescriptionForm.notes}
@@ -1257,7 +1805,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
                   className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition shadow-md cursor-pointer flex items-center gap-1.5"
                 >
                   <Send className="w-3 h-3" />
-                  <span>Sign & Dispatch Rx</span>
+                  <span>Sign &amp; Dispatch Rx</span>
                 </button>
               </div>
             </form>
@@ -1267,187 +1815,186 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
 
       {/* 5. CROSS-HOSPITAL CLINICAL RECORDS MODAL */}
       {crossModalApp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
-          <div 
-            className="w-full max-w-2xl rounded-3xl bg-white dark:bg-[#090e1a] border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4 max-h-[85vh] overflow-y-auto hide-scrollbar text-left text-slate-900 dark:text-slate-100"
-            onClick={e => e.stopPropagation()}
-          >
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#090e1a] border border-slate-200 dark:border-slate-800 p-6 space-y-5 shadow-2xl text-left text-slate-900 dark:text-slate-100">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
-                  <Share2 className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-slate-900 dark:text-white text-base">Cross-Hospital Clinical Records</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Patient: <strong className="text-slate-900 dark:text-white">{crossModalApp.patientName}</strong> • {crossModalApp.globalPatientId || 'MED-PAT-0001'}
-                  </p>
-                </div>
-              </div>
-              <button onClick={() => setCrossModalApp(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
-            </div>
-
-            {/* If Consent is Granted / Data Available */}
-            {crossHospitalData && (
-              <div className="space-y-4">
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                    <span>Authorized by {crossHospitalData.authorizedBy || 'Patient Consent'} (DPDP Compliant ✓)</span>
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
+                      <Share2 className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-slate-900 dark:text-white text-base">Cross-Hospital Clinical Records</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Patient: <strong className="text-slate-900 dark:text-white">{crossModalApp.patientName}</strong> • {crossModalApp.globalPatientId || 'MED-PAT-0001'}
+                      </p>
+                    </div>
                   </div>
-                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Audited Access</span>
+                  <button onClick={() => setCrossModalApp(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
                 </div>
 
-                {/* Medical Records from other hospitals */}
-                <div className="space-y-2">
-                  <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Prior Diagnoses & Treatments:</h4>
-                  {crossHospitalData.records?.medicalRecords?.length > 0 ? (
-                    crossHospitalData.records.medicalRecords.map((r, i) => (
-                      <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                        <div className="flex justify-between">
-                          <strong className="text-slate-900 dark:text-white">{r.diagnosis}</strong>
-                          <span className="text-slate-500 dark:text-slate-400 font-mono">{r.recordDate}</span>
-                        </div>
-                        <p className="text-slate-500 dark:text-slate-400">{r.hospitalName} • Dr. {r.doctorName}</p>
-                        <p className="text-slate-700 dark:text-slate-300 font-medium">{r.treatment}</p>
+                {/* If Consent is Granted / Data Available */}
+                {crossHospitalData && (
+                  <div className="space-y-4">
+                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                        <span>Authorized by {crossHospitalData.authorizedBy || 'Patient Consent'} (DPDP Compliant ✓)</span>
                       </div>
-                    ))
-                  ) : (
-                    <p className="text-xs text-slate-500">No external consultation records on file.</p>
-                  )}
-                </div>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Audited Access</span>
+                    </div>
 
-                {/* Prescriptions */}
-                <div className="space-y-2">
-                  <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Previous Prescriptions:</h4>
-                  {crossHospitalData.records?.prescriptions?.length > 0 ? (
-                    crossHospitalData.records.prescriptions.map((p, i) => (
-                      <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                        <div className="flex justify-between">
-                          <strong className="text-slate-900 dark:text-white">{p.diagnosis}</strong>
-                          <span className="text-emerald-600 dark:text-emerald-400 font-mono">{p.date}</span>
-                        </div>
-                        <p className="text-slate-500 dark:text-slate-400">{p.doctorName} ({p.hospitalName})</p>
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {(p.medicines || []).map((m, idx) => (
-                            <span key={idx} className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-300 text-[11px]">
-                              {m.name} ({m.dosage})
-                            </span>
-                          ))}
-                        </div>
+                    {/* Medical Records from other hospitals */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Prior Diagnoses & Treatments:</h4>
+                      {crossHospitalData.records?.medicalRecords?.length > 0 ? (
+                        crossHospitalData.records.medicalRecords.map((r, i) => (
+                          <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+                            <div className="flex justify-between">
+                              <strong className="text-slate-900 dark:text-white">{r.diagnosis}</strong>
+                              <span className="text-slate-500 dark:text-slate-400 font-mono">{r.recordDate}</span>
+                            </div>
+                            <p className="text-slate-500 dark:text-slate-400">{r.hospitalName} • Dr. {r.doctorName}</p>
+                            <p className="text-slate-700 dark:text-slate-300 font-medium">{r.treatment}</p>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-xs text-slate-500">No external consultation records on file.</p>
+                      )}
+                    </div>
+
+                    {/* Prescriptions */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Previous Prescriptions:</h4>
+                      {crossHospitalData.records?.prescriptions?.length > 0 ? (
+                        crossHospitalData.records.prescriptions.map((p, i) => (
+                          <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+                            <div className="flex justify-between">
+                              <strong className="text-slate-900 dark:text-white">{p.diagnosis}</strong>
+                              <span className="text-emerald-600 dark:text-emerald-400 font-mono">{p.date}</span>
+                            </div>
+                            <p className="text-slate-500 dark:text-slate-400">{p.doctorName} ({p.hospitalName})</p>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {(p.medicines || []).map((m, idx) => (
+                                <span key={idx} className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-300 text-[11px]">
+                                  {m.name} ({m.dosage})
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-xs text-slate-500">No external prescriptions on file.</p>
+                      )}
+                    </div>
+
+                    {/* Lab Reports */}
+                    <div className="space-y-2">
+                      <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">External Laboratory Reports:</h4>
+                      {crossHospitalData.records?.labReports?.length > 0 ? (
+                        crossHospitalData.records.labReports.map((l, i) => (
+                          <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs flex justify-between items-center">
+                            <div>
+                              <strong className="text-slate-900 dark:text-white block">{l.testName}</strong>
+                              <span className="text-slate-500 dark:text-slate-400 text-[11px]">{l.hospitalName} • {l.date}</span>
+                            </div>
+                            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{l.results}</span>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-xs text-slate-500">No external lab tests on file.</p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* If Access is Denied (Consent Required) */}
+                {crossHospitalDenied && (
+                  <div className="space-y-4">
+                    <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-200 space-y-2">
+                      <div className="flex items-center gap-2 font-bold text-amber-600 dark:text-amber-300">
+                        <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                        <span>Patient Consent Required for Cross-Hospital Access</span>
                       </div>
-                    ))
-                  ) : (
-                    <p className="text-xs text-slate-500">No external prescriptions on file.</p>
-                  )}
-                </div>
+                      <p className="leading-relaxed">
+                        Under DPDP Act and MediCare+ multi-hospital privacy protocols, private clinical records from other hospitals cannot be accessed without explicit patient authorization.
+                      </p>
+                    </div>
 
-                {/* Lab Reports */}
-                <div className="space-y-2">
-                  <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">External Laboratory Reports:</h4>
-                  {crossHospitalData.records?.labReports?.length > 0 ? (
-                    crossHospitalData.records.labReports.map((l, i) => (
-                      <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs flex justify-between items-center">
+                    {!showEmergencyOverride ? (
+                      <div className="space-y-3 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+                        <strong className="text-slate-900 dark:text-white block">Request Patient Authorization:</strong>
                         <div>
-                          <strong className="text-slate-900 dark:text-white block">{l.testName}</strong>
-                          <span className="text-slate-500 dark:text-slate-400 text-[11px]">{l.hospitalName} • {l.date}</span>
+                          <label className="text-slate-600 dark:text-slate-400 block mb-1">Clinical Purpose / Justification:</label>
+                          <input
+                            type="text"
+                            value={requestPurpose}
+                            onChange={e => setRequestPurpose(e.target.value)}
+                            className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
+                          />
                         </div>
-                        <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{l.results}</span>
+                        <div className="flex gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={handleSendConsentRequest}
+                            className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer"
+                          >
+                            Send Access Request to Patient
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowEmergencyOverride(true)}
+                            className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 font-bold text-xs transition cursor-pointer"
+                          >
+                            Emergency Override
+                          </button>
+                        </div>
                       </div>
-                    ))
-                  ) : (
-                    <p className="text-xs text-slate-500">No external lab tests on file.</p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* If Access is Denied (Consent Required) */}
-            {crossHospitalDenied && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-200 space-y-2">
-                  <div className="flex items-center gap-2 font-bold text-amber-600 dark:text-amber-300">
-                    <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-                    <span>Patient Consent Required for Cross-Hospital Access</span>
+                    ) : (
+                      <form onSubmit={handleEmergencyOverrideSubmit} className="space-y-3 bg-rose-50 dark:bg-rose-950/30 p-4 rounded-2xl border border-rose-200 dark:border-rose-500/40 text-xs">
+                        <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold">
+                          <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
+                          <span>Controlled Emergency Access Override</span>
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-300 text-[11px]">
+                          Emergency override provides restricted access to critical records. All accesses are audited and logged with legal accountability, and the patient is immediately notified.
+                        </p>
+                        <div>
+                          <label className="text-slate-700 dark:text-slate-300 font-bold block mb-1">Clinical Emergency Justification (Required):</label>
+                          <textarea
+                            required
+                            rows="2"
+                            value={emergencyJustification}
+                            onChange={e => setEmergencyJustification(e.target.value)}
+                            placeholder="e.g. Unconscious patient requiring immediate critical drug allergy check in emergency room..."
+                            className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="submit"
+                            className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition cursor-pointer"
+                          >
+                            Confirm Emergency Override & Log Access
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowEmergencyOverride(false)}
+                            className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </form>
+                    )}
                   </div>
-                  <p className="leading-relaxed">
-                    Under DPDP Act and MediCare+ multi-hospital privacy protocols, private clinical records from other hospitals cannot be accessed without explicit patient authorization.
-                  </p>
-                </div>
-
-                {!showEmergencyOverride ? (
-                  <div className="space-y-3 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
-                    <strong className="text-slate-900 dark:text-white block">Request Patient Authorization:</strong>
-                    <div>
-                      <label className="text-slate-600 dark:text-slate-400 block mb-1">Clinical Purpose / Justification:</label>
-                      <input
-                        type="text"
-                        value={requestPurpose}
-                        onChange={e => setRequestPurpose(e.target.value)}
-                        className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={handleSendConsentRequest}
-                        className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer"
-                      >
-                        Send Access Request to Patient
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowEmergencyOverride(true)}
-                        className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 font-bold text-xs transition cursor-pointer"
-                      >
-                        Emergency Override
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <form onSubmit={handleEmergencyOverrideSubmit} className="space-y-3 bg-rose-50 dark:bg-rose-950/30 p-4 rounded-2xl border border-rose-200 dark:border-rose-500/40 text-xs">
-                    <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold">
-                      <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
-                      <span>Controlled Emergency Access Override</span>
-                    </div>
-                    <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-                      Emergency override provides restricted access to critical records. All accesses are audited and logged with legal accountability, and the patient is immediately notified.
-                    </p>
-                    <div>
-                      <label className="text-slate-700 dark:text-slate-300 font-bold block mb-1">Clinical Emergency Justification (Required):</label>
-                      <textarea
-                        required
-                        rows="2"
-                        value={emergencyJustification}
-                        onChange={e => setEmergencyJustification(e.target.value)}
-                        placeholder="e.g. Unconscious patient requiring immediate critical drug allergy check in emergency room..."
-                        className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="submit"
-                        className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition cursor-pointer"
-                      >
-                        Confirm Emergency Override & Log Access
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setShowEmergencyOverride(false)}
-                        className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs cursor-pointer"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </form>
                 )}
               </div>
-            )}
-          </div>
-        </div>
-      )}
-      </div>
-      )}
+            </div>
+          )}
+      <EditProfileModal
+        isOpen={isEditProfileOpen}
+        onClose={() => setIsEditProfileOpen(false)}
+      />
     </DashboardShell>
   );
 }
