@@ -102,9 +102,18 @@ export default function PharmacyDashboard({ activeTab }) {
     });
   };
 
-  // Identify low stock medicine lists
+  // Identify low stock medicine lists & inventory valuation for alerts/reports
   const lowStockMeds = pharmacyMeds.filter(m => m.stockQuantity <= m.lowStockLimit);
   const totalMedsCount = pharmacyMeds.length;
+  const totalInventoryValue = pharmacyMeds.reduce((sum, m) => sum + Number(m.price || 0) * Number(m.stockQuantity || 0), 0);
+  const soonExpiringMeds = pharmacyMeds.filter((m) => {
+    if (!m.expiryDate) return false;
+    const diffDays = (new Date(m.expiryDate) - new Date()) / (1000 * 60 * 60 * 24);
+    return diffDays <= 90;
+  });
+  const displayedMeds = activeTab === 'alerts'
+    ? pharmacyMeds.filter((m) => m.stockQuantity <= m.lowStockLimit || soonExpiringMeds.includes(m))
+    : pharmacyMeds;
 
   return (
     <div className="space-y-8 text-left">
@@ -118,17 +127,17 @@ export default function PharmacyDashboard({ activeTab }) {
           color="bg-purple-50 text-purple-600 border-purple-100"
         />
         <MetricCard
-          title="Low Stock Medicines"
-          value={lowStockMeds.length}
-          icon={AlertTriangle}
-          color={lowStockMeds.length > 0 ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-slate-50 text-slate-400'}
+          title={activeTab === 'reports' ? 'Estimated Inventory Value' : 'Low Stock Medicines'}
+          value={activeTab === 'reports' ? `₹${totalInventoryValue.toLocaleString()}` : lowStockMeds.length}
+          icon={activeTab === 'reports' ? Layers : AlertTriangle}
+          color={lowStockMeds.length > 0 && activeTab !== 'reports' ? 'bg-rose-50 text-rose-600 border-rose-100' : 'bg-purple-50 text-purple-600 border-purple-100'}
         />
         <div className="col-span-2 sm:col-span-1">
           <MetricCard
-            title="Critical Alerts"
-            value={lowStockMeds.length > 0 ? 'Action Required' : 'All Wards Stocked'}
+            title={activeTab === 'alerts' ? 'Expiring ≤ 90 Days' : 'Critical Alerts'}
+            value={activeTab === 'alerts' ? soonExpiringMeds.length : (lowStockMeds.length > 0 ? 'Action Required' : 'All Wards Stocked')}
             icon={BadgeAlert}
-            color={lowStockMeds.length > 0 ? 'bg-amber-50 text-amber-600 border-amber-100' : 'bg-slate-50 text-slate-400'}
+            color={lowStockMeds.length > 0 || soonExpiringMeds.length > 0 ? 'bg-amber-50 text-amber-600 border-amber-100' : 'bg-slate-50 text-slate-400'}
           />
         </div>
       </div>
@@ -140,8 +149,16 @@ export default function PharmacyDashboard({ activeTab }) {
         <div className="lg:col-span-2 space-y-4">
           <div className="flex flex-wrap justify-between items-center gap-2.5 border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
-              <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">Pharmacy Inventory Directory</h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Track and adjust stock levels. Low stock items are flagged.</p>
+              <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider">
+                {activeTab === 'alerts' ? 'Stock & Expiry Alert Watchlist' : activeTab === 'reports' ? 'Pharmacy Inventory & Valuation Report' : 'Pharmacy Inventory Directory'}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {activeTab === 'alerts'
+                  ? `Showing ${displayedMeds.length} medicine entries below reorder threshold or nearing expiry.`
+                  : activeTab === 'reports'
+                  ? `${totalMedsCount} SKUs tracked • Total retail valuation ₹${totalInventoryValue.toLocaleString()}`
+                  : 'Track and adjust stock levels. Low stock items are flagged.'}
+              </p>
             </div>
             <button
               onClick={() => setShowAddForm(!showAddForm)}
@@ -167,7 +184,7 @@ export default function PharmacyDashboard({ activeTab }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
-                  {pharmacyMeds.map(med => {
+                  {displayedMeds.map(med => {
                     const isLow = med.stockQuantity <= med.lowStockLimit;
                     const isEditing = editMedId === (med._id || med.id);
                     

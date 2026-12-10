@@ -681,8 +681,13 @@ export default function ReceptionistDashboard({ activeTab }) {
 
   switch (activeTab) {
     case 'dashboard': return renderDashboard();
-    case 'register': return renderRegister();
-    case 'beds': return renderDashboard();
+    case 'register':
+    case 'registration':
+      return renderRegister();
+    case 'intake':
+    case 'admissions':
+    case 'beds':
+      return renderDashboard();
     default: return renderDashboard();
   }
 }

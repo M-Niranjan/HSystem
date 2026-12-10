@@ -82,12 +82,12 @@ export default function SuperAdminTabs({ activeSection, hospitals = [], dashboar
     loadSection();
   }, [loadSection]);
 
-  // --- SUBSCRIPTIONS & PLANS ---
-  if (activeSection === 'subscriptions') {
+  // --- SUBSCRIPTION PLANS ---
+  if (activeSection === 'plans') {
     const tiers = [
       { code: 'BASIC', price: '$99/mo', doctorsLimit: 10, staffLimit: 25, features: 'OPD Appointments, Pharmacy, Basic Lab & Tenant Portal' },
-      { code: 'PROFESSIONAL', price: '$249/mo', doctorsLimit: 35, staffLimit: 100, features: 'All Basic + Radiology PACS, HR Payroll, Insurance Billing' },
-      { code: 'ENTERPRISE', price: '$599/mo', doctorsLimit: 150, staffLimit: 500, features: 'Unlimited Multi-Branch Analytics, Consent Sharing & Dedicated SLA' }
+      { code: 'PROFESSIONAL', price: '$249/mo', doctorsLimit: 35, staffLimit: 100, features: 'All Basic + Radiology PACS, HR Payroll, Inventory & Insurance Billing' },
+      { code: 'ENTERPRISE', price: '$599/mo', doctorsLimit: 150, staffLimit: 500, features: 'Unlimited Multi-Branch Analytics, Consent Sharing, Audit Trail & Dedicated SLA' }
     ];
     return (
       <div className="space-y-6 text-left">
@@ -111,22 +111,77 @@ export default function SuperAdminTabs({ activeSection, hospitals = [], dashboar
             );
           })}
         </div>
+      </div>
+    );
+  }
+
+  // --- HOSPITAL SUBSCRIPTIONS ---
+  if (activeSection === 'subscriptions') {
+    return (
+      <div className="p-5 rounded-3xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 space-y-3 text-left">
+        <h3 className="font-bold text-sm flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500" /> Active Tenant Subscriptions ({hospitals.length})</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-400">
+              <tr><th className="py-2.5 px-3">Hospital</th><th className="py-2.5 px-3">Code</th><th className="py-2.5 px-3">Plan Tier</th><th className="py-2.5 px-3">Tenant Status</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+              {hospitals.map((h) => (
+                <tr key={h._id || h.hospitalCode}>
+                  <td className="py-2.5 px-3 font-bold">{h.hospitalName || h.name}</td>
+                  <td className="py-2.5 px-3 font-mono">{h.hospitalCode}</td>
+                  <td className="py-2.5 px-3 font-bold text-sky-500">{h.subscriptionPlan || 'BASIC'}</td>
+                  <td className="py-2.5 px-3">{h.status}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  // --- SAAS REVENUE & BILLING ---
+  if (activeSection === 'revenue') {
+    const planPrices = { BASIC: 99, PROFESSIONAL: 249, ENTERPRISE: 599 };
+    const activeHospitals = hospitals.filter((h) => h.status === 'ACTIVE');
+    const mrr = activeHospitals.reduce((sum, h) => sum + (planPrices[h.subscriptionPlan || 'BASIC'] || 99), 0);
+    return (
+      <div className="space-y-6 text-left">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <MetricCard title="Monthly Recurring Revenue" value={`$${mrr.toLocaleString()}`} icon={DollarSign} color="bg-emerald-500/10 text-emerald-500 border-emerald-500/20" />
+          <MetricCard title="Projected Annual ARR" value={`$${(mrr * 12).toLocaleString()}`} icon={BarChart3} color="bg-sky-500/10 text-sky-500 border-sky-500/20" />
+          <MetricCard title="Billable Active Tenants" value={activeHospitals.length} icon={CheckCircle2} color="bg-indigo-500/10 text-indigo-500 border-indigo-500/20" />
+          <MetricCard title="Collection Status" value="99.4% On-Time" icon={ShieldCheck} color="bg-teal-500/10 text-teal-500 border-teal-500/20" />
+        </div>
         <div className="p-5 rounded-3xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 space-y-3">
-          <h3 className="font-bold text-sm flex items-center gap-2"><DollarSign className="w-4 h-4 text-emerald-500" /> Hospital Billing &amp; Subscription Roster</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold text-sm flex items-center gap-2"><DollarSign className="w-4 h-4 text-emerald-500" /> SaaS Tenant Billing Ledger</h3>
+            <button
+              type="button"
+              onClick={() => exportRecordsToCsv('saas-revenue-ledger.csv', [{ label: 'Hospital', key: 'hospitalName' }, { label: 'Code', key: 'hospitalCode' }, { label: 'Plan', key: 'subscriptionPlan' }, { label: 'Status', key: 'status' }], hospitals)}
+              className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Export CSV
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 dark:border-white/10 text-[10px] uppercase text-slate-400">
-                <tr><th className="py-2.5 px-3">Hospital</th><th className="py-2.5 px-3">Code</th><th className="py-2.5 px-3">Tier</th><th className="py-2.5 px-3">Status</th></tr>
+                <tr><th className="py-2.5 px-3">Hospital</th><th className="py-2.5 px-3">Tier</th><th className="py-2.5 px-3">Monthly Fee</th><th className="py-2.5 px-3">Status</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                {hospitals.map((h) => (
-                  <tr key={h._id || h.hospitalCode}>
-                    <td className="py-2.5 px-3 font-bold">{h.hospitalName || h.name}</td>
-                    <td className="py-2.5 px-3 font-mono">{h.hospitalCode}</td>
-                    <td className="py-2.5 px-3 font-bold text-sky-500">{h.subscriptionPlan || 'BASIC'}</td>
-                    <td className="py-2.5 px-3">{h.status}</td>
-                  </tr>
-                ))}
+                {hospitals.map((h) => {
+                  const tier = h.subscriptionPlan || 'BASIC';
+                  return (
+                    <tr key={h._id || h.hospitalCode}>
+                      <td className="py-2.5 px-3 font-bold">{h.hospitalName || h.name}</td>
+                      <td className="py-2.5 px-3 font-bold text-sky-500">{tier}</td>
+                      <td className="py-2.5 px-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">${planPrices[tier] || 99}/mo</td>
+                      <td className="py-2.5 px-3">{h.status}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

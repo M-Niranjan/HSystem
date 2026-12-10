@@ -73,7 +73,7 @@ router.post('/hr', authorize('HR_MANAGER', 'HOSPITAL_ADMIN', 'admin'), createHRR
 router.put('/hr/:id/status', authorize('HR_MANAGER', 'HOSPITAL_ADMIN', 'admin'), updateHRStatus);
 
 // Inventory Supplies & Equipment
-router.get('/inventory', authorize('INVENTORY_MANAGER', 'PHARMACIST', 'HOSPITAL_ADMIN', 'admin'), getInventoryItems);
+router.get('/inventory', authorize('INVENTORY_MANAGER', 'PHARMACIST', 'LAB_TECHNICIAN', 'RADIOLOGIST', 'HOSPITAL_ADMIN', 'admin'), getInventoryItems);
 router.post('/inventory', authorize('INVENTORY_MANAGER', 'HOSPITAL_ADMIN', 'admin'), createInventoryItem);
 router.put('/inventory/:id', authorize('INVENTORY_MANAGER', 'HOSPITAL_ADMIN', 'admin'), adjustInventoryItem);
 

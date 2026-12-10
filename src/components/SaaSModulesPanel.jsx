@@ -25,6 +25,8 @@ import { getApiUrl } from '../utils/api';
 import { exportRecordsToCsv } from '../utils/exportCsv';
 import BoundedSelect from './BoundedSelect';
 import MetricCard from './MetricCard';
+import { DataTableSkeleton } from './ErrorPages';
+import { MotionCrossfade, VirtualizedList } from './MotionPrimitives';
 
 const API_URL = getApiUrl();
 
@@ -39,7 +41,14 @@ const authCfg = (token, hospitalId) => ({
  * Shared SaaS Clinical & Operational Modules:
  * Radiology | Billing & Insurance | HR Management | Inventory | Nursing Care | Pharmacy Dispense | Departments | Audit | Support
  */
-function SaaSModulesPanel({ mode, hospitalId: explicitHospitalId, readOnlyPatient = false }) {
+function SaaSModulesPanel({
+  mode,
+  hospitalId: explicitHospitalId,
+  readOnlyPatient = false,
+  subView = '',
+  modalityFilter = '',
+  sectionTitle = ''
+}) {
   const dispatch = useDispatch();
   const { user, token } = useSelector((state) => state.auth);
   const { pharmacyMeds } = useSelector((state) => state.data);
@@ -131,15 +140,55 @@ function SaaSModulesPanel({ mode, hospitalId: explicitHospitalId, readOnlyPatien
 
   useEffect(() => {
     setSearch('');
-    setStatusFilter('ALL');
+    if (mode === 'radiology') {
+      if (subView === 'requests') setStatusFilter('Requested');
+      else if (subView === 'appointments') setStatusFilter('Scheduled');
+      else if (subView === 'reports') setStatusFilter('Verified');
+      else setStatusFilter('ALL');
+      if (modalityFilter) {
+        setRadForm((prev) => ({ ...prev, modality: modalityFilter }));
+      }
+    } else if (mode === 'billing') {
+      if (subView === 'refunds') setStatusFilter('Refunded');
+      else setStatusFilter('ALL');
+    } else if (mode === 'hr') {
+      const hrTypeMap = {
+        attendance: 'Attendance',
+        shifts: 'Shift',
+        leave: 'Leave',
+        payroll: 'Payroll',
+        recruitment: 'Leave',
+        performance: 'Leave'
+      };
+      if (hrTypeMap[subView]) {
+        setHrForm((prev) => ({ ...prev, recordType: hrTypeMap[subView] }));
+      }
+      setStatusFilter('ALL');
+    } else {
+      setStatusFilter('ALL');
+    }
     loadModuleData(false);
-  }, [loadModuleData]);
+  }, [loadModuleData, mode, subView, modalityFilter]);
 
   const query = search.trim().toLowerCase();
+
+  // Realistic Shimmer Skeleton during first-time empty load without flickering on background refreshes
+  if (loading && data.length === 0) {
+    return (
+      <MotionCrossfade stateKey={`skeleton:${mode}`}>
+        <div className="max-w-7xl mx-auto">
+          <DataTableSkeleton rows={5} />
+        </div>
+      </MotionCrossfade>
+    );
+  }
 
   // --- RADIOLOGY VIEW ---
   if (mode === 'radiology') {
     const filtered = data.filter((o) => {
+      if (modalityFilter && String(o.modality || '').toLowerCase() !== modalityFilter.toLowerCase()) {
+        return false;
+      }
       if (statusFilter !== 'ALL' && o.status !== statusFilter) return false;
       if (!query) return true;
       return `${o.patientName} ${o.modality} ${o.bodyPart} ${o.doctorName}`.toLowerCase().includes(query);
@@ -175,6 +224,16 @@ function SaaSModulesPanel({ mode, hospitalId: explicitHospitalId, readOnlyPatien
 
     return (
       <div className="max-w-7xl mx-auto space-y-6 text-left">
+        {(sectionTitle || modalityFilter) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-sky-500/10 border border-sky-500/20 text-xs">
+            <span className="font-extrabold text-sky-700 dark:text-sky-300">
+              {sectionTitle || `${modalityFilter} Imaging Procedures`}
+            </span>
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              Showing {filtered.length} matching imaging record(s)
+            </span>
+          </div>
+        )}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <MetricCard title="Total Scans" value={data.length} icon={ScanLine} color="bg-sky-500/10 text-sky-500 border-sky-500/20" />
           <MetricCard title="Pending Requests" value={data.filter((d) => d.status === 'Requested').length} icon={AlertTriangle} color="bg-amber-500/10 text-amber-500 border-amber-500/20" />
@@ -411,6 +470,14 @@ function SaaSModulesPanel({ mode, hospitalId: explicitHospitalId, readOnlyPatien
 
     return (
       <div className="max-w-7xl mx-auto space-y-6 text-left">
+        {sectionTitle && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs">
+            <span className="font-extrabold text-emerald-700 dark:text-emerald-300">{sectionTitle}</span>
+            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              Showing {filtered.length} invoice(s)
+            </span>
+          </div>
+        )}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <MetricCard title="Net Collected" value={`$${billingSummary?.netRevenue ?? 0}`} icon={CreditCard} color="bg-emerald-500/10 text-emerald-500 border-emerald-500/20" />
           <MetricCard title="Pending Receivables" value={`$${billingSummary?.pendingReceivables ?? 0}`} icon={AlertTriangle} color="bg-amber-500/10 text-amber-500 border-amber-500/20" />
@@ -649,11 +716,26 @@ function SaaSModulesPanel({ mode, hospitalId: explicitHospitalId, readOnlyPatien
         dispatch(triggerToast('Inventory cannot drop below 0 units.', 'error'));
         return;
       }
+      const targetId = item._id || item.id;
+      const previousSnapshot = data;
+      // Optimistic quantity + status reflection
+      setData((prev) =>
+        prev.map((row) =>
+          (row._id || row.id) === targetId
+            ? {
+                ...row,
+                quantity: nextQty,
+                status: nextQty <= Number(row.reorderLevel || 10) ? 'Low Stock' : 'In Stock'
+              }
+            : row
+        )
+      );
       try {
-        await axios.put(`${API_URL}/saas/inventory/${item._id || item.id}`, { quantity: nextQty }, authCfg(token, hospId));
-        reloadFresh();
+        await axios.put(`${API_URL}/saas/inventory/${targetId}`, { quantity: nextQty }, authCfg(token, hospId));
+        invalidateCache(`saas:${hospId}:inventory`);
       } catch (err) {
-        dispatch(triggerToast(err.response?.data?.message || 'Stock adjustment failed', 'error'));
+        setData(previousSnapshot);
+        dispatch(triggerToast(err.response?.data?.message || 'Stock adjustment failed — changes rolled back.', 'error'));
       }
     };
 
@@ -725,11 +807,20 @@ function SaaSModulesPanel({ mode, hospitalId: explicitHospitalId, readOnlyPatien
     };
 
     const handleToggleTask = async (log) => {
+      const targetId = log._id || log.id;
+      const previousSnapshot = data;
+      // Optimistic task toggle with automatic rollback on network failure
+      setData((prev) =>
+        prev.map((row) =>
+          (row._id || row.id) === targetId ? { ...row, completed: !row.completed } : row
+        )
+      );
       try {
-        await axios.put(`${API_URL}/saas/nursing/${log._id || log.id}/toggle`, {}, authCfg(token, hospId));
-        reloadFresh();
+        await axios.put(`${API_URL}/saas/nursing/${targetId}/toggle`, {}, authCfg(token, hospId));
+        invalidateCache(`saas:${hospId}:nursing`);
       } catch {
-        // Ignore
+        setData(previousSnapshot);
+        dispatch(triggerToast('Could not update task status — reverted.', 'error'));
       }
     };
 
@@ -887,8 +978,12 @@ function SaaSModulesPanel({ mode, hospitalId: explicitHospitalId, readOnlyPatien
             <Download className="w-3.5 h-3.5" /> Export Logs
           </button>
         </div>
-        <div className="space-y-2 max-h-[520px] overflow-y-auto">
-          {data.map((log, i) => (
+        <VirtualizedList
+          items={data}
+          itemHeight={64}
+          containerHeight={520}
+          className="max-h-[520px] hide-scrollbar"
+          renderItem={(log, i) => (
             <div key={log._id || log.id || i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-white/5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div>
                 <span className="font-extrabold text-emerald-600 dark:text-emerald-400">[{log.module}]</span>{' '}
@@ -897,8 +992,8 @@ function SaaSModulesPanel({ mode, hospitalId: explicitHospitalId, readOnlyPatien
               </div>
               <span className="text-[10px] text-slate-400 font-mono">{log.createdAt ? new Date(log.createdAt).toLocaleString() : ''}</span>
             </div>
-          ))}
-        </div>
+          )}
+        />
       </div>
     );
   }

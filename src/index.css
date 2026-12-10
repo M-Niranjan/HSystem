@@ -356,6 +356,106 @@ body.black-theme select optgroup {
 .animate-in.duration-200 { --enter-duration: 220ms; }
 .animate-in.duration-300 { --enter-duration: 300ms; }
 
+/* Realistic Shimmer Skeleton Placeholder (GPU gradient sweep) */
+@keyframes medicare-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.14) 25%,
+    rgba(148, 163, 184, 0.28) 50%,
+    rgba(148, 163, 184, 0.14) 75%
+  );
+  background-size: 200% 100%;
+  animation: medicare-shimmer 1.6s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.05) 25%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.05) 75%
+  );
+}
+
+/* MediCare Fluid Motion: Spotlight Hover Surface, Depth Layers & Seamless Theme Interpolation */
+.spotlight-card {
+  position: relative;
+  overflow: hidden;
+  --spot-x: 50%;
+  --spot-y: 50%;
+}
+
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  background: radial-gradient(
+    420px circle at var(--spot-x) var(--spot-y),
+    color-mix(in srgb, var(--accent-primary, #0d9488) 11%, transparent),
+    transparent 62%
+  );
+  z-index: 1;
+}
+
+.dark .spotlight-card::before {
+  background: radial-gradient(
+    440px circle at var(--spot-x) var(--spot-y),
+    color-mix(in srgb, var(--accent-primary, #14b8a6) 16%, transparent),
+    transparent 65%
+  );
+}
+
+.spotlight-card:hover::before {
+  opacity: 1;
+}
+
+.depth-layer-1 {
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 8px 24px -8px rgba(15, 23, 42, 0.08);
+}
+
+.dark .depth-layer-1 {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.3),
+    0 10px 28px -8px rgba(0, 0, 0, 0.45);
+}
+
+.depth-layer-2 {
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.06),
+    0 20px 44px -14px rgba(15, 23, 42, 0.12);
+}
+
+.dark .depth-layer-2 {
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.42),
+    0 22px 48px -12px rgba(0, 0, 0, 0.65);
+}
+
+/* Selective Theme Interpolation (never transitions transform so springs stay crisp) */
+body,
+header,
+aside,
+main,
+.theme-surface {
+  transition-property: background-color, border-color, color;
+  transition-duration: 260ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 /* View & Dashboard Tab Stage Entrances (GPU-only, zero layout shift) */
 .page-stage-enter {
   animation: medicare-page-stage 280ms cubic-bezier(0.34, 1.36, 0.64, 1) both;
@@ -407,43 +507,23 @@ button:not(:disabled):not(.no-press-scale):active,
   height: 0 !important;
 }
 
-/* Hide visible scrollbars on mobile and tablet devices while preserving natural touch scrolling */
-@media (max-width: 1024px) {
-  *,
-  *::before,
-  *::after {
-    -ms-overflow-style: none !important;
-    scrollbar-width: none !important;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  *::-webkit-scrollbar {
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
-  }
+/* Hide visible scrollbars across the entire application while preserving smooth scrolling */
+html,
+body,
+*,
+*::before,
+*::after {
+  -ms-overflow-style: none !important;
+  scrollbar-width: none !important;
+  -webkit-overflow-scrolling: touch;
 }
 
-/* Subtle desktop scrollbar for root viewport only (>= 1025px) */
-@media (min-width: 1025px) {
-  body::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  body::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  body::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 9999px;
-  }
-  body::-webkit-scrollbar-thumb:hover {
-    background: var(--accent-500, #10b981);
-  }
-  .dark body::-webkit-scrollbar-thumb,
-  body.black-theme::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.15);
-  }
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* Glassmorphism details */
@@ -947,6 +1027,117 @@ html.modal-scroll-locked .fixed.inset-0:not(.pointer-events-none),
 html.modal-scroll-locked [role="dialog"][aria-modal="true"] {
   overscroll-behavior: contain;
   touch-action: pan-y;
+}
+
+/* Additional Role-Wide Named Accent Themes: green, purple, teal, orange */
+html[data-accent="green"] {
+  --accent-400: #4ade80;
+  --accent-500: #22c55e;
+  --accent-600: #16a34a;
+  --accent-700: #15803d;
+  --accent-glow: rgba(34, 197, 94, 0.35);
+  --accent-glow-strong: rgba(34, 197, 94, 0.55);
+  --accent-tint: rgba(34, 197, 94, 0.16);
+  --color-emerald-400: #4ade80;
+  --color-emerald-500: #22c55e;
+  --color-emerald-600: #16a34a;
+  --color-emerald-700: #15803d;
+  --color-teal-500: #22c55e;
+  --color-teal-600: #16a34a;
+  --color-teal-700: #15803d;
+}
+
+html[data-accent="purple"] {
+  --accent-400: #c084fc;
+  --accent-500: #a855f7;
+  --accent-600: #9333ea;
+  --accent-700: #7e22ce;
+  --accent-glow: rgba(168, 85, 247, 0.36);
+  --accent-glow-strong: rgba(168, 85, 247, 0.56);
+  --accent-tint: rgba(168, 85, 247, 0.16);
+  --color-emerald-400: #c084fc;
+  --color-emerald-500: #a855f7;
+  --color-emerald-600: #9333ea;
+  --color-emerald-700: #7e22ce;
+  --color-teal-500: #a855f7;
+  --color-teal-600: #9333ea;
+  --color-teal-700: #7e22ce;
+}
+
+html[data-accent="teal"] {
+  --accent-400: #2dd4bf;
+  --accent-500: #14b8a6;
+  --accent-600: #0d9488;
+  --accent-700: #0f766e;
+  --accent-glow: rgba(20, 184, 166, 0.34);
+  --accent-glow-strong: rgba(20, 184, 166, 0.54);
+  --accent-tint: rgba(20, 184, 166, 0.16);
+  --color-emerald-400: #2dd4bf;
+  --color-emerald-500: #14b8a6;
+  --color-emerald-600: #0d9488;
+  --color-emerald-700: #0f766e;
+  --color-teal-500: #14b8a6;
+  --color-teal-600: #0d9488;
+  --color-teal-700: #0f766e;
+}
+
+html[data-accent="orange"] {
+  --accent-400: #fb923c;
+  --accent-500: #f97316;
+  --accent-600: #ea580c;
+  --accent-700: #c2410c;
+  --accent-glow: rgba(249, 115, 22, 0.36);
+  --accent-glow-strong: rgba(249, 115, 22, 0.56);
+  --accent-tint: rgba(249, 115, 22, 0.16);
+  --color-emerald-400: #fb923c;
+  --color-emerald-500: #f97316;
+  --color-emerald-600: #ea580c;
+  --color-emerald-700: #c2410c;
+  --color-teal-500: #f97316;
+  --color-teal-600: #ea580c;
+  --color-teal-700: #c2410c;
+}
+
+/* Compact Density Mode */
+html[data-density="compact"] main {
+  padding-top: 0.75rem !important;
+  padding-bottom: 0.75rem !important;
+}
+html[data-density="compact"] table th,
+html[data-density="compact"] table td {
+  padding-top: 0.45rem !important;
+  padding-bottom: 0.45rem !important;
+}
+
+/* High Contrast Accessibility Mode */
+html[data-contrast="high"] {
+  --border-primary: #64748b;
+}
+html[data-contrast="high"] .border {
+  border-width: 1.5px;
+}
+html[data-contrast="high"] button:focus-visible,
+html[data-contrast="high"] a:focus-visible,
+html[data-contrast="high"] input:focus-visible,
+html[data-contrast="high"] select:focus-visible {
+  outline: 3px solid var(--accent-500, #10b981) !important;
+  outline-offset: 2px !important;
+}
+
+/* Enhanced Keyboard Navigation Focus Rings */
+html[data-kbd="enhanced"] *:focus-visible {
+  outline: 2.5px solid var(--accent-500, #10b981) !important;
+  outline-offset: 2px !important;
+}
+
+/* User-Preferred Reduced Motion Toggle */
+html[data-motion="reduced"] *,
+html[data-motion="reduced"] *::before,
+html[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 /* Respect Reduced Motion Accessibility Preferences Globally */

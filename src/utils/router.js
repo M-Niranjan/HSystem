@@ -28,7 +28,11 @@ export const DASHBOARD_VIEWS = new Set([
   'doctor-login',
   'staff-dashboard',
   'staff-portal',
-  'staff-login'
+  'staff-login',
+  'patient-dashboard',
+  'health-record',
+  'my-records',
+  'my-appointments'
 ]);
 
 const PATH_TO_VIEW = [

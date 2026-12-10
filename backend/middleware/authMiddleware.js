@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import { getTrackedTokenVersion } from '../utils/sessionRegistry.js';
 
 // Canonical role mapping helper
 export const normalizeRole = (role) => {
@@ -28,14 +29,14 @@ export const protect = async (req, res, next) => {
   if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
     try {
       token = req.headers.authorization.split(' ')[1];
-      
+
       if (!token || token === 'null' || token === 'undefined') {
         return res.status(401).json({ message: 'Not authorized, token is missing or malformed' });
       }
 
       // Verify JWT signature using server secret key
       const decoded = jwt.verify(
-        token, 
+        token,
         process.env.JWT_SECRET || 'jwt_super_secret_123'
       );
 
@@ -59,8 +60,18 @@ export const protect = async (req, res, next) => {
 
         // Account status guard
         if (user.status === 'suspended' || user.status === 'disabled') {
-          return res.status(403).json({ 
-            message: `Account is ${user.status}. Please contact system administration.` 
+          return res.status(403).json({
+            message: `Account is ${user.status}. Please contact system administration.`
+          });
+        }
+
+        const activeVersion = Math.max(
+          Number(user.tokenVersion || 0),
+          getTrackedTokenVersion(user.email || user._id)
+        );
+        if (decoded.tokenVersion !== undefined && Number(decoded.tokenVersion) < activeVersion) {
+          return res.status(401).json({
+            message: 'Session revoked after signing out of all devices. Please sign in again.'
           });
         }
 
@@ -72,9 +83,16 @@ export const protect = async (req, res, next) => {
           role: normalizeRole(user.role),
           rawRole: user.role,
           hospitalId: user.hospitalId ? user.hospitalId.toString() : null,
-          status: user.status
+          status: user.status,
+          tokenVersion: activeVersion
         };
       } else {
+        const trackedVersion = getTrackedTokenVersion(decoded.email || userId);
+        if (decoded.tokenVersion !== undefined && Number(decoded.tokenVersion) < trackedVersion) {
+          return res.status(401).json({
+            message: 'Session revoked after signing out of all devices. Please sign in again.'
+          });
+        }
         // Fallback for offline dev/sandbox with decoded verified claims
         req.user = {
           _id: userId,
@@ -84,7 +102,8 @@ export const protect = async (req, res, next) => {
           role: normalizeRole(decoded.role),
           rawRole: decoded.role,
           hospitalId: decoded.hospitalId ? decoded.hospitalId.toString() : (decoded.role === 'PLATFORM_SUPER_ADMIN' ? null : 'hosp_default_1'),
-          status: decoded.status || 'active'
+          status: decoded.status || 'active',
+          tokenVersion: trackedVersion
         };
       }
 
@@ -101,18 +120,18 @@ export const protect = async (req, res, next) => {
 // Role Authorization Check - Supports canonical and legacy roles
 export const authorize = (...allowedRoles) => {
   const normalizedAllowed = allowedRoles.map(r => normalizeRole(r));
-  
+
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({ message: 'Not authorized, session expired' });
     }
 
     const userRole = normalizeRole(req.user.role);
-    
+
     // Check if role is authorized
     if (!normalizedAllowed.includes(userRole)) {
-      return res.status(403).json({ 
-        message: `Forbidden: Access restricted. Required role: [${allowedRoles.join(', ')}]. Current role: [${req.user.role}]` 
+      return res.status(403).json({
+        message: `Forbidden: Access restricted. Required role: [${allowedRoles.join(', ')}]. Current role: [${req.user.role}]`
       });
     }
 

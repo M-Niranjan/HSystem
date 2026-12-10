@@ -8,6 +8,7 @@ import medicareRoutes from './routes/medicareRoutes.js';
 import apiRoutes from './routes/apiRoutes.js';
 import unifiedPatientRoutes from './routes/unifiedPatientRoutes.js';
 import saasRoutes from './routes/saasRoutes.js';
+import settingsRoutes from './routes/settingsRoutes.js';
 import { securityHeaders, createRateLimiter, sanitizeInputs } from './middleware/securityMiddleware.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 import { runMultiTenantMigration } from './migrations/migrateToMultiTenant.js';
@@ -551,6 +552,7 @@ app.use('/api/platform', platformRoutes);
 app.use('/api/hospitals', hospitalRoutes);
 app.use('/api/hospital', hospitalRoutes); // Alias
 app.use('/api/saas', saasRoutes);
+app.use('/api', settingsRoutes);
 app.use('/api', unifiedPatientRoutes); // Unified Patient Health Records & Consent Sharing
 app.use('/api', medicareRoutes);
 app.use('/api', apiRoutes); // Enable pharmacy, lab, beds, emergency, receptionist routes on /api

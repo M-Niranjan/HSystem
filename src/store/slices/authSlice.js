@@ -14,9 +14,9 @@ import {
   rememberRecentRegistration,
   upsertLocalHospital
 } from '../../utils/localHospitals';
-import { 
-  signInWithEmailAndPassword, 
-  createUserWithEmailAndPassword, 
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut,
   sendPasswordResetEmail,
   GoogleAuthProvider,
@@ -26,16 +26,16 @@ import {
   signInWithRedirect,
   getRedirectResult
 } from 'firebase/auth';
-import { 
-  doc, 
-  getDoc, 
-  setDoc, 
-  updateDoc, 
-  deleteDoc, 
-  collection, 
-  getDocs, 
-  query, 
-  where 
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  collection,
+  getDocs,
+  query,
+  where
 } from 'firebase/firestore';
 
 const API_URL = getApiUrl();
@@ -212,12 +212,19 @@ export const registerHospitalThunk = createAsyncThunk(
 export const loginUserThunk = createAsyncThunk(
   'auth/login',
   async (credentials, { rejectWithValue }) => {
-    const { email, password, targetPortal = 'patient', bypass } = credentials;
+    const { email, password, targetPortal = 'patient', bypass, totpCode } = credentials;
     const cleanEmail = (email || '').trim().toLowerCase();
 
     // 1. Attempt Backend API Authentication (Strict Verification, Hospital Status Check, JWT)
     try {
-      const apiRes = await axios.post(`${API_URL}/auth/login`, { email: cleanEmail, password });
+      const apiRes = await axios.post(`${API_URL}/auth/login`, {
+        email: cleanEmail,
+        password,
+        ...(totpCode ? { totpCode } : {})
+      });
+      if (apiRes.data?.requires2FA && !apiRes.data?.token) {
+        return rejectWithValue('2FA_REQUIRED');
+      }
       if (apiRes.data && apiRes.data.token) {
         return {
           id: apiRes.data.id,
@@ -228,14 +235,18 @@ export const loginUserThunk = createAsyncThunk(
           phoneNumber: apiRes.data.phoneNumber,
           gender: apiRes.data.gender,
           department: apiRes.data.department || '',
+          specialization: apiRes.data.specialization || '',
           employeeId: apiRes.data.employeeId || '',
-          profilePhoto: apiRes.data.profilePhoto,
+          avatarUrl: apiRes.data.avatarUrl || '',
+          profilePhoto: apiRes.data.profilePhoto || apiRes.data.avatarUrl || '',
           bloodGroup: apiRes.data.bloodGroup,
           dateOfBirth: apiRes.data.dateOfBirth,
           age: apiRes.data.age,
           globalPatientId: apiRes.data.globalPatientId,
           hospitalId: apiRes.data.hospitalId,
           status: apiRes.data.status,
+          preferences: apiRes.data.preferences || {},
+          twoFactorEnabled: Boolean(apiRes.data.twoFactorEnabled),
           token: apiRes.data.token
         };
       }
@@ -258,7 +269,7 @@ export const loginUserThunk = createAsyncThunk(
         userToken = await firebaseUser.getIdToken();
       } catch (fbAuthError) {
         console.warn('Firebase Auth notice:', fbAuthError.code, fbAuthError.message);
-        
+
         // If user not in Firebase Auth yet, check baseline demo credentials for seamless first run
         const baseline = BASELINE_USERS.find(u => u.email.toLowerCase() === cleanEmail);
         if (baseline && (password === 'password' || password === 'admin123' || bypass)) {
@@ -310,7 +321,7 @@ export const loginUserThunk = createAsyncThunk(
         const localMockUsers = JSON.parse(localStorage.getItem('sh_mock_users') || '[]');
         const allLocal = [...BASELINE_USERS, ...localMockUsers];
         const matched = allLocal.find(u => u.email.toLowerCase() === cleanEmail);
-        
+
         if (matched) {
           userProfile = {
             uid: firebaseUser?.uid || `usr_${cleanEmail}`,
@@ -327,7 +338,7 @@ export const loginUserThunk = createAsyncThunk(
           };
           // Persist to Firestore asynchronously if possible
           if (firebaseUser && db) {
-            syncFirestoreUser(firebaseUser.uid, cleanEmail, userProfile).catch(() => {});
+            syncFirestoreUser(firebaseUser.uid, cleanEmail, userProfile).catch(() => { });
           }
         } else {
           // Default new account profile
@@ -776,11 +787,11 @@ export const onboardEmployeeThunk = createAsyncThunk(
           },
           authToken
             ? {
-                headers: {
-                  Authorization: `Bearer ${authToken}`,
-                  'x-hospital-id': targetHospitalId
-                }
+              headers: {
+                Authorization: `Bearer ${authToken}`,
+                'x-hospital-id': targetHospitalId
               }
+            }
             : undefined
         );
         backendEmployeeId = regRes.data?.id || null;
@@ -887,7 +898,7 @@ export const updateEmployeeStatusThunk = createAsyncThunk(
   async ({ employeeId, email, newStatus }, { rejectWithValue }) => {
     try {
       const cleanEmail = (email || '').toLowerCase();
-      
+
       // Update in Firestore
       if (db) {
         try {
@@ -941,13 +952,13 @@ export const deleteEmployeeThunk = createAsyncThunk(
   async ({ employeeId, email }, { rejectWithValue }) => {
     try {
       const cleanEmail = (email || '').toLowerCase();
-      
+
       // Remove from Firestore
       if (db) {
         try {
           if (employeeId && !employeeId.startsWith('usr_')) {
             await deleteDoc(doc(db, 'users', employeeId));
-            await deleteDoc(doc(db, 'doctors', employeeId)).catch(() => {});
+            await deleteDoc(doc(db, 'doctors', employeeId)).catch(() => { });
           }
           const q = query(collection(db, 'users'), where('email', '==', cleanEmail));
           const querySnap = await getDocs(q);
@@ -981,6 +992,26 @@ export const deleteEmployeeThunk = createAsyncThunk(
       return { employeeId, email: cleanEmail };
     } catch (err) {
       return rejectWithValue(err.message || 'Failed to delete employee.');
+    }
+  }
+);
+
+// WebAuthn Passkey Sign-In (Zero biometric data stored; challenge-signed public key assertion)
+export const loginWithPasskeyThunk = createAsyncThunk(
+  'auth/loginWithPasskey',
+  async ({ email, assertion }, { rejectWithValue }) => {
+    try {
+      const cleanEmail = (email || '').trim().toLowerCase();
+      const { data } = await axios.post(`${API_URL}/auth/webauthn/auth-verify`, {
+        email: cleanEmail,
+        ...assertion
+      });
+      if (!data?.token) {
+        return rejectWithValue('Passkey verification did not return a valid session token.');
+      }
+      return data;
+    } catch (err) {
+      return rejectWithValue(err?.response?.data?.message || 'Passkey sign-in failed.');
     }
   }
 );
@@ -1192,21 +1223,66 @@ const authSlice = createSlice({
           uid: action.payload.uid,
           email: action.payload.email,
           fullName: action.payload.fullName,
+          phoneNumber: action.payload.phoneNumber || '',
+          gender: action.payload.gender || 'Other',
           role: action.payload.role,
           hospitalId: action.payload.hospitalId,
+          globalPatientId: action.payload.globalPatientId || null,
           status: action.payload.status,
           department: action.payload.department,
           specialization: action.payload.specialization,
-          employeeId: action.payload.employeeId
+          employeeId: action.payload.employeeId,
+          avatarUrl: action.payload.avatarUrl || '',
+          profilePhoto: action.payload.profilePhoto || action.payload.avatarUrl || '',
+          preferences: action.payload.preferences || {},
+          twoFactorEnabled: Boolean(action.payload.twoFactorEnabled)
         };
         localStorage.setItem('sh_user', JSON.stringify(state.user));
         localStorage.setItem('sh_token', action.payload.token);
       })
       .addCase(loginUserThunk.rejected, (state, action) => {
         state.loading = false;
+        state.error = action.payload === '2FA_REQUIRED' ? null : action.payload;
+      })
+
+      // WebAuthn Passkey Login
+      .addCase(loginWithPasskeyThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(loginWithPasskeyThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.isAuthenticated = true;
+        state.token = action.payload.token;
+        state.role = action.payload.role;
+        state.status = action.payload.status;
+        state.user = {
+          id: action.payload.id,
+          uid: action.payload.id,
+          email: action.payload.email,
+          fullName: action.payload.fullName,
+          phoneNumber: action.payload.phoneNumber || '',
+          gender: action.payload.gender || 'Other',
+          role: action.payload.role,
+          hospitalId: action.payload.hospitalId,
+          globalPatientId: action.payload.globalPatientId || null,
+          status: action.payload.status,
+          department: action.payload.department || '',
+          specialization: action.payload.specialization || '',
+          employeeId: action.payload.employeeId || '',
+          avatarUrl: action.payload.avatarUrl || '',
+          profilePhoto: action.payload.avatarUrl || '',
+          preferences: action.payload.preferences || {},
+          twoFactorEnabled: true
+        };
+        localStorage.setItem('sh_user', JSON.stringify(state.user));
+        localStorage.setItem('sh_token', action.payload.token);
+      })
+      .addCase(loginWithPasskeyThunk.rejected, (state, action) => {
+        state.loading = false;
         state.error = action.payload;
       })
-      
+
       // Register
       .addCase(registerUserThunk.pending, (state) => {
         state.loading = true;
@@ -1261,7 +1337,6 @@ const authSlice = createSlice({
         const { employeeId, email } = action.payload;
         state.employees = state.employees.filter(emp => emp.email.toLowerCase() !== email && emp.id !== employeeId && emp.uid !== employeeId);
       })
-      
       // OAuth Providers
       .addCase(loginWithGoogleThunk.fulfilled, (state, action) => {
         if (!action.payload) return;

@@ -7,6 +7,7 @@ import {
   triggerToast
 } from '../store/slices/medicareSlice';
 import InfiniteMarquee from '../components/InfiniteMarquee';
+import { CinematicReveal, MagneticButton, SpotlightCard } from '../components/MotionPrimitives';
 import { getDoctorPhoto } from '../utils/doctorPhoto';
 import { Search, Stethoscope, PhoneCall, CalendarCheck, Star, Send, User, CheckCircle2, Building2, MapPin, X, ChevronDown, Check, Mail, MessageCircle, Inbox, AlertCircle, Loader2 } from 'lucide-react';
 import { addNotification } from '../utils/notifications';
@@ -355,14 +356,14 @@ export default function PatientPortal() {
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
+              <MagneticButton
                 type="button"
                 onClick={() => navigateToSection('doctors')}
                 className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-500 dark:hover:bg-emerald-600 text-white font-bold py-3.5 px-6 text-xs shadow-lg shadow-emerald-500/20 transition cursor-pointer"
               >
                 <CalendarCheck className="w-4 h-4" />
                 <span>Book Appointment Now</span>
-              </button>
+              </MagneticButton>
               
               <a
                 href={`tel:${String(selectedHospital?.phone || '18004529000').replace(/[^\d+]/g, '')}`}
@@ -462,68 +463,71 @@ export default function PatientPortal() {
       <InfiniteMarquee />
 
       {/* 3. PATIENT TESTIMONIALS */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
-        <div className="text-center space-y-2">
-          <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">Patient Testimonials</span>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">What Patients Say</h2>
-        </div>
+      <CinematicReveal onceKey="home:testimonials">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+          <div className="text-center space-y-2">
+            <span className="text-[10px] uppercase font-black tracking-widest text-emerald-600 dark:text-emerald-400">Patient Testimonials</span>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">What Patients Say</h2>
+          </div>
 
-        <div
-          onScroll={(e) => {
-            const container = e.currentTarget;
-            const width = container.clientWidth || 1;
-            const nextIdx = Math.round(container.scrollLeft / (width * 0.85));
-            setActiveReviewIdx(Math.max(0, Math.min(2, nextIdx)));
-          }}
-          className="flex md:grid md:grid-cols-3 gap-4 md:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory hide-scrollbar pb-2 -mx-4 px-4 md:mx-0 md:px-0"
-        >
-          {[
-            { quote: "The online booking flow was extremely smooth. I paid with Stripe, walked in at my selected slot, and didn't have to wait a single minute. Dr. Sarah was incredible.", author: "Alice Miller", role: "Cardiac Patient • 1 week ago", rating: 5 },
-            { quote: "Onboarding my child for her annual checkup was simple. The diagnostic report came straight to my inbox, and the checklists prepared us perfectly. 5 stars!", author: "Robert Chen", role: "Parent • 2 weeks ago", rating: 5 },
-            { quote: "The Doctor and Admin dashboards sync up instantly. MediCare+ is by far the most modern medical portal I have ever used. Highly professional clinical teams.", author: "Emily Watson", role: "General Patient • 1 month ago", rating: 5 }
-          ].map((test, index) => (
-            <div key={index} className="w-[86%] sm:w-[70%] md:w-auto shrink-0 snap-center bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 text-left space-y-3.5 shadow-sm">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold shrink-0">
-                    {test.author[0]}
+          <div
+            onScroll={(e) => {
+              const container = e.currentTarget;
+              const width = container.clientWidth || 1;
+              const nextIdx = Math.round(container.scrollLeft / (width * 0.85));
+              setActiveReviewIdx(Math.max(0, Math.min(2, nextIdx)));
+            }}
+            className="flex md:grid md:grid-cols-3 gap-4 md:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory hide-scrollbar pb-2 -mx-4 px-4 md:mx-0 md:px-0"
+          >
+            {[
+              { quote: "The online booking flow was extremely smooth. I paid with Stripe, walked in at my selected slot, and didn't have to wait a single minute. Dr. Sarah was incredible.", author: "Alice Miller", role: "Cardiac Patient • 1 week ago", rating: 5 },
+              { quote: "Onboarding my child for her annual checkup was simple. The diagnostic report came straight to my inbox, and the checklists prepared us perfectly. 5 stars!", author: "Robert Chen", role: "Parent • 2 weeks ago", rating: 5 },
+              { quote: "The Doctor and Admin dashboards sync up instantly. MediCare+ is by far the most modern medical portal I have ever used. Highly professional clinical teams.", author: "Emily Watson", role: "General Patient • 1 month ago", rating: 5 }
+            ].map((test, index) => (
+              <SpotlightCard key={index} className="w-[86%] sm:w-[70%] md:w-auto shrink-0 snap-center bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-white/10 text-left space-y-3.5 shadow-sm depth-layer-1">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs font-bold shrink-0">
+                      {test.author[0]}
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white">{test.author}</h4>
+                      <p className="text-[10px] text-slate-400">{test.role}</p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-white">{test.author}</h4>
-                    <p className="text-[10px] text-slate-400">{test.role}</p>
+                  <div className="flex gap-0.5 shrink-0">
+                    {[...Array(test.rating)].map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 text-amber-500 fill-current" />
+                    ))}
                   </div>
                 </div>
-                <div className="flex gap-0.5 shrink-0">
-                  {[...Array(test.rating)].map((_, i) => (
-                    <Star key={i} className="w-3.5 h-3.5 text-amber-500 fill-current" />
-                  ))}
-                </div>
-              </div>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                "{test.quote}"
-              </p>
-            </div>
-          ))}
-        </div>
+                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  "{test.quote}"
+                </p>
+              </SpotlightCard>
+            ))}
+          </div>
 
-        {/* Mobile Carousel Dots */}
-        <div className="flex md:hidden items-center justify-center gap-1.5">
-          {[0, 1, 2].map((dotIdx) => (
-            <span
-              key={dotIdx}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                activeReviewIdx === dotIdx
-                  ? 'w-5 bg-emerald-500'
-                  : 'w-1.5 bg-slate-300 dark:bg-slate-700'
-              }`}
-            />
-          ))}
-        </div>
-      </section>
+          {/* Mobile Carousel Dots */}
+          <div className="flex md:hidden items-center justify-center gap-1.5">
+            {[0, 1, 2].map((dotIdx) => (
+              <span
+                key={dotIdx}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
+                  activeReviewIdx === dotIdx
+                    ? 'w-5 bg-emerald-500'
+                    : 'w-1.5 bg-slate-300 dark:bg-slate-700'
+                }`}
+              />
+            ))}
+          </div>
+        </section>
+      </CinematicReveal>
 
       {/* 6. CONTACT US */}
-      <section id="contact-us" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-20">
-        <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white rounded-3xl p-6 md:p-10 border border-slate-200 dark:border-slate-800 shadow-xl dark:shadow-2xl flex flex-col md:flex-row gap-8 items-center transition-colors">
+      <CinematicReveal onceKey="home:contact">
+        <section id="contact-us" className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-20">
+          <div className="bg-white dark:bg-slate-950 text-slate-900 dark:text-white rounded-3xl p-6 md:p-10 border border-slate-200 dark:border-slate-800 shadow-xl dark:shadow-2xl flex flex-col md:flex-row gap-8 items-center transition-colors depth-layer-2">
           
           <div className="md:w-1/2 text-left space-y-4">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
@@ -855,6 +859,7 @@ export default function PatientPortal() {
 
         </div>
       </section>
+      </CinematicReveal>
 
     </div>
   );

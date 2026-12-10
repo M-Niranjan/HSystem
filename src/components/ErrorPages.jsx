@@ -125,13 +125,34 @@ export class AppErrorBoundary extends React.Component {
 export function DashboardLoadingSkeleton() {
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-8 space-y-6 animate-in fade-in duration-200">
-      <div className="h-24 rounded-3xl bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-white/10 animate-pulse" />
+      <div className="h-24 rounded-3xl skeleton-shimmer border border-slate-200/80 dark:border-white/10" />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-28 rounded-2xl bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-white/10 animate-pulse" />
+          <div key={i} className="h-28 rounded-2xl skeleton-shimmer border border-slate-200/80 dark:border-white/10 p-4 flex flex-col justify-between">
+            <div className="h-3 w-20 rounded bg-slate-300/40 dark:bg-white/10" />
+            <div className="h-7 w-24 rounded-lg bg-slate-300/50 dark:bg-white/15" />
+          </div>
         ))}
       </div>
-      <div className="h-80 rounded-3xl bg-white/75 dark:bg-slate-900/75 border border-slate-200/80 dark:border-white/10 animate-pulse" />
+      <div className="h-72 rounded-3xl skeleton-shimmer border border-slate-200/80 dark:border-white/10 p-5 space-y-3">
+        {[1, 2, 3, 4].map((row) => (
+          <div key={row} className="h-11 rounded-2xl bg-slate-200/50 dark:bg-white/[0.06]" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function DataTableSkeleton({ rows = 5 }) {
+  return (
+    <div className="rounded-3xl bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 p-5 space-y-3">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-200/70 dark:border-white/10">
+        <div className="h-5 w-44 rounded-lg skeleton-shimmer" />
+        <div className="h-8 w-28 rounded-xl skeleton-shimmer" />
+      </div>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="h-12 rounded-2xl skeleton-shimmer" />
+      ))}
     </div>
   );
 }

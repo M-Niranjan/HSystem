@@ -31,18 +31,12 @@ import {
   Share2,
   ShieldCheck,
   AlertTriangle,
-  ScanLine,
-  HeartPulse,
-  LayoutDashboard,
   DollarSign,
   Users,
   FileText,
   FlaskConical,
-  User,
   Search,
-  Pencil,
-  Printer,
-  LogOut
+  Printer
 } from 'lucide-react';
 import {
   fetchDoctorCrossHospitalRecordsThunk,
@@ -54,9 +48,11 @@ import {
 } from '../store/slices/dataSlice';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
 import DashboardShell from '../components/DashboardShell';
+import UnifiedSettingsPanel from '../components/UnifiedSettingsPanel';
 import SaaSModulesPanel from '../components/SaaSModulesPanel';
-import EditProfileModal from '../components/EditProfileModal';
 import BoundedSelect from '../components/BoundedSelect';
+import { MotionStaggerGrid, MotionStaggerItem } from '../components/MotionPrimitives';
+import { buildDoctorNavGroups } from '../config/navigationConfig';
 import { pushAppHistory } from '../utils/router';
 import './Login.css';
 
@@ -66,14 +62,21 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
   const { doctors, appointments, selectedHospital, publicHospitals } = useSelector(state => state.medicare);
   const { labReports = [] } = useSelector(state => state.data);
   const [doctorSection, setDoctorSection] = useState(initialTab || 'dashboard');
+
+  useEffect(() => {
+    if (initialTab) {
+      setDoctorSection(initialTab);
+    }
+  }, [initialTab]);
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [isOnDuty, setIsOnDuty] = useState(true);
   const [queueTab, setQueueTab] = useState('active'); // 'active' | 'completed' | 'all'
   const [queueSearch, setQueueSearch] = useState('');
   const [patientSearch, setPatientSearch] = useState('');
   const [labSearch, setLabSearch] = useState('');
+  const [optimisticStatuses, setOptimisticStatuses] = useState({});
+  const [labSubTab, setLabSubTab] = useState('request'); // 'request' | 'results'
   const [globalLookupId, setGlobalLookupId] = useState('MED-PAT-0001');
-  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
   const [prescribingApp, setPrescribingApp] = useState(null);
   const [issuedPrescriptions, setIssuedPrescriptions] = useState([]);
   const [prescriptionForm, setPrescriptionForm] = useState({
@@ -365,8 +368,13 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
     );
   }
 
-  // CALCULATE DOCTOR METRICS
-  const doctorApps = appointments.filter(app => app.doctorId === currentDoctor._id || app.doctorId === currentDoctor.id);
+  // CALCULATE DOCTOR METRICS (merged with optimistic status updates)
+  const doctorApps = appointments
+    .filter(app => app.doctorId === currentDoctor._id || app.doctorId === currentDoctor.id)
+    .map((app) => {
+      const id = app._id || app.id;
+      return optimisticStatuses[id] ? { ...app, status: optimisticStatuses[id] } : app;
+    });
   const totalAppsCount = doctorApps.length;
   const completedApps = doctorApps.filter(app => app.status === 'Completed');
   const _cancelledAppsCount = doctorApps.filter(app => app.status === 'Cancelled').length;
@@ -538,14 +546,25 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
   };
 
   const handleUpdateStatus = (appId, newStatus) => {
+    setOptimisticStatuses((prev) => ({ ...prev, [appId]: newStatus }));
     dispatch(updateAppointmentStatusThunk({ id: appId, status: newStatus }))
       .unwrap()
       .then(() => {
+        setOptimisticStatuses((prev) => {
+          const copy = { ...prev };
+          delete copy[appId];
+          return copy;
+        });
         dispatch(triggerToast(`Appointment status updated to ${newStatus}.`, newStatus === 'Cancelled' ? 'warning' : 'success'));
         dispatch(fetchDoctorAppointmentsThunk());
       })
       .catch((err) => {
-        dispatch(triggerToast(err || 'Failed to update appointment status.', 'error'));
+        setOptimisticStatuses((prev) => {
+          const copy = { ...prev };
+          delete copy[appId];
+          return copy;
+        });
+        dispatch(triggerToast(err || 'Failed to update appointment status — rolled back.', 'error'));
       });
   };
 
@@ -574,7 +593,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
       dosage: prescriptionForm.dosage,
       duration: prescriptionForm.duration,
       notes: prescriptionForm.notes
-    })).catch(() => {});
+    })).catch(() => { });
     setIssuedPrescriptions((prev) => [
       {
         id: `rx_${Date.now()}`,
@@ -594,7 +613,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
   const handleStandalonePrescriptionSubmit = (e) => {
     e.preventDefault();
     if (!rxStandaloneForm.patientName.trim() || !rxStandaloneForm.medication.trim()) return;
-    dispatch(addPrescriptionThunk(rxStandaloneForm)).catch(() => {});
+    dispatch(addPrescriptionThunk(rxStandaloneForm)).catch(() => { });
     setIssuedPrescriptions((prev) => [
       {
         id: `rx_${Date.now()}`,
@@ -616,7 +635,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
   const handleSubmitLabRequest = (e) => {
     e.preventDefault();
     if (!labOrderForm.patientName.trim() || !labOrderForm.testName.trim()) return;
-    dispatch(requestLabTestThunk(labOrderForm)).catch(() => {});
+    dispatch(requestLabTestThunk(labOrderForm)).catch(() => { });
     setSubmittedLabOrders((prev) => [
       {
         id: `labreq_${Date.now()}`,
@@ -721,34 +740,11 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
     (publicHospitals || []).find((h) => String(h?._id || '') === String(user?.hospitalId || '')) ||
     selectedHospital;
 
-  const doctorNavGroups = [
-    {
-      category: 'Clinical Practice',
-      items: [
-        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { id: 'appointments', label: 'My Appointments', icon: Calendar, badge: activeQueue.length },
-        { id: 'patients', label: 'My Patients', icon: Users, badge: uniquePatients.length },
-        { id: 'medical-records', label: 'Medical Records', icon: FileText },
-        { id: 'prescriptions', label: 'Prescriptions', icon: Pill, badge: issuedPrescriptions.length }
-      ]
-    },
-    {
-      category: 'Diagnostics & Ward Care',
-      items: [
-        { id: 'lab-requests', label: 'Laboratory Requests', icon: FlaskConical, badge: submittedLabOrders.length },
-        { id: 'lab-results', label: 'Laboratory Results', icon: Activity, badge: labReports.length },
-        { id: 'radiology', label: 'Radiology Requests', icon: ScanLine },
-        { id: 'nursing', label: 'Ward Vitals & Nurse Logs', icon: HeartPulse }
-      ]
-    },
-    {
-      category: 'Schedule & Account',
-      items: [
-        { id: 'schedule', label: 'Doctor Schedule', icon: Calendar },
-        { id: 'profile', label: 'My Profile', icon: User }
-      ]
-    }
-  ];
+  const doctorNavGroups = buildDoctorNavGroups({
+    activeQueueCount: activeQueue.length,
+    patientsCount: uniquePatients.length,
+    labCount: labReports.length
+  });
 
   const handleSelectDoctorSection = (sec) => {
     setDoctorSection(sec);
@@ -767,6 +763,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
       accent="emerald"
       theme={theme}
       setTheme={setTheme}
+      subscriptionPlan={doctorHosp?.subscriptionPlan || 'ENTERPRISE'}
       headerActions={
         <button
           type="button"
@@ -774,19 +771,63 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
             setIsOnDuty(!isOnDuty);
             dispatch(triggerToast(`Practitioner Duty Status: ${!isOnDuty ? 'ON DUTY (Accepting Patients)' : 'ON BREAK (Queue Paused)'}`, !isOnDuty ? 'success' : 'info'));
           }}
-          className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl border text-[10px] sm:text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap ${
-            isOnDuty
-              ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
-              : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/40 text-amber-700 dark:text-amber-300'
-          }`}
+          className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-xl border text-[10px] sm:text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap ${isOnDuty
+            ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+            : 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/40 text-amber-700 dark:text-amber-300'
+            }`}
         >
           <span className={`w-2 h-2 rounded-full ${isOnDuty ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
           <span>{isOnDuty ? 'ON DUTY' : 'ON BREAK'}</span>
         </button>
       }
     >
-      {doctorSection === 'radiology' && <SaaSModulesPanel mode="radiology" hospitalId={user?.hospitalId} />}
-      {doctorSection === 'nursing' && <SaaSModulesPanel mode="nursing" hospitalId={user?.hospitalId} />}
+      {doctorSection === 'settings' && (
+        <UnifiedSettingsPanel
+          theme={theme}
+          setTheme={setTheme}
+          hospitalName={doctorHosp?.name || doctorHosp?.hospitalName || 'MediCare+ Central Hospital'}
+          hospitalCode={doctorHosp?.hospitalCode || user?.hospitalCode || 'MED-001'}
+        />
+      )}
+      {doctorSection === 'consultations' && (
+        <div className="max-w-7xl mx-auto space-y-4 text-left select-none">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white">Active Clinical Consultations ({activeQueue.length})</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Open consultation rooms, review patient vitals, issue E-Prescriptions, and record diagnoses.</p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+                {isOnDuty ? 'Accepting Patients' : 'On Break'}
+              </span>
+            </div>
+            {activeQueue.length === 0 ? (
+              <p className="py-10 text-center text-xs text-slate-500">No active waiting consultations right now.</p>
+            ) : (
+              <div className="space-y-3">
+                {activeQueue.map((app, i) => {
+                  const vitals = getPatientVitals(app, i);
+                  return (
+                    <div key={app._id || app.id || i} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-white">{app.patientName}</h4>
+                          <p className="text-xs text-slate-500">{app.date} • {app.slot} • BP {vitals.bp} • HR {vitals.hr}</p>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button type="button" onClick={() => handleStartConsultation(app)} className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Open Consult Room</button>
+                          <button type="button" onClick={() => handleOpenPrescription(app)} className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">Write Prescription</button>
+                          <button type="button" onClick={() => handleUpdateStatus(app._id || app.id, 'Completed')} className="px-3 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-bold cursor-pointer">Mark Completed</button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {doctorSection === 'appointments' && (
         <div className="max-w-7xl mx-auto space-y-4 text-left select-none">
           <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
@@ -900,7 +941,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
                       <div className="flex flex-wrap gap-1.5">
                         <button type="button" onClick={() => handleOpenCrossHospitalRecords(p.latestAppointment)} className="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer">Medical Records</button>
                         <button type="button" onClick={() => handleOpenPrescription(p.latestAppointment)} className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer">Write Rx</button>
-                        <button type="button" onClick={() => { setLabOrderForm((prev) => ({ ...prev, patientName: p.name })); handleSelectDoctorSection('lab-requests'); }} className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">Order Lab Test</button>
+                        <button type="button" onClick={() => { setLabOrderForm((prev) => ({ ...prev, patientName: p.name })); setLabSubTab('request'); handleSelectDoctorSection('diagnostic-requests'); }} className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer">Order Lab Test</button>
                       </div>
                     </div>
                   ))}
@@ -985,104 +1026,112 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
         </div>
       )}
 
-      {doctorSection === 'lab-requests' && (
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 text-left select-none">
-          <form onSubmit={handleSubmitLabRequest} className="lg:col-span-5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 h-fit shadow-sm">
-            <h3 className="font-bold text-sm flex items-center gap-2 text-slate-900 dark:text-white">
-              <FlaskConical className="w-4 h-4 text-teal-500" /> Order Diagnostic Laboratory Panel
-            </h3>
-            <input required value={labOrderForm.patientName} onChange={(e) => setLabOrderForm({ ...labOrderForm, patientName: e.target.value })} placeholder="Patient Full Name *" className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
-            <BoundedSelect
-              value={labOrderForm.testName}
-              onChange={(val) => setLabOrderForm({ ...labOrderForm, testName: val })}
-              accent="emerald"
-              options={[
-                { value: 'Complete Blood Count (CBC)', label: 'Complete Blood Count (CBC)' },
-                { value: 'Lipid Profile & Cholesterol', label: 'Lipid Profile & Cholesterol' },
-                { value: 'HbA1c & Fasting Glucose', label: 'HbA1c & Fasting Glucose' },
-                { value: 'Liver Function Test (LFT)', label: 'Liver Function Test (LFT)' },
-                { value: 'Kidney Function Test (KFT)', label: 'Kidney Function Test (KFT)' },
-                { value: 'Thyroid Profile (T3, T4, TSH)', label: 'Thyroid Profile (T3, T4, TSH)' }
-              ]}
-            />
-            <BoundedSelect
-              value={labOrderForm.priority}
-              onChange={(val) => setLabOrderForm({ ...labOrderForm, priority: val })}
-              accent="emerald"
-              options={[
-                { value: 'Routine', label: 'Routine Priority' },
-                { value: 'Urgent', label: 'Urgent (2 Hr Turnaround)' },
-                { value: 'STAT', label: 'STAT (Immediate Emergency)' }
-              ]}
-            />
-            <textarea rows={2} value={labOrderForm.notes} onChange={(e) => setLabOrderForm({ ...labOrderForm, notes: e.target.value })} placeholder="Clinical indication / fasting guidance..." className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
-            <button type="submit" className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer">
-              Send Requisition to Laboratory
-            </button>
-          </form>
+      {(doctorSection === 'diagnostic-requests' || doctorSection === 'diagnostic-reports' || doctorSection === 'lab') && (
+        <div className="max-w-7xl mx-auto space-y-6 text-left select-none">
+          {(doctorSection === 'diagnostic-requests' || (doctorSection === 'lab' && labSubTab === 'request')) && (
+            <>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <form onSubmit={handleSubmitLabRequest} className="lg:col-span-5 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 h-fit shadow-sm">
+                  <h3 className="font-bold text-sm flex items-center gap-2 text-slate-900 dark:text-white">
+                    <FlaskConical className="w-4 h-4 text-teal-500" /> Order Diagnostic Laboratory Panel
+                  </h3>
+                  <input required value={labOrderForm.patientName} onChange={(e) => setLabOrderForm({ ...labOrderForm, patientName: e.target.value })} placeholder="Patient Full Name *" className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+                  <BoundedSelect
+                    value={labOrderForm.testName}
+                    onChange={(val) => setLabOrderForm({ ...labOrderForm, testName: val })}
+                    accent="emerald"
+                    options={[
+                      { value: 'Complete Blood Count (CBC)', label: 'Complete Blood Count (CBC)' },
+                      { value: 'Lipid Profile & Cholesterol', label: 'Lipid Profile & Cholesterol' },
+                      { value: 'HbA1c & Fasting Glucose', label: 'HbA1c & Fasting Glucose' },
+                      { value: 'Liver Function Test (LFT)', label: 'Liver Function Test (LFT)' },
+                      { value: 'Kidney Function Test (KFT)', label: 'Kidney Function Test (KFT)' },
+                      { value: 'Thyroid Profile (T3, T4, TSH)', label: 'Thyroid Profile (T3, T4, TSH)' }
+                    ]}
+                  />
+                  <BoundedSelect
+                    value={labOrderForm.priority}
+                    onChange={(val) => setLabOrderForm({ ...labOrderForm, priority: val })}
+                    accent="emerald"
+                    options={[
+                      { value: 'Routine', label: 'Routine Priority' },
+                      { value: 'Urgent', label: 'Urgent (2 Hr Turnaround)' },
+                      { value: 'STAT', label: 'STAT (Immediate Emergency)' }
+                    ]}
+                  />
+                  <textarea rows={2} value={labOrderForm.notes} onChange={(e) => setLabOrderForm({ ...labOrderForm, notes: e.target.value })} placeholder="Clinical indication / fasting guidance..." className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs" />
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer">
+                    Send Requisition to Laboratory
+                  </button>
+                </form>
 
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 shadow-sm">
-            <h3 className="font-bold text-sm text-slate-900 dark:text-white">Submitted Lab Requisitions ({submittedLabOrders.length})</h3>
-            {submittedLabOrders.length === 0 ? (
-              <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">No laboratory requisitions placed in this session yet.</p>
-            ) : (
-              <div className="space-y-2.5">
-                {submittedLabOrders.map((req) => (
-                  <div key={req.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                    <div>
-                      <h4 className="font-bold text-xs text-slate-900 dark:text-white">{req.patientName} — {req.testName}</h4>
-                      <p className="text-[11px] text-slate-500">{req.priority} • {req.createdAt}</p>
+                <div className="lg:col-span-7 bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3 shadow-sm">
+                  <h3 className="font-bold text-sm text-slate-900 dark:text-white">Submitted Lab Requisitions ({submittedLabOrders.length})</h3>
+                  {submittedLabOrders.length === 0 ? (
+                    <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">No laboratory requisitions placed in this session yet.</p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {submittedLabOrders.map((req) => (
+                        <div key={req.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                          <div>
+                            <h4 className="font-bold text-xs text-slate-900 dark:text-white">{req.patientName} — {req.testName}</h4>
+                            <p className="text-[11px] text-slate-500">{req.priority} • {req.createdAt}</p>
+                          </div>
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-bold">{req.status}</span>
+                        </div>
+                      ))}
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-bold">{req.status}</span>
+                  )}
+                </div>
+              </div>
+              <SaaSModulesPanel mode="radiology" subView="requests" hospitalId={user?.hospitalId} sectionTitle="Order Radiology Imaging Scan (X-Ray / MRI / CT / Ultrasound)" />
+            </>
+          )}
+
+          {(doctorSection === 'diagnostic-reports' || (doctorSection === 'lab' && labSubTab === 'results')) && (
+            <>
+              <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white">Laboratory Results ({labReports.length})</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Verified diagnostic findings &amp; pathology reports released by hospital lab staff.</p>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={labSearch}
+                      onChange={(e) => setLabSearch(e.target.value)}
+                      placeholder="Filter by patient or test..."
+                      className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs"
+                    />
+                    <button type="button" onClick={() => window.print()} className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold cursor-pointer flex items-center gap-1">
+                      <Printer className="w-3.5 h-3.5" /> Print
+                    </button>
+                  </div>
+                </div>
 
-      {doctorSection === 'lab-results' && (
-        <div className="max-w-7xl mx-auto space-y-4 text-left select-none">
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
-              <div>
-                <h2 className="text-base sm:text-lg font-black font-heading text-slate-900 dark:text-white">Laboratory Results ({labReports.length})</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Verified diagnostic findings &amp; pathology reports released by hospital lab staff.</p>
+                {labReports.filter((r) => `${r.patientName || ''} ${r.testName || ''}`.toLowerCase().includes(labSearch.trim().toLowerCase())).length === 0 ? (
+                  <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">No laboratory reports found.</p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {labReports
+                      .filter((r) => `${r.patientName || ''} ${r.testName || ''}`.toLowerCase().includes(labSearch.trim().toLowerCase()))
+                      .map((r, idx) => (
+                        <div key={r._id || r.id || idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="font-bold text-xs text-slate-900 dark:text-white">{r.testName || 'Diagnostic Panel'}</h4>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'Completed' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'}`}>{r.status || 'Completed'}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-500">Patient: <strong className="text-slate-800 dark:text-slate-200">{r.patientName || 'Hospital Patient'}</strong></p>
+                          <p className="text-xs text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-800">{r.results || r.findings || 'Normal clinical reference values verified.'}</p>
+                        </div>
+                      ))}
+                  </div>
+                )}
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={labSearch}
-                  onChange={(e) => setLabSearch(e.target.value)}
-                  placeholder="Filter by patient or test..."
-                  className="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs"
-                />
-                <button type="button" onClick={() => window.print()} className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold cursor-pointer flex items-center gap-1">
-                  <Printer className="w-3.5 h-3.5" /> Print
-                </button>
-              </div>
-            </div>
-
-            {labReports.filter((r) => `${r.patientName || ''} ${r.testName || ''}`.toLowerCase().includes(labSearch.trim().toLowerCase())).length === 0 ? (
-              <p className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">No laboratory reports found.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {labReports
-                  .filter((r) => `${r.patientName || ''} ${r.testName || ''}`.toLowerCase().includes(labSearch.trim().toLowerCase()))
-                  .map((r, idx) => (
-                    <div key={r._id || r.id || idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="font-bold text-xs text-slate-900 dark:text-white">{r.testName || 'Diagnostic Panel'}</h4>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === 'Completed' ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'}`}>{r.status || 'Completed'}</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500">Patient: <strong className="text-slate-800 dark:text-slate-200">{r.patientName || 'Hospital Patient'}</strong></p>
-                      <p className="text-xs text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-800">{r.results || r.findings || 'Normal clinical reference values verified.'}</p>
-                    </div>
-                  ))}
-              </div>
-            )}
-          </div>
+              <SaaSModulesPanel mode="radiology" subView="reports" hospitalId={user?.hospitalId} sectionTitle="Radiology & Imaging Diagnostic Reports" />
+            </>
+          )}
         </div>
       )}
 
@@ -1108,9 +1157,8 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
                         key={day}
                         type="button"
                         onClick={() => handleDayToggle(day)}
-                        className={`flex items-center justify-between p-2.5 rounded-lg border text-xs font-bold cursor-pointer ${
-                          isSelected ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
-                        }`}
+                        className={`flex items-center justify-between p-2.5 rounded-lg border text-xs font-bold cursor-pointer ${isSelected ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400'
+                          }`}
                       >
                         <span>{day.slice(0, 3)}</span>
                         <span className="text-[10px]">{isSelected ? 'ON' : 'OFF'}</span>
@@ -1147,48 +1195,6 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
         </div>
       )}
 
-      {doctorSection === 'profile' && (
-        <div className="max-w-3xl mx-auto text-left select-none">
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white text-xl font-black shadow-md">
-                  {docInitials}
-                </div>
-                <div>
-                  <h2 className="text-lg font-black font-heading text-slate-900 dark:text-white">Dr. {currentDoctor.name.replace(/^dr\.?\s*/i, '')}</h2>
-                  <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{currentDoctor.specialty || 'Specialist Physician'}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{user?.email || currentDoctor.email}</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => setIsEditProfileOpen(true)} className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
-                  <Pencil className="w-3.5 h-3.5" /> Edit Profile
-                </button>
-                <button type="button" onClick={() => dispatch(logout())} className="px-3.5 py-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer flex items-center gap-1.5">
-                  <LogOut className="w-3.5 h-3.5" /> Sign Out
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Assigned Hospital</span>
-                <strong className="text-slate-900 dark:text-white mt-0.5 block">{doctorHosp?.name || 'MediCare+ Central Hospital'}</strong>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Consultation Fee</span>
-                <strong className="text-emerald-600 dark:text-emerald-400 mt-0.5 block">₹{currentDoctor.fees || feeInput} / Visit</strong>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block">Availability</span>
-                <strong className="text-slate-900 dark:text-white mt-0.5 block">{selectedDays.length} Days / {selectedSlots.length} Slots</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
       {doctorSection === 'dashboard' && (
         <div className="w-full max-w-[1560px] mx-auto flex flex-col gap-3 select-none text-left">
           {/* Compact Physician Identity Banner */}
@@ -1215,25 +1221,25 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
             </div>
           </div>
 
-        {/* 2. BENTO STATS KPI CARDS */}
-        <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-left">
-          
-          {/* Bento 1: Revenue */}
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition rounded-xl px-3 sm:px-3.5 py-2.5 sm:py-2 shadow-sm flex items-center justify-between gap-1.5 min-w-0">
-            <div className="min-w-0">
-              <span className="apple-eyebrow text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 block leading-tight">Today&apos;s Revenue</span>
-              <div className="text-base sm:text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none truncate">
-                ₹{earnings || (completedApps.length * (currentDoctor.fees || feeInput || 800))}.00
+          {/* 2. BENTO STATS KPI CARDS (Staggered once on initial entrance) */}
+          <MotionStaggerGrid onceKey="doctor:dashboard:kpis" className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-left">
+
+            {/* Bento 1: Revenue */}
+            <MotionStaggerItem interactive className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 transition-colors rounded-xl px-3 sm:px-3.5 py-2.5 sm:py-2 shadow-sm flex items-center justify-between gap-1.5 min-w-0">
+              <div className="min-w-0">
+                <span className="apple-eyebrow text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 block leading-tight">Today&apos;s Revenue</span>
+                <div className="text-base sm:text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none truncate">
+                  ₹{earnings || (completedApps.length * (currentDoctor.fees || feeInput || 800))}.00
+                </div>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block truncate">{completedApps.length} paid consults</span>
               </div>
-              <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-1 block truncate">{completedApps.length} paid consults</span>
-            </div>
-            <span className="text-emerald-600 dark:text-emerald-400 font-extrabold bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-1.5 sm:px-2 py-0.5 rounded text-[10px] shrink-0">
-              +18%
-            </span>
-          </div>
+              <span className="text-emerald-600 dark:text-emerald-400 font-extrabold bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20 px-1.5 sm:px-2 py-0.5 rounded text-[10px] shrink-0">
+                +18%
+              </span>
+            </MotionStaggerItem>
 
             {/* Bento 2: Active Waiting Queue */}
-            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
+            <MotionStaggerItem interactive className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 transition-colors rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
               <div>
                 <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block">Queue In Lobby</span>
                 <div className="text-lg font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-0.5 leading-none flex items-center gap-1.5">
@@ -1243,10 +1249,10 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
                 <span className="text-[10px] text-indigo-600 dark:text-indigo-400 mt-1 block">Next token {activeQueue.length > 0 ? '#01' : '--'}</span>
               </div>
               <span className="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-ping shrink-0" />
-            </div>
+            </MotionStaggerItem>
 
             {/* Bento 3: Completed Visits */}
-            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-teal-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
+            <MotionStaggerItem interactive className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-teal-500/40 transition-colors rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
               <div className="w-full">
                 <div className="flex items-center justify-between">
                   <span className="apple-eyebrow text-slate-500 dark:text-slate-400 block">Completed Visits</span>
@@ -1262,10 +1268,10 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
                   />
                 </div>
               </div>
-            </div>
+            </MotionStaggerItem>
 
             {/* Bento 4: Efficiency & Wait */}
-            <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-amber-500/40 transition rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
+            <MotionStaggerItem interactive className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-amber-500/40 transition-colors rounded-xl px-3.5 py-2 shadow-sm flex items-center justify-between gap-2">
               <div>
                 <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider block">Pace & Wait</span>
                 <div className="text-lg font-black text-slate-900 dark:text-white mt-0.5 leading-none flex items-center gap-1.5">
@@ -1277,15 +1283,15 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
               <span className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
                 <CheckCircle2 className="w-4 h-4" />
               </span>
-            </div>
+            </MotionStaggerItem>
 
-          </div>
+          </MotionStaggerGrid>
 
-          {/* 3. MAIN DUAL BENTO WORKSPACE (Fills Screen Height with ZERO Outer Scroll on Desktop) */}
-          <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch text-left overflow-y-auto lg:overflow-hidden hide-scrollbar">
+          {/* 3. MAIN DUAL BENTO WORKSPACE */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start text-left">
 
             {/* Left Column (8 Cols): Live Patient Queue & Consultation Suite */}
-            <div className="lg:col-span-8 flex flex-col h-full min-h-0 overflow-hidden bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm dark:shadow-xl transition-colors">
+            <div className="lg:col-span-8 flex flex-col min-h-[380px] lg:max-h-[680px] bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm dark:shadow-xl transition-colors">
 
               {/* Queue Tab Header */}
               <div className="shrink-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800">
@@ -1514,8 +1520,8 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
               </div>
             </div>
 
-            {/* Right Column (4 Cols): Availability, Slots & Fee Adjuster (Scrolls INTERNALLY only!) */}
-            <div className="lg:col-span-4 flex flex-col h-full min-h-0 overflow-hidden bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm dark:shadow-xl transition-colors">
+            {/* Right Column (4 Cols): Availability, Slots & Fee Adjuster */}
+            <div className="lg:col-span-4 flex flex-col bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-3.5 shadow-sm dark:shadow-xl transition-colors">
 
               {/* Right Header */}
               <div className="shrink-0 flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
@@ -1528,8 +1534,8 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
                 </span>
               </div>
 
-              {/* Internal Scrollable Settings Area */}
-              <div className="flex-1 min-h-0 overflow-y-auto hide-scrollbar pr-1 space-y-3 mt-2">
+              {/* Scrollable Settings Area (Weekly Days, Slots & Consultation Base Fee) */}
+              <div className="lg:max-h-[600px] overflow-y-auto overscroll-contain hide-scrollbar pr-1.5 space-y-3 mt-2">
 
                 {/* Box 1: Weekly Availability Matrix */}
                 <div className="bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-3 space-y-2">
@@ -1714,13 +1720,13 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
 
           </div>
 
-      </div>
+        </div>
       )}
 
       {/* 4. DIGITAL E-PRESCRIPTION MODAL */}
       {prescribingApp && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-          <div 
+          <div
             className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#090e1a] border border-slate-200 dark:border-slate-800 shadow-2xl p-5 space-y-4 text-slate-900 dark:text-slate-100"
             onClick={e => e.stopPropagation()}
           >
@@ -1734,7 +1740,7 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
                   <p className="text-xs text-slate-500 dark:text-slate-400">Patient: <strong className="text-slate-900 dark:text-white">{prescribingApp.patientName}</strong> • {prescribingApp.date}</p>
                 </div>
               </div>
-              <button 
+              <button
                 type="button"
                 onClick={() => setPrescribingApp(null)}
                 className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
@@ -1818,183 +1824,179 @@ export default function DoctorDashboard({ theme, setTheme, initialTab = '' }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#090e1a] border border-slate-200 dark:border-slate-800 p-6 space-y-5 shadow-2xl text-left text-slate-900 dark:text-slate-100">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
-                      <Share2 className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-slate-900 dark:text-white text-base">Cross-Hospital Clinical Records</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Patient: <strong className="text-slate-900 dark:text-white">{crossModalApp.patientName}</strong> • {crossModalApp.globalPatientId || 'MED-PAT-0001'}
-                      </p>
-                    </div>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-bold">
+                  <Share2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 dark:text-white text-base">Cross-Hospital Clinical Records</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Patient: <strong className="text-slate-900 dark:text-white">{crossModalApp.patientName}</strong> • {crossModalApp.globalPatientId || 'MED-PAT-0001'}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setCrossModalApp(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+            </div>
+
+            {/* If Consent is Granted / Data Available */}
+            {crossHospitalData && (
+              <div className="space-y-4">
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Authorized by {crossHospitalData.authorizedBy || 'Patient Consent'} (DPDP Compliant ✓)</span>
                   </div>
-                  <button onClick={() => setCrossModalApp(null)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"><X className="w-5 h-5" /></button>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Audited Access</span>
                 </div>
 
-                {/* If Consent is Granted / Data Available */}
-                {crossHospitalData && (
-                  <div className="space-y-4">
-                    <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold">
-                        <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                        <span>Authorized by {crossHospitalData.authorizedBy || 'Patient Consent'} (DPDP Compliant ✓)</span>
+                {/* Medical Records from other hospitals */}
+                <div className="space-y-2">
+                  <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Prior Diagnoses & Treatments:</h4>
+                  {crossHospitalData.records?.medicalRecords?.length > 0 ? (
+                    crossHospitalData.records.medicalRecords.map((r, i) => (
+                      <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+                        <div className="flex justify-between">
+                          <strong className="text-slate-900 dark:text-white">{r.diagnosis}</strong>
+                          <span className="text-slate-500 dark:text-slate-400 font-mono">{r.recordDate}</span>
+                        </div>
+                        <p className="text-slate-500 dark:text-slate-400">{r.hospitalName} • Dr. {r.doctorName}</p>
+                        <p className="text-slate-700 dark:text-slate-300 font-medium">{r.treatment}</p>
                       </div>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">Audited Access</span>
-                    </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-slate-500">No external consultation records on file.</p>
+                  )}
+                </div>
 
-                    {/* Medical Records from other hospitals */}
-                    <div className="space-y-2">
-                      <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Prior Diagnoses & Treatments:</h4>
-                      {crossHospitalData.records?.medicalRecords?.length > 0 ? (
-                        crossHospitalData.records.medicalRecords.map((r, i) => (
-                          <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                            <div className="flex justify-between">
-                              <strong className="text-slate-900 dark:text-white">{r.diagnosis}</strong>
-                              <span className="text-slate-500 dark:text-slate-400 font-mono">{r.recordDate}</span>
-                            </div>
-                            <p className="text-slate-500 dark:text-slate-400">{r.hospitalName} • Dr. {r.doctorName}</p>
-                            <p className="text-slate-700 dark:text-slate-300 font-medium">{r.treatment}</p>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-500">No external consultation records on file.</p>
-                      )}
-                    </div>
+                {/* Prescriptions */}
+                <div className="space-y-2">
+                  <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Previous Prescriptions:</h4>
+                  {crossHospitalData.records?.prescriptions?.length > 0 ? (
+                    crossHospitalData.records.prescriptions.map((p, i) => (
+                      <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
+                        <div className="flex justify-between">
+                          <strong className="text-slate-900 dark:text-white">{p.diagnosis}</strong>
+                          <span className="text-emerald-600 dark:text-emerald-400 font-mono">{p.date}</span>
+                        </div>
+                        <p className="text-slate-500 dark:text-slate-400">{p.doctorName} ({p.hospitalName})</p>
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {(p.medicines || []).map((m, idx) => (
+                            <span key={idx} className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-300 text-[11px]">
+                              {m.name} ({m.dosage})
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-slate-500">No external prescriptions on file.</p>
+                  )}
+                </div>
 
-                    {/* Prescriptions */}
-                    <div className="space-y-2">
-                      <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">Previous Prescriptions:</h4>
-                      {crossHospitalData.records?.prescriptions?.length > 0 ? (
-                        crossHospitalData.records.prescriptions.map((p, i) => (
-                          <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                            <div className="flex justify-between">
-                              <strong className="text-slate-900 dark:text-white">{p.diagnosis}</strong>
-                              <span className="text-emerald-600 dark:text-emerald-400 font-mono">{p.date}</span>
-                            </div>
-                            <p className="text-slate-500 dark:text-slate-400">{p.doctorName} ({p.hospitalName})</p>
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {(p.medicines || []).map((m, idx) => (
-                                <span key={idx} className="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-300 text-[11px]">
-                                  {m.name} ({m.dosage})
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-500">No external prescriptions on file.</p>
-                      )}
-                    </div>
+                {/* Lab Reports */}
+                <div className="space-y-2">
+                  <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">External Laboratory Reports:</h4>
+                  {crossHospitalData.records?.labReports?.length > 0 ? (
+                    crossHospitalData.records.labReports.map((l, i) => (
+                      <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs flex justify-between items-center">
+                        <div>
+                          <strong className="text-slate-900 dark:text-white block">{l.testName}</strong>
+                          <span className="text-slate-500 dark:text-slate-400 text-[11px]">{l.hospitalName} • {l.date}</span>
+                        </div>
+                        <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{l.results}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-xs text-slate-500">No external lab tests on file.</p>
+                  )}
+                </div>
+              </div>
+            )}
 
-                    {/* Lab Reports */}
-                    <div className="space-y-2">
-                      <h4 className="text-xs uppercase font-bold text-slate-600 dark:text-slate-400 tracking-wider">External Laboratory Reports:</h4>
-                      {crossHospitalData.records?.labReports?.length > 0 ? (
-                        crossHospitalData.records.labReports.map((l, i) => (
-                          <div key={i} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 text-xs flex justify-between items-center">
-                            <div>
-                              <strong className="text-slate-900 dark:text-white block">{l.testName}</strong>
-                              <span className="text-slate-500 dark:text-slate-400 text-[11px]">{l.hospitalName} • {l.date}</span>
-                            </div>
-                            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">{l.results}</span>
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-xs text-slate-500">No external lab tests on file.</p>
-                      )}
+            {/* If Access is Denied (Consent Required) */}
+            {crossHospitalDenied && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-200 space-y-2">
+                  <div className="flex items-center gap-2 font-bold text-amber-600 dark:text-amber-300">
+                    <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                    <span>Patient Consent Required for Cross-Hospital Access</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    Under DPDP Act and MediCare+ multi-hospital privacy protocols, private clinical records from other hospitals cannot be accessed without explicit patient authorization.
+                  </p>
+                </div>
+
+                {!showEmergencyOverride ? (
+                  <div className="space-y-3 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
+                    <strong className="text-slate-900 dark:text-white block">Request Patient Authorization:</strong>
+                    <div>
+                      <label className="text-slate-600 dark:text-slate-400 block mb-1">Clinical Purpose / Justification:</label>
+                      <input
+                        type="text"
+                        value={requestPurpose}
+                        onChange={e => setRequestPurpose(e.target.value)}
+                        className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleSendConsentRequest}
+                        className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer"
+                      >
+                        Send Access Request to Patient
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowEmergencyOverride(true)}
+                        className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 font-bold text-xs transition cursor-pointer"
+                      >
+                        Emergency Override
+                      </button>
                     </div>
                   </div>
-                )}
-
-                {/* If Access is Denied (Consent Required) */}
-                {crossHospitalDenied && (
-                  <div className="space-y-4">
-                    <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-200 space-y-2">
-                      <div className="flex items-center gap-2 font-bold text-amber-600 dark:text-amber-300">
-                        <AlertTriangle className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-                        <span>Patient Consent Required for Cross-Hospital Access</span>
-                      </div>
-                      <p className="leading-relaxed">
-                        Under DPDP Act and MediCare+ multi-hospital privacy protocols, private clinical records from other hospitals cannot be accessed without explicit patient authorization.
-                      </p>
+                ) : (
+                  <form onSubmit={handleEmergencyOverrideSubmit} className="space-y-3 bg-rose-50 dark:bg-rose-950/30 p-4 rounded-2xl border border-rose-200 dark:border-rose-500/40 text-xs">
+                    <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold">
+                      <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
+                      <span>Controlled Emergency Access Override</span>
                     </div>
-
-                    {!showEmergencyOverride ? (
-                      <div className="space-y-3 bg-slate-50 dark:bg-slate-950/60 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 text-xs">
-                        <strong className="text-slate-900 dark:text-white block">Request Patient Authorization:</strong>
-                        <div>
-                          <label className="text-slate-600 dark:text-slate-400 block mb-1">Clinical Purpose / Justification:</label>
-                          <input
-                            type="text"
-                            value={requestPurpose}
-                            onChange={e => setRequestPurpose(e.target.value)}
-                            className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
-                          />
-                        </div>
-                        <div className="flex gap-2 pt-1">
-                          <button
-                            type="button"
-                            onClick={handleSendConsentRequest}
-                            className="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer"
-                          >
-                            Send Access Request to Patient
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowEmergencyOverride(true)}
-                            className="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-500/15 hover:bg-rose-100 dark:hover:bg-rose-500/25 border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-300 font-bold text-xs transition cursor-pointer"
-                          >
-                            Emergency Override
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      <form onSubmit={handleEmergencyOverrideSubmit} className="space-y-3 bg-rose-50 dark:bg-rose-950/30 p-4 rounded-2xl border border-rose-200 dark:border-rose-500/40 text-xs">
-                        <div className="flex items-center gap-2 text-rose-700 dark:text-rose-300 font-bold">
-                          <AlertTriangle className="w-4 h-4 text-rose-500 dark:text-rose-400" />
-                          <span>Controlled Emergency Access Override</span>
-                        </div>
-                        <p className="text-slate-600 dark:text-slate-300 text-[11px]">
-                          Emergency override provides restricted access to critical records. All accesses are audited and logged with legal accountability, and the patient is immediately notified.
-                        </p>
-                        <div>
-                          <label className="text-slate-700 dark:text-slate-300 font-bold block mb-1">Clinical Emergency Justification (Required):</label>
-                          <textarea
-                            required
-                            rows="2"
-                            value={emergencyJustification}
-                            onChange={e => setEmergencyJustification(e.target.value)}
-                            placeholder="e.g. Unconscious patient requiring immediate critical drug allergy check in emergency room..."
-                            className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
-                          />
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            type="submit"
-                            className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition cursor-pointer"
-                          >
-                            Confirm Emergency Override & Log Access
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setShowEmergencyOverride(false)}
-                            className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </div>
+                    <p className="text-slate-600 dark:text-slate-300 text-[11px]">
+                      Emergency override provides restricted access to critical records. All accesses are audited and logged with legal accountability, and the patient is immediately notified.
+                    </p>
+                    <div>
+                      <label className="text-slate-700 dark:text-slate-300 font-bold block mb-1">Clinical Emergency Justification (Required):</label>
+                      <textarea
+                        required
+                        rows="2"
+                        value={emergencyJustification}
+                        onChange={e => setEmergencyJustification(e.target.value)}
+                        placeholder="e.g. Unconscious patient requiring immediate critical drug allergy check in emergency room..."
+                        className="w-full p-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="submit"
+                        className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition cursor-pointer"
+                      >
+                        Confirm Emergency Override & Log Access
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowEmergencyOverride(false)}
+                        className="px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
                 )}
               </div>
-            </div>
-          )}
-      <EditProfileModal
-        isOpen={isEditProfileOpen}
-        onClose={() => setIsEditProfileOpen(false)}
-      />
+            )}
+          </div>
+        </div>
+      )}
     </DashboardShell>
   );
 }

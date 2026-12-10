@@ -37,6 +37,16 @@ export default function LabDashboard({ activeTab }) {
 
   const pendingReports = labReports.filter(r => r.status === 'Pending');
   const completedReports = labReports.filter(r => r.status === 'Completed');
+  const showPendingSection = !['results', 'reports'].includes(activeTab);
+  const showCompletedSection = !['requests', 'samples'].includes(activeTab);
+  const pendingHeading = activeTab === 'samples'
+    ? `Sample Collection Queue (${pendingReports.length})`
+    : activeTab === 'processing'
+    ? `Active Test Processing Queue (${pendingReports.length})`
+    : `Awaiting Results Processing (${pendingReports.length})`;
+  const completedHeading = activeTab === 'reports'
+    ? `Published Lab Reports Archive (${completedReports.length})`
+    : `Completed Records Log (${completedReports.length})`;
 
   return (
     <div className="space-y-8 text-left">
@@ -71,9 +81,10 @@ export default function LabDashboard({ activeTab }) {
         <div className="lg:col-span-2 space-y-6">
           
           {/* Pending queue */}
+          {showPendingSection && (
           <div className="space-y-4">
             <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 pb-3">
-              Awaiting Results Processing ({pendingReports.length})
+              {pendingHeading}
             </h3>
             
             {pendingReports.length > 0 ? (
@@ -103,11 +114,13 @@ export default function LabDashboard({ activeTab }) {
               <p className="text-xs text-slate-500 dark:text-slate-400 italic py-6 bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-2xl text-center">No pending lab analysis requests.</p>
             )}
           </div>
+          )}
 
           {/* Completed history */}
+          {showCompletedSection && (
           <div className="space-y-4 pt-4">
             <h3 className="text-sm font-black font-heading text-slate-800 dark:text-white uppercase tracking-wider border-b border-slate-200 dark:border-slate-800 pb-3">
-              Completed Records Log ({completedReports.length})
+              {completedHeading}
             </h3>
 
             <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
@@ -143,6 +156,7 @@ export default function LabDashboard({ activeTab }) {
               </div>
             </div>
           </div>
+          )}
 
         </div>
 

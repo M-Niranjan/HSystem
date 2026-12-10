@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { loginUserThunk, loginWithGoogleThunk, clearError } from '../store/slices/authSlice';
+import axios from 'axios';
+import { loginUserThunk, loginWithGoogleThunk, loginWithPasskeyThunk, clearError } from '../store/slices/authSlice';
 import { setView } from '../store/slices/medicareSlice';
-import { KeyRound, Mail, ArrowRight, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Fingerprint, Smartphone } from 'lucide-react';
 import ForgotPasswordModal from '../components/ForgotPasswordModal';
+import { getApiUrl } from '../utils/api';
+import { checkPlatformBiometricAvailability, verifyPasskeyInBrowser } from '../utils/webauthn';
 import './Login.css';
+
+const API_URL = getApiUrl();
 
 export default function Login({ onSwitchToRegister }) {
   const dispatch = useDispatch();
@@ -12,12 +17,16 @@ export default function Login({ onSwitchToRegister }) {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [keepSignedIn, setKeepSignedIn] = useState(true);
+  const [totpCode, setTotpCode] = useState('');
+  const [needs2FA, setNeeds2FA] = useState(false);
+  const [bioAvailable, setBioAvailable] = useState(false);
+  const [passkeyError, setPasskeyError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showForgotModal, setShowForgotModal] = useState(false);
 
   useEffect(() => {
     dispatch(clearError());
+    checkPlatformBiometricAvailability().then(setBioAvailable);
   }, [dispatch]);
 
   // Redirect if logged in successfully
@@ -30,10 +39,10 @@ export default function Login({ onSwitchToRegister }) {
         dispatch(setView('doctor-dashboard'));
       } else if (normRole === 'admin' || normRole === 'hospital_admin') {
         dispatch(setView('admin-panel'));
-      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole)) {
+      } else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'radiologist', 'accountant', 'hr_manager', 'hr', 'inventory_manager', 'inventory', 'staff'].includes(normRole)) {
         dispatch(setView('staff-dashboard'));
       } else {
-        dispatch(setView('patient-home'));
+        dispatch(setView('patient-dashboard'));
       }
     }
   }, [isAuthenticated, role, dispatch]);
@@ -41,7 +50,29 @@ export default function Login({ onSwitchToRegister }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!email || !password) return;
-    dispatch(loginUserThunk({ email, password, targetPortal: 'patient' }));
+    setPasskeyError('');
+    dispatch(loginUserThunk({ email, password, targetPortal: 'patient', ...(needs2FA ? { totpCode } : {}) }))
+      .unwrap()
+      .catch((err) => {
+        if (err === '2FA_REQUIRED') setNeeds2FA(true);
+      });
+  };
+
+  const handlePasskeySignIn = async () => {
+    if (!email.trim()) {
+      setPasskeyError('Enter your registered email first to sign in with your Passkey.');
+      return;
+    }
+    setPasskeyError('');
+    try {
+      const { data: options } = await axios.post(`${API_URL}/auth/webauthn/auth-options`, {
+        email: email.trim().toLowerCase()
+      });
+      const assertion = await verifyPasskeyInBrowser(options);
+      await dispatch(loginWithPasskeyThunk({ email: email.trim().toLowerCase(), assertion })).unwrap();
+    } catch (err) {
+      setPasskeyError(err?.response?.data?.message || err?.message || 'Passkey sign-in unavailable.');
+    }
   };
 
   const handleGoogleSignIn = () => {
@@ -52,7 +83,7 @@ export default function Login({ onSwitchToRegister }) {
     <div className="login-page-bg relative h-full min-h-full w-full flex items-center justify-center p-4">
       <div className="glass-perspective-container max-w-md w-full animate-blur-clear relative z-10">
         <form onSubmit={handleSubmit} className="crystal-card p-8 sm:p-10 text-left space-y-6">
-          
+
           {/* Brand header matching mockup */}
           <div className="text-center space-y-3">
             <h2 className="text-3xl font-heading font-black text-slate-900 dark:text-white tracking-tight">Patient Login</h2>
@@ -98,6 +129,21 @@ export default function Login({ onSwitchToRegister }) {
                 </button>
               </div>
             </div>
+
+            {needs2FA && (
+              <div className="glass-input-wrapper animate-in fade-in duration-200">
+                <label className="flex items-center gap-1.5"><Smartphone className="w-3.5 h-3.5 text-emerald-500" /> 6-Digit Authenticator Code (2FA)</label>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  placeholder="Enter 6-digit TOTP code"
+                  className="glass-input font-mono tracking-widest"
+                />
+              </div>
+            )}
           </div>
 
           {/* Keep Signed In & Forgot Password / Register */}
@@ -109,9 +155,9 @@ export default function Login({ onSwitchToRegister }) {
             >
               Forgot Password?
             </button>
-            <button 
+            <button
               type="button"
-              onClick={onSwitchToRegister} 
+              onClick={onSwitchToRegister}
               className="animated-highlight-link animate-pulse-link"
             >
               Create Account
@@ -125,9 +171,9 @@ export default function Login({ onSwitchToRegister }) {
             defaultEmail={email}
           />
 
-          {error && (
+          {(error || passkeyError) && (
             <p className="text-xs font-semibold text-rose-600 dark:text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20 backdrop-blur-md">
-              {error}
+              {error || passkeyError}
             </p>
           )}
 
@@ -139,9 +185,20 @@ export default function Login({ onSwitchToRegister }) {
             {loading ? (
               <div className="w-4.5 h-4.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
             ) : (
-              <span>LOGIN AS PATIENT</span>
+              <span>{needs2FA ? 'VERIFY 2FA & LOGIN' : 'LOGIN AS PATIENT'}</span>
             )}
           </button>
+
+          {bioAvailable && (
+            <button
+              type="button"
+              onClick={handlePasskeySignIn}
+              className="w-full py-2.5 px-4 rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+            >
+              <Fingerprint className="w-4 h-4" />
+              <span>Sign In With Passkey / Biometrics</span>
+            </button>
+          )}
 
           {/* Divider */}
           <div className="flex items-center gap-3 mt-4">

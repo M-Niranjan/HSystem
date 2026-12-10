@@ -1,18 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { 
-  Shield, 
-  Building2, 
-  XCircle, 
-  AlertTriangle, 
-  Clock, 
-  Users, 
-  Search, 
-  RefreshCw, 
-  Eye, 
-  DollarSign, 
-  Ban, 
-  Sliders, 
+import {
+  Shield,
+  Building2,
+  XCircle,
+  AlertTriangle,
+  Clock,
+  Users,
+  Search,
+  RefreshCw,
+  Eye,
+  DollarSign,
+  Ban,
+  Sliders,
   TrendingUp,
   MapPin,
   Plus,
@@ -20,24 +20,22 @@ import {
   Trash2,
   AlertTriangle as AlertIcon,
   Loader2,
-  LayoutDashboard,
-  BarChart3,
-  Server,
   ShieldCheck,
-  LifeBuoy,
-  Settings,
   CheckCircle2
 } from 'lucide-react';
 import BoundedSelect from '../../components/BoundedSelect';
 import DashboardShell from '../../components/DashboardShell';
 import SuperAdminTabs from '../../components/SuperAdminTabs';
+import UnifiedSettingsPanel from '../../components/UnifiedSettingsPanel';
+import { MotionStaggerGrid, MotionStaggerItem } from '../../components/MotionPrimitives';
+import { buildSuperAdminNavGroups } from '../../config/navigationConfig';
 import { pushAppHistory } from '../../utils/router';
-import { 
-  fetchPlatformDashboardThunk, 
-  fetchPlatformHospitalsThunk, 
-  approveHospitalThunk, 
-  rejectHospitalThunk, 
-  updateHospitalStatusThunk, 
+import {
+  fetchPlatformDashboardThunk,
+  fetchPlatformHospitalsThunk,
+  approveHospitalThunk,
+  rejectHospitalThunk,
+  updateHospitalStatusThunk,
   updateHospitalSubscriptionThunk,
   deleteHospitalThunk,
   setFilterStatus,
@@ -72,14 +70,20 @@ export default function SuperAdminDashboard({ theme, setTheme, initialTab = '' }
   const dispatch = useDispatch();
   const { role, isAuthenticated, loading: authLoading, error: authError } = useSelector(state => state.auth);
   const [saSection, setSaSection] = useState(initialTab || 'overview');
-  const { 
-    dashboardStats, 
-    hospitals, 
-    filterStatus, 
-    searchTerm, 
-    loading, 
-    actionLoading, 
-    error 
+
+  useEffect(() => {
+    if (initialTab) {
+      setSaSection(initialTab);
+    }
+  }, [initialTab]);
+  const {
+    dashboardStats,
+    hospitals,
+    filterStatus,
+    searchTerm,
+    loading,
+    actionLoading,
+    error
   } = useSelector(state => state.platform);
 
   const [selectedHospital, setSelectedHospital] = useState(null);
@@ -244,10 +248,10 @@ export default function SuperAdminDashboard({ theme, setTheme, initialTab = '' }
   const handleStatusToggle = async (hospital) => {
     const hospLabel = hospital.name || hospital.hospitalName || 'this hospital';
     const nextStatus = hospital.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-    const msg = nextStatus === 'SUSPENDED' 
+    const msg = nextStatus === 'SUSPENDED'
       ? `Are you sure you want to SUSPEND ${hospLabel}? All staff and doctor logins for this tenant will be blocked immediately.`
       : `Re-activate ${hospLabel}?`;
-    
+
     if (window.confirm(msg)) {
       await dispatch(updateHospitalStatusThunk({ id: hospital._id, status: nextStatus }));
       dispatch(fetchPlatformDashboardThunk());
@@ -283,8 +287,8 @@ export default function SuperAdminDashboard({ theme, setTheme, initialTab = '' }
   };
 
   // Filter hospitals list
-  const hospitalList = Array.isArray(hospitals) 
-    ? hospitals 
+  const hospitalList = Array.isArray(hospitals)
+    ? hospitals
     : (hospitals?.hospitals || []);
 
   const filteredHospitals = hospitalList.filter(h => {
@@ -316,33 +320,7 @@ export default function SuperAdminDashboard({ theme, setTheme, initialTab = '' }
   const glassSurfaceClass =
     'relative overflow-hidden rounded-3xl bg-white/70 dark:bg-white/[0.045] backdrop-blur-2xl backdrop-saturate-150 border border-white/80 dark:border-white/[0.11] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.92)] dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.14)]';
 
-  const saNavGroups = [
-    {
-      category: 'Platform Overview',
-      items: [
-        { id: 'overview', label: 'Dashboard Overview', icon: LayoutDashboard },
-        { id: 'analytics', label: 'Global Analytics', icon: BarChart3 },
-        { id: 'health', label: 'System Health', icon: Server }
-      ]
-    },
-    {
-      category: 'Tenants & Billing',
-      items: [
-        { id: 'hospitals', label: 'Hospital Tenants', icon: Building2 },
-        { id: 'approvals', label: 'Registration Approvals', icon: CheckCircle2, badge: pendingCount },
-        { id: 'subscriptions', label: 'Subscriptions & Revenue', icon: DollarSign }
-      ]
-    },
-    {
-      category: 'Governance & Support',
-      items: [
-        { id: 'users', label: 'Platform Users', icon: Users },
-        { id: 'audit', label: 'Audit Logs', icon: ShieldCheck },
-        { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy },
-        { id: 'settings', label: 'Platform Settings', icon: Settings }
-      ]
-    }
-  ];
+  const saNavGroups = buildSuperAdminNavGroups({ pendingCount });
 
   const isDirectorySection = ['overview', 'hospitals', 'approvals'].includes(saSection);
 
@@ -370,106 +348,123 @@ export default function SuperAdminDashboard({ theme, setTheme, initialTab = '' }
       }
     >
       <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6 text-left">
-        {/* Bento KPI Row */}
+        {/* Bento KPI Row (Staggered once on initial entrance) */}
         {saSection === 'overview' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          {/* Card 1: Total Hospitals */}
-          <div className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300 min-w-0`}>
-            <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/50 to-transparent" />
-            <div className="flex items-center justify-between gap-2">
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Total Hospitals</span>
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-400/30 text-sky-600 dark:text-sky-300 flex items-center justify-center shadow-inner shrink-0">
-                <Building2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+          <MotionStaggerGrid onceKey="superadmin:kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            {/* Card 1: Total Hospitals */}
+            <MotionStaggerItem interactive className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 transition-colors duration-300 min-w-0`}>
+              <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-sky-400/50 to-transparent" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Total Hospitals</span>
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-500/20 border border-sky-400/30 text-sky-600 dark:text-sky-300 flex items-center justify-center shadow-inner shrink-0">
+                  <Building2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                </div>
               </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
-              {totalHospitalsCount}
-            </div>
-            <div className="mt-2.5 sm:mt-3 space-y-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] sm:text-[11px] font-semibold">
-                <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400">
-                  <TrendingUp className="w-3 h-3 shrink-0" />
-                  {activeCount} Active ({activeRatio}%)
-                </span>
-                <span className="text-slate-400 dark:text-slate-500 hidden xs:inline">Cloud Fleet</span>
+              <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
+                {totalHospitalsCount}
               </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-white/[0.06] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-sky-400 to-green-400 transition-all duration-500"
-                  style={{ width: `${activeRatio}%` }}
-                />
+              <div className="mt-2.5 sm:mt-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] sm:text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1 text-green-600 dark:text-green-400">
+                    <TrendingUp className="w-3 h-3 shrink-0" />
+                    {activeCount} Active ({activeRatio}%)
+                  </span>
+                  <span className="text-slate-400 dark:text-slate-500 hidden xs:inline">Cloud Fleet</span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-200/70 dark:bg-white/[0.06] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-sky-400 to-green-400 transition-all duration-500"
+                    style={{ width: `${activeRatio}%` }}
+                  />
+                </div>
               </div>
-            </div>
-          </div>
+            </MotionStaggerItem>
 
-          {/* Card 2: Pending Approvals */}
-          <button
-            type="button"
-            onClick={() => dispatch(setFilterStatus(pendingCount > 0 ? 'PENDING' : 'ALL'))}
-            className={`text-left group p-3.5 sm:p-5 rounded-3xl backdrop-blur-2xl backdrop-saturate-150 border hover:-translate-y-0.5 transition-all duration-300 relative overflow-hidden cursor-pointer min-w-0 ${
-              pendingCount > 0 
-                ? 'bg-amber-50/85 dark:bg-amber-500/[0.1] border-amber-300/80 dark:border-amber-400/35 shadow-[0_18px_40px_-14px_rgba(245,158,11,0.28),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_20px_50px_-14px_rgba(245,158,11,0.22),inset_0_1px_0_rgba(255,255,255,0.18)]' 
+            {/* Card 2: Pending Approvals */}
+            <MotionStaggerItem interactive>
+            <button
+              type="button"
+              onClick={() => dispatch(setFilterStatus(pendingCount > 0 ? 'PENDING' : 'ALL'))}
+              className={`w-full h-full text-left group p-3.5 sm:p-5 rounded-3xl backdrop-blur-2xl backdrop-saturate-150 border transition-colors duration-300 relative overflow-hidden cursor-pointer min-w-0 ${pendingCount > 0
+                ? 'bg-amber-50/85 dark:bg-amber-500/[0.1] border-amber-300/80 dark:border-amber-400/35 shadow-[0_18px_40px_-14px_rgba(245,158,11,0.28),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_20px_50px_-14px_rgba(245,158,11,0.22),inset_0_1px_0_rgba(255,255,255,0.18)]'
                 : 'bg-white/70 dark:bg-white/[0.045] border-white/80 dark:border-white/[0.11] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.92)] dark:shadow-[0_28px_70px_-18px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.14)] hover:border-white dark:hover:border-white/25'
-            }`}
-          >
-            <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/50 to-transparent" />
-            <div className="flex items-center justify-between gap-2">
-              <span className="apple-eyebrow text-amber-600 dark:text-amber-400 truncate">Pending Approvals</span>
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-400/30 text-amber-600 dark:text-amber-300 flex items-center justify-center shadow-inner shrink-0">
-                <Clock className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                }`}
+            >
+              <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-amber-400/50 to-transparent" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="apple-eyebrow text-amber-600 dark:text-amber-400 truncate">Pending Approvals</span>
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500/20 to-orange-500/20 border border-amber-400/30 text-amber-600 dark:text-amber-300 flex items-center justify-center shadow-inner shrink-0">
+                  <Clock className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                </div>
               </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
-              {pendingCount}
-            </div>
-            <div className="text-[10px] sm:text-[11px] text-amber-700 dark:text-amber-300/90 mt-2.5 sm:mt-3 font-semibold flex flex-wrap items-center justify-between gap-1">
-              <span className="truncate">{pendingCount > 0 ? 'Review queue' : 'All reviewed'}</span>
-              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/25 text-[9px] uppercase font-black shrink-0">
-                {pendingCount > 0 ? 'Action' : 'Clear'}
-              </span>
-            </div>
-          </button>
+              <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
+                {pendingCount}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-amber-700 dark:text-amber-300/90 mt-2.5 sm:mt-3 font-semibold flex flex-wrap items-center justify-between gap-1">
+                <span className="truncate">{pendingCount > 0 ? 'Review queue' : 'All reviewed'}</span>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/25 text-[9px] uppercase font-black shrink-0">
+                  {pendingCount > 0 ? 'Action' : 'Clear'}
+                </span>
+              </div>
+            </button>
+            </MotionStaggerItem>
 
-          {/* Card 3: Active Platform Users */}
-          <div className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300 min-w-0`}>
-            <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/50 to-transparent" />
-            <div className="flex items-center justify-between gap-2">
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Doctors &amp; Patients</span>
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-500/20 to-blue-500/20 border border-indigo-400/30 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shadow-inner shrink-0">
-                <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+            {/* Card 3: Active Platform Users */}
+            <MotionStaggerItem interactive className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 transition-colors duration-300 min-w-0`}>
+              <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-indigo-400/50 to-transparent" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Doctors &amp; Patients</span>
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-500/20 to-blue-500/20 border border-indigo-400/30 text-indigo-600 dark:text-indigo-300 flex items-center justify-center shadow-inner shrink-0">
+                  <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                </div>
               </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
-              {formattedUsersCount}
-            </div>
-            <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-2.5 sm:mt-3 font-medium flex flex-wrap items-center justify-between gap-1">
-              <span className="truncate">Active branches</span>
-              <span className="text-indigo-600 dark:text-indigo-300 font-bold shrink-0">Live Roster</span>
-            </div>
-          </div>
+              <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3">
+                {formattedUsersCount}
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-2.5 sm:mt-3 font-medium flex flex-wrap items-center justify-between gap-1">
+                <span className="truncate">Active branches</span>
+                <span className="text-indigo-600 dark:text-indigo-300 font-bold shrink-0">Live Roster</span>
+              </div>
+            </MotionStaggerItem>
 
-          {/* Card 4: Platform Subscriptions */}
-          <div className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 hover:-translate-y-0.5 transition-all duration-300 min-w-0`}>
-            <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-purple-400/50 to-transparent" />
-            <div className="flex items-center justify-between gap-2">
-              <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Estimated MRR</span>
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 border border-purple-400/30 text-purple-600 dark:text-purple-300 flex items-center justify-center shadow-inner shrink-0">
-                <DollarSign className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+            {/* Card 4: Platform Subscriptions */}
+            <MotionStaggerItem interactive className={`group ${glassSurfaceClass} p-3.5 sm:p-5 hover:border-white dark:hover:border-white/25 transition-colors duration-300 min-w-0`}>
+              <div className="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-transparent via-purple-400/50 to-transparent" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="apple-eyebrow text-slate-500 dark:text-slate-400 truncate">Estimated MRR</span>
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 border border-purple-400/30 text-purple-600 dark:text-purple-300 flex items-center justify-center shadow-inner shrink-0">
+                  <DollarSign className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                </div>
               </div>
-            </div>
-            <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3 truncate">
-              ${formattedMRR}
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold ml-1">/mo</span>
-            </div>
-            <div className="text-[10px] sm:text-[11px] text-purple-700 dark:text-purple-300 mt-2.5 sm:mt-3 font-semibold flex flex-wrap items-center justify-between gap-1">
-              <span className="hidden xs:inline">SaaS Run Rate</span>
-              <span className="font-mono text-slate-600 dark:text-slate-300 truncate">${formattedARR}/yr</span>
-            </div>
-          </div>
-        </div>
+              <div className="text-2xl sm:text-3xl font-black font-heading tracking-tight tabular-nums text-slate-900 dark:text-white mt-2 sm:mt-3 truncate">
+                ${formattedMRR}
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold ml-1">/mo</span>
+              </div>
+              <div className="text-[10px] sm:text-[11px] text-purple-700 dark:text-purple-300 mt-2.5 sm:mt-3 font-semibold flex flex-wrap items-center justify-between gap-1">
+                <span className="hidden xs:inline">SaaS Run Rate</span>
+                <span className="font-mono text-slate-600 dark:text-slate-300 truncate">${formattedARR}/yr</span>
+              </div>
+            </MotionStaggerItem>
+          </MotionStaggerGrid>
         )}
 
-        {!isDirectorySection && (
+        {saSection === 'settings' && (
+          <UnifiedSettingsPanel
+            theme={theme}
+            setTheme={setTheme}
+            hospitalName="MediCare+ Multi-Tenant Cloud"
+            hospitalCode="PLATFORM-ROOT"
+            extraRoleContent={
+              <SuperAdminTabs
+                activeSection="settings"
+                hospitals={hospitalList}
+                dashboardStats={dashboardStats}
+              />
+            }
+          />
+        )}
+
+        {!isDirectorySection && saSection !== 'settings' && (
           <SuperAdminTabs
             activeSection={saSection}
             hospitals={hospitalList}
@@ -479,279 +474,277 @@ export default function SuperAdminDashboard({ theme, setTheme, initialTab = '' }
 
         {/* Hospital Directory Liquid Glass Container */}
         {isDirectorySection && (
-        <div className={`${glassSurfaceClass} p-4 sm:p-6 space-y-4 sm:space-y-5`}>
-          <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/90 dark:via-white/35 to-transparent" />
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-slate-900/5 to-slate-900/10 dark:from-white/15 dark:to-white/5 border border-slate-200/80 dark:border-white/15 flex items-center justify-center shadow-inner">
-                  <Building2 className="w-4.5 h-4.5 text-slate-800 dark:text-white" />
+          <div className={`${glassSurfaceClass} p-4 sm:p-6 space-y-4 sm:space-y-5`}>
+            <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/90 dark:via-white/35 to-transparent" />
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-slate-900/5 to-slate-900/10 dark:from-white/15 dark:to-white/5 border border-slate-200/80 dark:border-white/15 flex items-center justify-center shadow-inner">
+                    <Building2 className="w-4.5 h-4.5 text-slate-800 dark:text-white" />
+                  </div>
+                  <div>
+                    <span className="apple-eyebrow text-[10px] text-slate-500 dark:text-slate-400 block leading-none mb-1">
+                      SaaS Tenant Directory • {hospitalList.length} Branches
+                    </span>
+                    <h2 className="text-lg font-black font-heading tracking-tight text-slate-900 dark:text-white leading-tight">
+                      Hospital Tenants &amp; Organizations
+                    </h2>
+                  </div>
                 </div>
-                <div>
-                  <span className="apple-eyebrow text-[10px] text-slate-500 dark:text-slate-400 block leading-none mb-1">
-                    SaaS Tenant Directory • {hospitalList.length} Branches
-                  </span>
-                  <h2 className="text-lg font-black font-heading tracking-tight text-slate-900 dark:text-white leading-tight">
-                    Hospital Tenants &amp; Organizations
-                  </h2>
-                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
+                  Review registrations, approve new tenant portals, toggle status, and manage subscription tiers.
+                </p>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">
-                Review registrations, approve new tenant portals, toggle status, and manage subscription tiers.
-              </p>
-            </div>
 
-            {/* Apple macOS Segmented Glass Control */}
-            <div className="w-full sm:w-auto inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-200/75 dark:bg-black/30 border border-slate-200/80 dark:border-white/[0.1] backdrop-blur-xl shadow-inner overflow-x-auto no-scrollbar">
-              {['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED'].map(tab => {
-                const selected = filterStatus === tab;
-                return (
-                  <button
-                    key={tab}
-                    onClick={() => dispatch(setFilterStatus(tab))}
-                    className={`flex-1 sm:flex-initial justify-center px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      selected
+              {/* Apple macOS Segmented Glass Control */}
+              <div className="w-full sm:w-auto inline-flex items-center gap-1 p-1 rounded-2xl bg-slate-200/75 dark:bg-black/30 border border-slate-200/80 dark:border-white/[0.1] backdrop-blur-xl shadow-inner overflow-x-auto no-scrollbar">
+                {['ALL', 'PENDING', 'ACTIVE', 'SUSPENDED'].map(tab => {
+                  const selected = filterStatus === tab;
+                  return (
+                    <button
+                      key={tab}
+                      onClick={() => dispatch(setFilterStatus(tab))}
+                      className={`flex-1 sm:flex-initial justify-center px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${selected
                         ? 'bg-white dark:bg-white/[0.16] text-slate-900 dark:text-white shadow-[0_4px_14px_rgba(0,0,0,0.16),inset_0_1px_0_rgba(255,255,255,0.28)] border border-slate-200/80 dark:border-white/25'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    {tab === 'PENDING' && pendingCount > 0 ? (
-                      <span className="flex items-center gap-1.5">
-                        <span>Pending</span>
-                        <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-amber-400 text-slate-950 font-black">
-                          {pendingCount}
-                        </span>
-                      </span>
-                    ) : (
-                      tab.charAt(0) + tab.slice(1).toLowerCase()
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Recessed Apple Spotlight Search Input */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-            <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
-              <input
-                type="text"
-                placeholder="Search by hospital name, slug, code, city, or admin email..."
-                value={searchTerm}
-                onChange={(e) => dispatch(setSearchTerm(e.target.value))}
-                className="w-full pl-10 pr-24 py-2.5 rounded-2xl bg-white/65 dark:bg-black/35 border border-slate-200/90 dark:border-white/[0.1] text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:bg-white dark:focus:bg-black/50 focus:border-slate-400 dark:focus:border-white/25 transition shadow-[inset_0_2px_6px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_8px_rgba(0,0,0,0.45)]"
-              />
-              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onClick={() => dispatch(setSearchTerm(''))}
-                    className="p-1 rounded-lg bg-slate-200/80 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white transition cursor-pointer"
-                    aria-label="Clear search"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-                <span className="px-2 py-0.5 rounded-lg bg-slate-200/70 dark:bg-white/[0.06] border border-slate-300/60 dark:border-white/10 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
-                  {filteredHospitals.length}/{hospitalList.length}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                dispatch(setView('hospital-registration'));
-                try {
-                  window.history.pushState(null, '', '/hospital-registration');
-                } catch {
-                  // safe
-                }
-              }}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white/85 dark:bg-white/[0.08] hover:bg-white dark:hover:bg-white/[0.15] border border-slate-200/90 dark:border-white/15 text-xs font-bold text-slate-800 dark:text-white shadow-sm transition cursor-pointer shrink-0"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Enroll Hospital</span>
-            </button>
-          </div>
-
-          {/* Floating Frosted Glass Tenant Rows */}
-          <div className="space-y-2.5">
-            {/* Desktop Column Eyebrows (exact shared track alignment with rows below) */}
-            <div className="hidden lg:grid lg:grid-cols-[minmax(175px,2.2fr)_minmax(110px,1.15fr)_110px_104px_minmax(135px,1.4fr)_176px] lg:items-center lg:gap-3 px-4 sm:px-5 py-2 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              <div>Hospital &amp; Code</div>
-              <div>Location</div>
-              <div>Tier</div>
-              <div>Status</div>
-              <div>Admin Contact</div>
-              <div className="text-right">Actions</div>
-            </div>
-
-            {filteredHospitals.length === 0 ? (
-              <div className="py-12 rounded-2xl border border-slate-200/70 dark:border-white/[0.08] bg-white/40 dark:bg-black/20 text-center text-xs text-slate-500 dark:text-slate-400">
-                No hospital records match the current filter.
-              </div>
-            ) : (
-              filteredHospitals.map((hosp) => {
-                const isPending = hosp.status === 'PENDING';
-                const isActive = hosp.status === 'ACTIVE';
-                const isSuspended = hosp.status === 'SUSPENDED';
-                const hospTitle = hosp.name || hosp.hospitalName || 'Hospital Branch';
-                const contactEmailDisplay = hosp.adminInfo?.email || hosp.email || hosp.contactEmail || 'admin@hospital.com';
-                const planName = (hosp.subscriptionPlan || 'PROFESSIONAL').toUpperCase();
-                const planBadgeStyle =
-                  planName === 'ENTERPRISE'
-                    ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30'
-                    : planName === 'BASIC'
-                    ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30'
-                    : 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30';
-                const avatarGradient = getTenantGradient(hosp.hospitalCode || hospTitle);
-                const initials = getTenantInitials(hospTitle);
-
-                return (
-                  <div
-                    key={hosp._id || hosp.hospitalCode}
-                    className="group relative rounded-2xl bg-white/65 dark:bg-white/[0.035] hover:bg-white/95 dark:hover:bg-white/[0.075] border border-slate-200/80 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/22 backdrop-blur-xl px-4 sm:px-5 py-3.5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.09)] hover:-translate-y-[1px] transition-all duration-200 grid grid-cols-1 lg:grid-cols-[minmax(175px,2.2fr)_minmax(110px,1.15fr)_110px_104px_minmax(135px,1.4fr)_176px] items-start lg:items-center gap-3 text-xs"
-                  >
-                    {/* 1. Hospital & Code */}
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div
-                        className={`w-10 h-10 rounded-xl bg-gradient-to-br ${avatarGradient} text-white font-black text-xs flex items-center justify-center shadow-lg border border-white/25 shrink-0`}
-                      >
-                        {initials}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-[13px] truncate">
-                          {hospTitle}
-                        </div>
-                        <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 min-w-0">
-                          <span className="px-1.5 py-0.2 rounded bg-slate-200/70 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 font-bold shrink-0">
-                            {hosp.hospitalCode}
-                          </span>
-                          <span className="truncate">{hosp.slug}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* 2. Location */}
-                    <div className="text-slate-700 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
-                      <span className="truncate">{hosp.city || 'Central'}{hosp.state ? `, ${hosp.state}` : ''}</span>
-                    </div>
-
-                    {/* 3. Tier */}
-                    <div className="flex items-center">
-                      <span className={`inline-flex items-center justify-center px-2 py-1 rounded-lg text-[9px] font-extrabold uppercase tracking-wide border backdrop-blur-sm whitespace-nowrap ${planBadgeStyle}`}>
-                        {planName}
-                      </span>
-                    </div>
-
-                    {/* 4. Status */}
-                    <div className="flex items-center">
-                      {isPending && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 whitespace-nowrap">
-                          <Clock className="w-2.5 h-2.5 shrink-0" />
+                        }`}
+                    >
+                      {tab === 'PENDING' && pendingCount > 0 ? (
+                        <span className="flex items-center gap-1.5">
                           <span>Pending</span>
+                          <span className="px-1.5 py-0.2 rounded-full text-[9px] bg-amber-400 text-slate-950 font-black">
+                            {pendingCount}
+                          </span>
                         </span>
-                      )}
-                      {isActive && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase bg-green-500/15 text-green-700 dark:text-green-400 border border-green-500/30 whitespace-nowrap">
-                          <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
-                          <span>Active</span>
-                        </span>
-                      )}
-                      {isSuspended && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 whitespace-nowrap">
-                          <Ban className="w-2.5 h-2.5 shrink-0" />
-                          <span>Suspended</span>
-                        </span>
-                      )}
-                      {hosp.status === 'REJECTED' && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase bg-slate-200/70 dark:bg-white/[0.06] text-slate-600 dark:text-slate-400 border border-slate-300/70 dark:border-white/10 whitespace-nowrap">
-                          <XCircle className="w-2.5 h-2.5 shrink-0" />
-                          <span>Rejected</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* 5. Admin Contact */}
-                    <div className="text-slate-700 dark:text-slate-200 text-[11px] min-w-0">
-                      <div className="font-semibold truncate">{contactEmailDisplay}</div>
-                      {hosp.phone && <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">{hosp.phone}</div>}
-                    </div>
-
-                    {/* 6. Actions */}
-                    <div className="flex items-center justify-start lg:justify-end gap-1.5 shrink-0">
-                      {isPending ? (
-                        <>
-                          <button
-                            onClick={() => handleApprove(hosp._id)}
-                            disabled={actionLoading}
-                            className="px-3 py-1.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-[11px] shadow-sm transition cursor-pointer"
-                            title="Approve & Activate Hospital"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            onClick={() => setRejectModalHospital(hosp)}
-                            disabled={actionLoading}
-                            className="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-500/25 font-bold text-[11px] transition cursor-pointer"
-                            title="Reject Application"
-                          >
-                            Reject
-                          </button>
-                        </>
                       ) : (
-                        <>
-                          <button
-                            onClick={() => handleStatusToggle(hosp)}
-                            disabled={actionLoading}
-                            className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold border transition cursor-pointer backdrop-blur-md ${
-                              isActive 
-                                ? 'bg-rose-500/12 hover:bg-rose-500/22 text-rose-600 dark:text-rose-300 border-rose-500/25' 
-                                : 'bg-green-500/12 hover:bg-green-500/22 text-green-700 dark:text-green-300 border-green-500/25'
-                            }`}
-                            title={isActive ? 'Suspend Hospital Access' : 'Reactivate Hospital Access'}
-                          >
-                            {isActive ? 'Suspend' : 'Activate'}
-                          </button>
-                          <button
-                            onClick={() => {
-                              setPlanModalHospital(hosp);
-                              setNewPlan(hosp.subscriptionPlan || 'PROFESSIONAL');
-                            }}
-                            className="p-1.5 rounded-xl bg-white/85 dark:bg-white/[0.07] hover:bg-white dark:hover:bg-white/[0.15] border border-slate-200/80 dark:border-white/12 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
-                            title="Change Subscription Tier"
-                          >
-                            <Sliders className="w-3.5 h-3.5" />
-                          </button>
-                        </>
+                        tab.charAt(0) + tab.slice(1).toLowerCase()
                       )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                      <button
-                        onClick={() => setSelectedHospital(hosp)}
-                        className="p-1.5 rounded-xl bg-white/85 dark:bg-white/[0.07] hover:bg-white dark:hover:bg-white/[0.15] border border-slate-200/80 dark:border-white/12 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
-                        title="View Hospital Dossier"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
+            {/* Recessed Apple Spotlight Search Input */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search by hospital name, slug, code, city, or admin email..."
+                  value={searchTerm}
+                  onChange={(e) => dispatch(setSearchTerm(e.target.value))}
+                  className="w-full pl-10 pr-24 py-2.5 rounded-2xl bg-white/65 dark:bg-black/35 border border-slate-200/90 dark:border-white/[0.1] text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:bg-white dark:focus:bg-black/50 focus:border-slate-400 dark:focus:border-white/25 transition shadow-[inset_0_2px_6px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_2px_8px_rgba(0,0,0,0.45)]"
+                />
+                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                  {searchTerm && (
+                    <button
+                      type="button"
+                      onClick={() => dispatch(setSearchTerm(''))}
+                      className="p-1 rounded-lg bg-slate-200/80 dark:bg-white/10 text-slate-500 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white transition cursor-pointer"
+                      aria-label="Clear search"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                  <span className="px-2 py-0.5 rounded-lg bg-slate-200/70 dark:bg-white/[0.06] border border-slate-300/60 dark:border-white/10 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                    {filteredHospitals.length}/{hospitalList.length}
+                  </span>
+                </div>
+              </div>
 
-                      <button
-                        onClick={() => setDeleteModalHospital(hosp)}
-                        disabled={actionLoading}
-                        className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 transition cursor-pointer shadow-xs"
-                        title="Remove Hospital Permanently"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch(setView('hospital-registration'));
+                  try {
+                    window.history.pushState(null, '', '/hospital-registration');
+                  } catch {
+                    // safe
+                  }
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl bg-white/85 dark:bg-white/[0.08] hover:bg-white dark:hover:bg-white/[0.15] border border-slate-200/90 dark:border-white/15 text-xs font-bold text-slate-800 dark:text-white shadow-sm transition cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Enroll Hospital</span>
+              </button>
+            </div>
+
+            {/* Floating Frosted Glass Tenant Rows */}
+            <div className="space-y-2.5">
+              {/* Desktop Column Eyebrows (exact shared track alignment with rows below) */}
+              <div className="hidden lg:grid lg:grid-cols-[minmax(175px,2.2fr)_minmax(110px,1.15fr)_110px_104px_minmax(135px,1.4fr)_176px] lg:items-center lg:gap-3 px-4 sm:px-5 py-2 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div>Hospital &amp; Code</div>
+                <div>Location</div>
+                <div>Tier</div>
+                <div>Status</div>
+                <div>Admin Contact</div>
+                <div className="text-right">Actions</div>
+              </div>
+
+              {filteredHospitals.length === 0 ? (
+                <div className="py-12 rounded-2xl border border-slate-200/70 dark:border-white/[0.08] bg-white/40 dark:bg-black/20 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No hospital records match the current filter.
+                </div>
+              ) : (
+                filteredHospitals.map((hosp) => {
+                  const isPending = hosp.status === 'PENDING';
+                  const isActive = hosp.status === 'ACTIVE';
+                  const isSuspended = hosp.status === 'SUSPENDED';
+                  const hospTitle = hosp.name || hosp.hospitalName || 'Hospital Branch';
+                  const contactEmailDisplay = hosp.adminInfo?.email || hosp.email || hosp.contactEmail || 'admin@hospital.com';
+                  const planName = (hosp.subscriptionPlan || 'PROFESSIONAL').toUpperCase();
+                  const planBadgeStyle =
+                    planName === 'ENTERPRISE'
+                      ? 'bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30'
+                      : planName === 'BASIC'
+                        ? 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30'
+                        : 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30';
+                  const avatarGradient = getTenantGradient(hosp.hospitalCode || hospTitle);
+                  const initials = getTenantInitials(hospTitle);
+
+                  return (
+                    <div
+                      key={hosp._id || hosp.hospitalCode}
+                      className="group relative rounded-2xl bg-white/65 dark:bg-white/[0.035] hover:bg-white/95 dark:hover:bg-white/[0.075] border border-slate-200/80 dark:border-white/[0.08] hover:border-slate-300 dark:hover:border-white/22 backdrop-blur-xl px-4 sm:px-5 py-3.5 shadow-[0_6px_22px_-8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_rgba(255,255,255,0.09)] hover:-translate-y-[1px] transition-all duration-200 grid grid-cols-1 lg:grid-cols-[minmax(175px,2.2fr)_minmax(110px,1.15fr)_110px_104px_minmax(135px,1.4fr)_176px] items-start lg:items-center gap-3 text-xs"
+                    >
+                      {/* 1. Hospital & Code */}
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div
+                          className={`w-10 h-10 rounded-xl bg-gradient-to-br ${avatarGradient} text-white font-black text-xs flex items-center justify-center shadow-lg border border-white/25 shrink-0`}
+                        >
+                          {initials}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 dark:text-white text-xs sm:text-[13px] truncate">
+                            {hospTitle}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5 min-w-0">
+                            <span className="px-1.5 py-0.2 rounded bg-slate-200/70 dark:bg-white/[0.08] text-slate-700 dark:text-slate-200 font-bold shrink-0">
+                              {hosp.hospitalCode}
+                            </span>
+                            <span className="truncate">{hosp.slug}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 2. Location */}
+                      <div className="text-slate-700 dark:text-slate-300 flex items-center gap-1.5 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" />
+                        <span className="truncate">{hosp.city || 'Central'}{hosp.state ? `, ${hosp.state}` : ''}</span>
+                      </div>
+
+                      {/* 3. Tier */}
+                      <div className="flex items-center">
+                        <span className={`inline-flex items-center justify-center px-2 py-1 rounded-lg text-[9px] font-extrabold uppercase tracking-wide border backdrop-blur-sm whitespace-nowrap ${planBadgeStyle}`}>
+                          {planName}
+                        </span>
+                      </div>
+
+                      {/* 4. Status */}
+                      <div className="flex items-center">
+                        {isPending && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 whitespace-nowrap">
+                            <Clock className="w-2.5 h-2.5 shrink-0" />
+                            <span>Pending</span>
+                          </span>
+                        )}
+                        {isActive && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase bg-green-500/15 text-green-700 dark:text-green-400 border border-green-500/30 whitespace-nowrap">
+                            <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
+                            <span>Active</span>
+                          </span>
+                        )}
+                        {isSuspended && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 whitespace-nowrap">
+                            <Ban className="w-2.5 h-2.5 shrink-0" />
+                            <span>Suspended</span>
+                          </span>
+                        )}
+                        {hosp.status === 'REJECTED' && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[9px] font-extrabold uppercase bg-slate-200/70 dark:bg-white/[0.06] text-slate-600 dark:text-slate-400 border border-slate-300/70 dark:border-white/10 whitespace-nowrap">
+                            <XCircle className="w-2.5 h-2.5 shrink-0" />
+                            <span>Rejected</span>
+                          </span>
+                        )}
+                      </div>
+
+                      {/* 5. Admin Contact */}
+                      <div className="text-slate-700 dark:text-slate-200 text-[11px] min-w-0">
+                        <div className="font-semibold truncate">{contactEmailDisplay}</div>
+                        {hosp.phone && <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-0.5 truncate">{hosp.phone}</div>}
+                      </div>
+
+                      {/* 6. Actions */}
+                      <div className="flex items-center justify-start lg:justify-end gap-1.5 shrink-0">
+                        {isPending ? (
+                          <>
+                            <button
+                              onClick={() => handleApprove(hosp._id)}
+                              disabled={actionLoading}
+                              className="px-3 py-1.5 rounded-xl bg-green-600 hover:bg-green-500 text-white font-bold text-[11px] shadow-sm transition cursor-pointer"
+                              title="Approve & Activate Hospital"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={() => setRejectModalHospital(hosp)}
+                              disabled={actionLoading}
+                              className="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 border border-rose-500/25 font-bold text-[11px] transition cursor-pointer"
+                              title="Reject Application"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => handleStatusToggle(hosp)}
+                              disabled={actionLoading}
+                              className={`px-2.5 py-1.5 rounded-xl text-[10px] font-bold border transition cursor-pointer backdrop-blur-md ${isActive
+                                ? 'bg-rose-500/12 hover:bg-rose-500/22 text-rose-600 dark:text-rose-300 border-rose-500/25'
+                                : 'bg-green-500/12 hover:bg-green-500/22 text-green-700 dark:text-green-300 border-green-500/25'
+                                }`}
+                              title={isActive ? 'Suspend Hospital Access' : 'Reactivate Hospital Access'}
+                            >
+                              {isActive ? 'Suspend' : 'Activate'}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setPlanModalHospital(hosp);
+                                setNewPlan(hosp.subscriptionPlan || 'PROFESSIONAL');
+                              }}
+                              className="p-1.5 rounded-xl bg-white/85 dark:bg-white/[0.07] hover:bg-white dark:hover:bg-white/[0.15] border border-slate-200/80 dark:border-white/12 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
+                              title="Change Subscription Tier"
+                            >
+                              <Sliders className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          onClick={() => setSelectedHospital(hosp)}
+                          className="p-1.5 rounded-xl bg-white/85 dark:bg-white/[0.07] hover:bg-white dark:hover:bg-white/[0.15] border border-slate-200/80 dark:border-white/12 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition cursor-pointer shadow-xs"
+                          title="View Hospital Dossier"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          onClick={() => setDeleteModalHospital(hosp)}
+                          disabled={actionLoading}
+                          className="p-1.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 transition cursor-pointer shadow-xs"
+                          title="Remove Hospital Permanently"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })
-            )}
+                  );
+                })
+              )}
+            </div>
           </div>
-        </div>
         )}
 
       </div>

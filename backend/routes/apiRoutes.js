@@ -59,21 +59,21 @@ router.post('/receptionist/check-in', protect, authorize('RECEPTIONIST', 'recept
 router.post('/receptionist/check-out', protect, authorize('RECEPTIONIST', 'receptionist', 'NURSE', 'nurse', 'HOSPITAL_ADMIN', 'admin'), tenantScope, checkOutPatient);
 
 // --- Pharmacy Module Routes ---
-router.get('/pharmacy/medicines', protect, tenantScope, getMedicines);
+router.get('/pharmacy/medicines', protect, authorize('PHARMACIST', 'pharmacist', 'HOSPITAL_ADMIN', 'admin', 'DOCTOR', 'doctor', 'NURSE', 'nurse', 'INVENTORY_MANAGER', 'inventory_manager'), tenantScope, getMedicines);
 router.put('/pharmacy/stock/:id', protect, authorize('PHARMACIST', 'pharmacist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, updateMedicineStock);
 router.post('/pharmacy/add', protect, authorize('PHARMACIST', 'pharmacist', 'HOSPITAL_ADMIN', 'admin'), tenantScope, addMedicineStock);
 
 // --- Laboratory Module Routes ---
-router.get('/lab/reports', protect, tenantScope, getLabReports);
-router.put('/lab/report/:id', protect, authorize('LAB_TECHNICIAN', 'lab_technician', 'HOSPITAL_ADMIN', 'admin'), tenantScope, uploadLabResult);
+router.get('/lab/reports', protect, authorize('LAB_TECHNICIAN', 'lab_technician', 'lab', 'HOSPITAL_ADMIN', 'admin', 'DOCTOR', 'doctor', 'NURSE', 'nurse'), tenantScope, getLabReports);
+router.put('/lab/report/:id', protect, authorize('LAB_TECHNICIAN', 'lab_technician', 'lab', 'HOSPITAL_ADMIN', 'admin'), tenantScope, uploadLabResult);
 
 // --- Emergency Management Routes ---
-router.get('/emergency/dashboard', protect, tenantScope, getEmergencyDashboard);
+router.get('/emergency/dashboard', protect, authorize('HOSPITAL_ADMIN', 'admin', 'DOCTOR', 'doctor', 'NURSE', 'nurse', 'RECEPTIONIST', 'receptionist', 'STAFF', 'staff'), tenantScope, getEmergencyDashboard);
 router.post('/emergency/case', protect, authorize('RECEPTIONIST', 'receptionist', 'NURSE', 'nurse', 'HOSPITAL_ADMIN', 'admin'), tenantScope, createEmergencyCase);
 router.put('/emergency/ambulance/:id', protect, authorize('RECEPTIONIST', 'receptionist', 'NURSE', 'nurse', 'HOSPITAL_ADMIN', 'admin'), tenantScope, updateAmbulanceStatus);
 
 // --- Beds and Rooms Management Routes ---
-router.get('/beds', protect, tenantScope, getRoomsBeds);
+router.get('/beds', protect, authorize('HOSPITAL_ADMIN', 'admin', 'RECEPTIONIST', 'receptionist', 'STAFF', 'staff', 'NURSE', 'nurse', 'DOCTOR', 'doctor'), tenantScope, getRoomsBeds);
 
 // --- Inquiry & Email Messaging Routes ---
 router.post('/messages/send', sendHospitalMessage);

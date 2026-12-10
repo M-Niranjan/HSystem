@@ -25,17 +25,17 @@ import EditProfileModal from './EditProfileModal';
 import BrandLogo from './BrandLogo';
 import { acquireManualScrollLock } from '../utils/scrollLock';
 import { getCrossPortalBlock, getUserRoleGroup } from '../utils/portalGuard';
-import { 
-  Menu, 
-  X, 
-  LogOut, 
-  ChevronDown, 
-  Stethoscope, 
-  Shield, 
-  Users, 
-  Sun, 
-  Moon, 
-  Building2, 
+import {
+  Menu,
+  X,
+  LogOut,
+  ChevronDown,
+  Stethoscope,
+  Shield,
+  Users,
+  Sun,
+  Moon,
+  Building2,
   KeyRound,
   ArrowRight,
   Sparkles,
@@ -65,15 +65,11 @@ import {
   Heart
 } from 'lucide-react';
 
-const HEADER_NAV_ITEMS = [
-  { id: 'home', label: 'Home' },
-  { id: 'doctors', label: 'Doctors' },
-  { id: 'services', label: 'Services' },
-  { id: 'departments', label: 'Departments' },
-  { id: 'appointments', label: 'Appointments' },
-  { id: 'about', label: 'About' },
-  { id: 'contact', label: 'Contact' }
-];
+import { PUBLIC_NAV_ITEMS } from '../config/navigationConfig';
+
+const HEADER_NAV_ITEMS = PUBLIC_NAV_ITEMS.filter(
+  (item) => item.id !== 'about' && item.id !== 'contact'
+);
 
 export default function Navbar({ currentView, setCurrentView, theme, setTheme }) {
   const dispatch = useDispatch();
@@ -247,20 +243,11 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
     setIsMobilePortalsOpen(false);
     setIsProfileDropdownOpen(false);
 
-    try {
-      const path = view === 'patient-home' ? '/' : `/${view}`;
-      window.history.pushState(null, '', path);
-    } catch {
-      // Ignored in sandboxed/iframe contexts
-    }
-
     if (elementId) {
       setTimeout(() => {
         const el = document.getElementById(elementId);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 100);
-    } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 120);
     }
   };
 
@@ -296,8 +283,8 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
   const isHomeRoute = !currentView || currentView === 'patient-home' || currentView === 'patient-portal';
   const activeHeaderTab =
     currentView === 'my-appointments' ||
-    ((currentView === 'patient-dashboard' || currentView === 'health-record' || currentView === 'my-records') &&
-      patientDashboardTab === 'appointments')
+      ((currentView === 'patient-dashboard' || currentView === 'health-record' || currentView === 'my-records') &&
+        patientDashboardTab === 'appointments')
       ? 'appointments'
       : currentView === 'diagnostics'
         ? 'services'
@@ -328,9 +315,9 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
       <nav className="sticky top-0 z-40 w-full border-b border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-[#070b14]/95 backdrop-blur-md transition-colors">
         <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 lg:px-5 xl:px-6">
           <div className="flex h-14 sm:h-16 items-center justify-between gap-2 xl:gap-3 min-w-0">
-            
+
             {/* 1. Brand Logo & Hospital Selector */}
-            <div className="flex-1 lg:flex-initial flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+            <div className="flex-1 lg:flex-none lg:shrink-0 flex items-center gap-1.5 sm:gap-2.5 min-w-0">
               <div
                 onClick={() => handleNavClick('patient-home')}
                 className="cursor-pointer group shrink-0"
@@ -340,8 +327,8 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
 
               <div className="h-4 sm:h-5 w-px bg-slate-200 dark:bg-white/10 shrink-0 hidden sm:block"></div>
 
-              {/* Hospital Branch Selector (shrinks & truncates gracefully on narrow phones / Large font) */}
-              <div className="min-w-0 flex-1 lg:flex-initial flex items-center">
+              {/* Hospital Branch Selector */}
+              <div className="min-w-0 flex-1 lg:flex-initial lg:shrink-0 flex items-center">
                 <HospitalSelector compact />
               </div>
             </div>
@@ -356,11 +343,10 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                     type="button"
                     onClick={() => handleHeaderTabSelect(navItem.id)}
                     style={isActive ? { color: 'var(--accent-500, #10b981)' } : undefined}
-                    className={`group relative h-10 px-2 xl:px-2.5 flex items-center rounded-xl text-[11px] xl:text-xs uppercase tracking-wide whitespace-nowrap transition-colors duration-200 cursor-pointer ${
-                      isActive
-                        ? 'font-black'
-                        : 'font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                    }`}
+                    className={`group relative h-10 px-2 xl:px-2.5 flex items-center rounded-xl text-[11px] xl:text-xs uppercase tracking-wide whitespace-nowrap transition-colors duration-200 cursor-pointer ${isActive
+                      ? 'font-black'
+                      : 'font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
                   >
                     <span>{navItem.label}</span>
                     <span
@@ -372,9 +358,8 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                         transform: isActive ? 'scaleX(1)' : undefined,
                         opacity: isActive ? 1 : undefined
                       }}
-                      className={`pointer-events-none absolute left-2 right-2 xl:left-3 xl:right-3 bottom-0.5 rounded-full transition-all duration-300 origin-center ${
-                        isActive ? '' : 'scale-x-0 opacity-0 group-hover:scale-x-75 group-hover:opacity-45'
-                      }`}
+                      className={`pointer-events-none absolute left-2 right-2 xl:left-3 xl:right-3 bottom-0.5 rounded-full transition-all duration-300 origin-center ${isActive ? '' : 'scale-x-0 opacity-0 group-hover:scale-x-75 group-hover:opacity-45'
+                        }`}
                     />
                   </button>
                 );
@@ -383,17 +368,16 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
 
             {/* 3. Action Controls, Portals & Desktop Menu Bar */}
             <div className="hidden lg:flex items-center justify-end gap-1.5 xl:gap-2 shrink-0">
-              
+
               {/* Unified Portals Dropdown */}
               <div className="relative" ref={portalsRef}>
                 <button
                   type="button"
                   onClick={() => setIsPortalsOpen(!isPortalsOpen)}
-                  className={`flex items-center gap-1.5 h-8.5 xl:h-9 px-2.5 xl:px-3 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${
-                    isPortalsOpen
-                      ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                      : 'border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
+                  className={`flex items-center gap-1.5 h-8.5 xl:h-9 px-2.5 xl:px-3 rounded-xl border text-xs font-bold transition cursor-pointer shrink-0 ${isPortalsOpen
+                    ? 'border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                    : 'border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-slate-900/80 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }`}
                   title="Clinical & Staff Portals"
                 >
                   <Building2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -407,7 +391,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                       <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Clinical & Management Access</p>
                       <Sparkles className="w-3 h-3 text-emerald-500" />
                     </div>
-                    
+
                     <div className="p-1 space-y-1">
                       {/* Doctor Portal */}
                       <button
@@ -668,21 +652,19 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
           (Anchored to Right Edge with Strictly Vertical Stacked Sections)
          ========================================================================= */}
       {/* 1. Full-Screen Backdrop Blur Overlay */}
-      <div 
-        className={`menu-overlay transition-opacity duration-300 ${
-          isMobileMenuOpen 
-            ? 'opacity-100 pointer-events-auto' 
-            : 'opacity-0 pointer-events-none'
-        }`}
+      <div
+        className={`menu-overlay transition-opacity duration-300 ${isMobileMenuOpen
+          ? 'opacity-100 pointer-events-auto'
+          : 'opacity-0 pointer-events-none'
+          }`}
         onClick={() => setIsMobileMenuOpen(false)}
         aria-hidden={!isMobileMenuOpen}
       />
 
       {/* 2. Slide-In Popup Drawer from the Right (Mobile & Desktop) */}
-      <aside 
-        className={`mobile-menu-drawer overscroll-contain w-[290px] xs:w-[330px] sm:w-[360px] max-w-[85vw] bg-white dark:bg-[#090b14] border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col justify-between transition-transform duration-300 ease-out select-none motion-reduce:transition-none ${
-          isMobileMenuOpen ? 'translate-x-0 pointer-events-auto' : 'translate-x-full pointer-events-none'
-        }`}
+      <aside
+        className={`mobile-menu-drawer overscroll-contain w-[290px] xs:w-[330px] sm:w-[360px] max-w-[85vw] bg-white dark:bg-[#090b14] border-l border-slate-200 dark:border-white/10 shadow-2xl flex flex-col justify-between transition-transform duration-300 ease-out select-none motion-reduce:transition-none ${isMobileMenuOpen ? 'translate-x-0 pointer-events-auto' : 'translate-x-full pointer-events-none'
+          }`}
         onClick={(e) => e.stopPropagation()}
         aria-label="Navigation Drawer"
         aria-hidden={!isMobileMenuOpen}
@@ -769,29 +751,23 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
         </div>
 
         {/* Drawer Scrollable Content — 4 Structured Hospital Navigation Sections */}
-        <div 
+        <div
           className="flex-1 overflow-y-auto hide-scrollbar no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-2"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
           {/* ========================================================
-              SECTION A: GENERAL
+              SECTION A: PUBLIC WEBSITE NAVIGATION
              ======================================================== */}
           <div className="px-5 pt-2 pb-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 select-none">
-              General
+              Public Website
             </span>
           </div>
 
           {/* 1. Home */}
           <button
             type="button"
-            onClick={() => {
-              if (normRole === 'doctor') handleNavClick('doctor-dashboard');
-              else if (normRole === 'admin' || normRole === 'hospital_admin') handleNavClick('admin-panel');
-              else if (['nurse', 'receptionist', 'pharmacist', 'lab_technician', 'staff'].includes(normRole)) handleNavClick('staff-dashboard');
-              else if (normRole === 'platform_super_admin') handleNavClick('super-admin-dashboard');
-              else handleNavClick('patient-home');
-            }}
+            onClick={() => handleNavClick('patient-home')}
             className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
           >
             <div className="flex items-center gap-4 min-w-0">
@@ -803,33 +779,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
           </button>
 
-          {/* 2. Notifications */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsMobileMenuOpen(false);
-              setNotificationsList(getNotifications());
-              setUnreadCount(getUnreadNotificationCount());
-              setActiveInfoModal('notifications');
-            }}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <Bell className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Notifications
-              </span>
-            </div>
-            {unreadCount > 0 ? (
-              <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black leading-none shrink-0">
-                {unreadCount}
-              </span>
-            ) : (
-              <span className="w-2 h-2 rounded-full bg-emerald-500/70 shrink-0" />
-            )}
-          </button>
-
-          {/* 3. Find Doctors */}
+          {/* 2. Doctors */}
           <button
             type="button"
             onClick={() => handleNavClick('doctors')}
@@ -838,13 +788,28 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             <div className="flex items-center gap-4 min-w-0">
               <Stethoscope className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
               <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Find Doctors
+                Doctors
               </span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
           </button>
 
-          {/* 4. Diagnostics & Scans */}
+          {/* 3. Departments */}
+          <button
+            type="button"
+            onClick={() => handleNavClick('departments')}
+            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <Landmark className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
+              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
+                Departments
+              </span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
+          </button>
+
+          {/* 4. Services */}
           <button
             type="button"
             onClick={() => handleNavClick('diagnostics')}
@@ -853,23 +818,38 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             <div className="flex items-center gap-4 min-w-0">
               <FlaskConical className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
               <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Diagnostics &amp; Scans
+                Services
+              </span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
+          </button>
+
+          {/* 5. Book Appointment */}
+          <button
+            type="button"
+            onClick={handleAppointmentsClick}
+            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              <CalendarRange className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
+              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
+                Book Appointment
               </span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
           </button>
 
           {/* ========================================================
-              SECTION B: HOSPITAL SERVICES
+              SECTION B: PORTALS & HOSPITAL BRANCH
              ======================================================== */}
           <div className="h-px bg-slate-200/80 dark:bg-white/5 my-2 mx-5" />
           <div className="px-5 pt-1 pb-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 select-none">
-              Hospital Services
+              Hospital &amp; Portal Login
             </span>
           </div>
 
-          {/* 5. Hospital Branch (Opens Full Branch Selector Modal) */}
+          {/* Hospital Selector */}
           <button
             type="button"
             onClick={() => setIsBranchSelectorOpen(true)}
@@ -880,20 +860,17 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
               <Building2 className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                  Hospital Branch
+                  Hospital Selector
                 </span>
                 <span className="text-[9px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.2 rounded-full shrink-0">
                   Active
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0 text-slate-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition">
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 hidden xs:inline">Change</span>
-              <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition" />
-            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
           </button>
 
-          {/* 6. Clinical Portals (Opens Apple Glassmorphism Popup Modal) */}
+          {/* Portal Login */}
           <button
             type="button"
             onClick={() => setIsMobilePortalsOpen(true)}
@@ -902,160 +879,90 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
             <div className="flex items-center gap-4 min-w-0">
               <Shield className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
               <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Clinical Portals
+                Portal Login
               </span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
           </button>
 
-          {/* 7. Appointments */}
-          <button
-            type="button"
-            onClick={handleAppointmentsClick}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <CalendarRange className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Appointments
-              </span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
-          </button>
-
-          {/* 8. Emergency Services */}
-          <a
-            href="tel:108"
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-rose-50 dark:hover:bg-white/5 transition text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <PhoneCall className="w-5 h-5 text-rose-500 dark:text-rose-400 shrink-0 animate-pulse" />
-              <span className="text-rose-600 dark:text-rose-400 font-medium text-sm leading-tight truncate">
-                Emergency Services
-              </span>
-            </div>
-            <span className="text-[9px] font-black uppercase text-rose-700 dark:text-rose-400 bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 rounded-full shrink-0">
-              Triage
-            </span>
-          </a>
-
-          {/* ========================================================
-              SECTION C: SECURITY & PREFERENCES
-             ======================================================== */}
-          <div className="h-px bg-slate-200/80 dark:bg-white/5 my-2 mx-5" />
-          <div className="px-5 pt-1 pb-1">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 select-none">
-              Security &amp; Preferences
-            </span>
-          </div>
-
-          {/* 13. App Lock / Fingerprint */}
-          <div 
-            onClick={() => {
-              if (isBiometricEnabled) {
-                handleFingerprintScan({ stopPropagation: () => {} });
-              } else {
-                handleToggleBiometrics({ stopPropagation: () => {} });
-              }
-            }}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer group select-none"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <Fingerprint className={`w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 ${isBiometricScanning ? 'animate-pulse text-emerald-500' : 'group-hover:scale-105 transition'}`} />
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                  App Lock / Fingerprint
-                </span>
-                <span className={`text-[8px] font-black uppercase px-1.5 py-0.2 rounded-full border shrink-0 ${
-                  isBiometricEnabled
-                    ? 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30'
-                    : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-white/10'
-                }`}>
-                  {isBiometricEnabled ? 'ON' : 'OFF'}
-                </span>
-              </div>
-            </div>
-
-            {/* Active Toggle Button */}
+          {/* Quick Dashboard Entry when already Signed In */}
+          {isAuthenticated && (
             <button
               type="button"
-              onClick={handleToggleBiometrics}
-              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer shrink-0 ${
-                isBiometricEnabled ? 'bg-cyan-500' : 'bg-slate-300 dark:bg-slate-700'
-              }`}
-              aria-label="Toggle Fingerprint Access"
-              title={isBiometricEnabled ? 'Click to Disable Fingerprint' : 'Click to Enable Fingerprint'}
+              onClick={() => {
+                if (normRole === 'doctor') handleNavClick('doctor-dashboard');
+                else if (normRole === 'admin' || normRole === 'hospital_admin') handleNavClick('admin-panel');
+                else if (normRole === 'platform_super_admin' || normRole === 'super_admin') handleNavClick('super-admin-dashboard');
+                else if (normRole === 'patient') handleNavClick('patient-dashboard');
+                else handleNavClick('staff-dashboard');
+              }}
+              className="flex items-center justify-between w-full py-3 px-5 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition cursor-pointer text-left group"
             >
-              <span
-                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
-                  isBiometricEnabled ? 'translate-x-4.5' : 'translate-x-1'
-                }`}
-              />
+              <div className="flex items-center gap-4 min-w-0">
+                <Activity className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-emerald-700 dark:text-emerald-300 font-bold text-sm leading-tight truncate">
+                  My Dashboard
+                </span>
+              </div>
+              <ChevronRight className="w-4 h-4 text-emerald-500 shrink-0" />
             </button>
-          </div>
-
-          {/* 10. Settings */}
-          <button
-            type="button"
-            onClick={() => setActiveInfoModal('settings')}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <Settings className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:rotate-45 transition duration-300" />
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Settings
-              </span>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
-          </button>
+          )}
 
           {/* ========================================================
-              SECTION D: INFORMATION
+              SECTION C: DISPLAY & THEME
              ======================================================== */}
           <div className="h-px bg-slate-200/80 dark:bg-white/5 my-2 mx-5" />
           <div className="px-5 pt-1 pb-1">
             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 select-none">
-              Information
+              Appearance
             </span>
           </div>
 
-          {/* 16. About MediCare+ */}
           <button
             type="button"
-            onClick={() => setActiveInfoModal('about')}
+            onClick={() => setTheme(theme === 'dark' || theme === 'black' ? 'light' : 'dark')}
+            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
+          >
+            <div className="flex items-center gap-4 min-w-0">
+              {theme === 'dark' || theme === 'black' ? (
+                <Sun className="w-5 h-5 text-amber-400 shrink-0" />
+              ) : (
+                <Moon className="w-5 h-5 text-slate-600 shrink-0" />
+              )}
+              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
+                {theme === 'dark' || theme === 'black' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              </span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
+          </button>
+
+          {/* ========================================================
+              SECTION D: ABOUT & CONTACT (BOTTOM OF RIGHT MENU)
+             ======================================================== */}
+          <div className="h-px bg-slate-200/80 dark:bg-white/5 my-2 mx-5" />
+          <div className="px-5 pt-1 pb-1">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500 select-none">
+              About &amp; Support
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('about')}
             className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
           >
             <div className="flex items-center gap-4 min-w-0">
               <Info className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
               <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                About MediCare+
-              </span>
-            </div>
-            <span className="text-xs text-slate-400 dark:text-slate-500 font-mono shrink-0">v1.2.0</span>
-          </button>
-
-          {/* 17. Help & Support */}
-          <button
-            type="button"
-            onClick={() => setActiveInfoModal('support')}
-            className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
-          >
-            <div className="flex items-center gap-4 min-w-0">
-              <HelpCircle className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0 group-hover:scale-105 transition" />
-              <span className="text-slate-800 dark:text-slate-100 font-medium text-sm leading-tight truncate">
-                Help &amp; Support
+                About Us
               </span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:translate-x-0.5 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition shrink-0" />
           </button>
 
-          {/* 18. Contact Us */}
           <button
             type="button"
-            onClick={() => {
-              setIsMobileMenuOpen(false);
-              handleNavClick('patient-home', 'contact-us');
-            }}
+            onClick={() => handleNavClick('contact')}
             className="flex items-center justify-between w-full py-3 px-5 hover:bg-slate-100 dark:hover:bg-white/5 transition cursor-pointer text-left group"
           >
             <div className="flex items-center gap-4 min-w-0">
@@ -1090,10 +997,10 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
       </aside>
 
       {/* Hospital Branch Selector Modal (Mobile Navigation Drawer) */}
-      <HospitalSelector 
-        isOpen={isBranchSelectorOpen} 
-        onClose={() => setIsBranchSelectorOpen(false)} 
-        hideTrigger 
+      <HospitalSelector
+        isOpen={isBranchSelectorOpen}
+        onClose={() => setIsBranchSelectorOpen(false)}
+        hideTrigger
       />
 
       {/* Apple Glassmorphism Clinical Portals Popup Modal (Portaled to document.body) */}
@@ -1206,11 +1113,10 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                     key={portal.id}
                     type="button"
                     onClick={() => handleNavClick(portal.id)}
-                    className={`group w-full flex items-center justify-between gap-3.5 p-3 rounded-2xl border backdrop-blur-xl text-left transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99] ${
-                      isActiveView
-                        ? 'bg-emerald-50/85 dark:bg-emerald-500/15 border-emerald-400/70 dark:border-emerald-500/40 shadow-sm'
-                        : `bg-white/75 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/10 ${portal.hoverBorder} hover:bg-white dark:hover:bg-white/[0.08] hover:shadow-md`
-                    }`}
+                    className={`group w-full flex items-center justify-between gap-3.5 p-3 rounded-2xl border backdrop-blur-xl text-left transition-all duration-200 cursor-pointer hover:scale-[1.01] active:scale-[0.99] ${isActiveView
+                      ? 'bg-emerald-50/85 dark:bg-emerald-500/15 border-emerald-400/70 dark:border-emerald-500/40 shadow-sm'
+                      : `bg-white/75 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/10 ${portal.hoverBorder} hover:bg-white dark:hover:bg-white/[0.08] hover:shadow-md`
+                      }`}
                   >
                     <div className="flex items-center gap-3.5 min-w-0 flex-1">
                       <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${portal.gradient} text-white shrink-0 shadow-md ring-1 ring-white/25 group-hover:scale-105 transition-transform`}>
@@ -1269,13 +1175,13 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
 
       {/* Interactive Information Modals (Portaled to document.body) */}
       {activeInfoModal && activeInfoModal !== 'settings' && typeof document !== 'undefined' && createPortal(
-        <div 
+        <div
           className="fixed inset-0 z-[11000] flex items-center justify-center bg-black/50 dark:bg-slate-950/80 backdrop-blur-xl p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
           onClick={() => setActiveInfoModal(null)}
           role="dialog"
           aria-modal="true"
         >
-          <div 
+          <div
             style={{
               boxShadow:
                 '0 28px 70px -12px rgba(0, 0, 0, 0.55), 0 0 36px -8px var(--accent-tint, rgba(16, 185, 129, 0.22)), inset 0 1px 0 rgba(255, 255, 255, 0.2)'
@@ -1324,7 +1230,7 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                   </p>
                 </div>
               </div>
-              <button 
+              <button
                 type="button"
                 onClick={() => setActiveInfoModal(null)}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-white bg-slate-100/80 dark:bg-white/[0.06] hover:bg-slate-200 dark:hover:bg-white/15 transition cursor-pointer shrink-0 ml-2"
@@ -1399,21 +1305,19 @@ export default function Navbar({ currentView, setCurrentView, theme, setTheme })
                     notificationsList.map((n) => (
                       <div
                         key={n.id}
-                        className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 ${
-                          !n.read
-                            ? 'border-emerald-500/35 bg-emerald-500/[0.07]'
-                            : 'border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]'
-                        }`}
+                        className={`p-3.5 rounded-xl border flex items-start justify-between gap-3 ${!n.read
+                          ? 'border-emerald-500/35 bg-emerald-500/[0.07]'
+                          : 'border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02]'
+                          }`}
                       >
                         <div className="flex items-start gap-2.5 min-w-0">
                           <CheckCircle2
-                            className={`w-4 h-4 shrink-0 mt-0.5 ${
-                              n.type === 'warning'
-                                ? 'text-amber-500'
-                                : n.type === 'error'
-                                  ? 'text-rose-500'
-                                  : 'text-emerald-500'
-                            }`}
+                            className={`w-4 h-4 shrink-0 mt-0.5 ${n.type === 'warning'
+                              ? 'text-amber-500'
+                              : n.type === 'error'
+                                ? 'text-rose-500'
+                                : 'text-emerald-500'
+                              }`}
                           />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">

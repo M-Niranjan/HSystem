@@ -22,15 +22,17 @@ import { AuditLog, SupportTicket } from '../models/SaaSEntities.js';
 import { ensureSandboxSaaS, recordAudit } from './saasController.js';
 import { sandboxDB } from './apiController.js';
 import { saveSandboxStore } from '../utils/sandboxStore.js';
+import { getTrackedTokenVersion } from '../utils/sessionRegistry.js';
 
 // --- Token Generator Helper ---
 const generatePlatformToken = (user) => {
   return jwt.sign(
-    { 
-      id: user._id || user.id, 
-      email: user.email, 
-      role: 'PLATFORM_SUPER_ADMIN', 
-      fullName: user.fullName 
+    {
+      id: user._id || user.id,
+      email: user.email,
+      role: 'PLATFORM_SUPER_ADMIN',
+      fullName: user.fullName,
+      tokenVersion: getTrackedTokenVersion(user.email || user._id || user.id)
     },
     process.env.JWT_SECRET || 'jwt_super_secret_123',
     { expiresIn: '30d' }
@@ -331,9 +333,9 @@ export const approveHospital = async (req, res) => {
 
       logPlatformActivity('Hospital Approved', `${hospital.hospitalName} (${hospital.hospitalCode})`, req.user?.fullName);
 
-      return res.json({ 
-        message: `Hospital '${hospital.hospitalName}' approved and activated successfully.`, 
-        hospital 
+      return res.json({
+        message: `Hospital '${hospital.hospitalName}' approved and activated successfully.`,
+        hospital
       });
     } else {
       const hosp = sandboxDB.hospitals.find((h) => h._id === id);
@@ -385,9 +387,9 @@ export const rejectHospital = async (req, res) => {
 
       logPlatformActivity('Hospital Rejected', `${hospital.hospitalName} - Reason: ${hospital.statusReason}`, req.user?.fullName);
 
-      return res.json({ 
-        message: `Hospital '${hospital.hospitalName}' rejected.`, 
-        hospital 
+      return res.json({
+        message: `Hospital '${hospital.hospitalName}' rejected.`,
+        hospital
       });
     } else {
       const hosp = sandboxDB.hospitals.find((h) => h._id === id);
@@ -446,9 +448,9 @@ export const updateHospitalStatus = async (req, res) => {
 
       logPlatformActivity(`Hospital ${status}`, `${hospital.hospitalName} (${hospital.hospitalCode})`, req.user?.fullName);
 
-      return res.json({ 
-        message: `Hospital '${hospital.hospitalName}' status updated to ${status}.`, 
-        hospital 
+      return res.json({
+        message: `Hospital '${hospital.hospitalName}' status updated to ${status}.`,
+        hospital
       });
     } else {
       const hosp = sandboxDB.hospitals.find((h) => h._id === id);
@@ -507,7 +509,7 @@ export const updateHospitalSubscription = async (req, res) => {
 
       if (subscriptionPlan) hospital.subscriptionPlan = subscriptionPlan;
       if (subscriptionStatus) hospital.subscriptionStatus = subscriptionStatus;
-      
+
       const newExpiry = new Date();
       newExpiry.setMonth(newExpiry.getMonth() + Number(durationMonths));
       hospital.subscriptionExpiresAt = newExpiry;
@@ -516,9 +518,9 @@ export const updateHospitalSubscription = async (req, res) => {
 
       logPlatformActivity('Subscription Updated', `${hospital.hospitalName} -> Plan: ${hospital.subscriptionPlan}`, req.user?.fullName);
 
-      return res.json({ 
-        message: `Subscription for '${hospital.hospitalName}' updated to ${hospital.subscriptionPlan}.`, 
-        hospital 
+      return res.json({
+        message: `Subscription for '${hospital.hospitalName}' updated to ${hospital.subscriptionPlan}.`,
+        hospital
       });
     } else {
       const hosp = sandboxDB.hospitals.find((h) => h._id === id);

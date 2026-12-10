@@ -3,32 +3,38 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Hospital from '../models/Hospital.js';
-import { 
-  Department, 
-  Appointment, 
-  Prescription, 
-  LabReport, 
-  Medicine, 
-  BedRoom, 
-  EmergencyCase, 
-  Ambulance, 
-  Notification 
+import {
+  Department,
+  Appointment,
+  Prescription,
+  LabReport,
+  Medicine,
+  BedRoom,
+  EmergencyCase,
+  Ambulance,
+  Notification
 } from '../models/HospitalEntities.js';
 import { Patient, HospitalMembership } from '../models/UnifiedPatientEntities.js';
 import { DoctorProfile } from '../models/MedicareEntities.js';
 import { unifiedSandboxDB } from './unifiedPatientController.js';
 import { hydrateSandboxStore, saveSandboxStore } from '../utils/sandboxStore.js';
+import { getTrackedTokenVersion, parseDeviceLabel, verifyTOTPCode } from '../utils/sessionRegistry.js';
 
 // --- JWT Token Generator with Multi-Tenant Hospital Context ---
 const generateToken = (user) => {
+  const tokenVersion = Math.max(
+    Number(user.tokenVersion || 0),
+    getTrackedTokenVersion(user.email || user._id || user.id)
+  );
   return jwt.sign(
-    { 
-      id: user._id || user.id, 
-      email: user.email, 
-      role: user.role, 
+    {
+      id: user._id || user.id,
+      email: user.email,
+      role: user.role,
       fullName: user.fullName,
       hospitalId: user.hospitalId ? user.hospitalId.toString() : null,
-      status: user.status || 'active'
+      status: user.status || 'active',
+      tokenVersion
     },
     process.env.JWT_SECRET || 'jwt_super_secret_123',
     { expiresIn: '30d' }
@@ -485,13 +491,13 @@ export const loginUser = async (req, res) => {
 
       // Check User Account Status
       if (user.status === 'suspended' || user.status === 'disabled') {
-        return res.status(403).json({ 
-          message: `Access denied. Your account is ${user.status}. Please contact system administration.` 
+        return res.status(403).json({
+          message: `Access denied. Your account is ${user.status}. Please contact system administration.`
         });
       }
       if (user.status === 'pending') {
-        return res.status(403).json({ 
-          message: 'Access denied. Your account registration is pending administrator approval.' 
+        return res.status(403).json({
+          message: 'Access denied. Your account registration is pending administrator approval.'
         });
       }
 
@@ -502,23 +508,60 @@ export const loginUser = async (req, res) => {
           const hospital = await Hospital.findById(user.hospitalId);
           if (hospital) {
             if (hospital.status === 'PENDING') {
-              return res.status(403).json({ 
-                message: `Access denied. Hospital '${hospital.hospitalName}' registration is pending Super Admin approval.` 
+              return res.status(403).json({
+                message: `Access denied. Hospital '${hospital.hospitalName}' registration is pending Super Admin approval.`
               });
             }
             if (hospital.status === 'SUSPENDED') {
-              return res.status(403).json({ 
-                message: `Access denied. Hospital '${hospital.hospitalName}' has been suspended. Please contact platform support.` 
+              return res.status(403).json({
+                message: `Access denied. Hospital '${hospital.hospitalName}' has been suspended. Please contact platform support.`
               });
             }
             if (hospital.status === 'REJECTED') {
-              return res.status(403).json({ 
-                message: `Access denied. Hospital '${hospital.hospitalName}' application was rejected.` 
+              return res.status(403).json({
+                message: `Access denied. Hospital '${hospital.hospitalName}' application was rejected.`
               });
             }
           }
         }
       }
+
+      // Optional 2FA enforcement when enabled on user profile
+      if (user.twoFactorEnabled && user.twoFactorSecret) {
+        const providedCode = req.body.totpCode || req.body.twoFactorCode;
+        if (!providedCode) {
+          return res.status(200).json({
+            requires2FA: true,
+            email: user.email,
+            message: 'Two-factor authentication verification code required.'
+          });
+        }
+        if (!verifyTOTPCode(user.twoFactorSecret, providedCode)) {
+          return res.status(401).json({
+            requires2FA: true,
+            message: 'Invalid 6-digit authentication code. Please check your authenticator app.'
+          });
+        }
+      }
+
+      const deviceLabel = parseDeviceLabel(req.headers['user-agent']);
+      const ipAddress = req.ip || req.headers['x-forwarded-for'] || '127.0.0.1';
+      user.loginHistory = [
+        { method: 'Password', deviceName: deviceLabel, ipAddress, status: 'Success', timestamp: new Date() },
+        ...(user.loginHistory || [])
+      ].slice(0, 20);
+      user.activeSessions = [
+        {
+          sessionId: `sess_${Date.now()}`,
+          deviceName: deviceLabel,
+          ipAddress,
+          userAgent: String(req.headers['user-agent'] || '').slice(0, 120),
+          createdAt: new Date(),
+          lastActiveAt: new Date()
+        },
+        ...(user.activeSessions || [])
+      ].slice(0, 10);
+      await user.save();
 
       res.json({
         id: user._id,
@@ -527,11 +570,15 @@ export const loginUser = async (req, res) => {
         fullName: user.fullName,
         phoneNumber: user.phoneNumber,
         gender: user.gender,
+        avatarUrl: user.avatarUrl || '',
         department: user.department || '',
+        specialization: user.specialization || '',
         employeeId: user.employeeId || '',
         hospitalId: user.hospitalId ? user.hospitalId.toString() : null,
         globalPatientId: user.globalPatientId || (user.email.toLowerCase() === 'rahul.sharma@example.com' ? 'MED-PAT-0001' : null),
         status: user.status,
+        preferences: user.preferences || {},
+        twoFactorEnabled: Boolean(user.twoFactorEnabled),
         token: generateToken(user)
       });
     } catch (error) {
@@ -584,6 +631,42 @@ export const loginUser = async (req, res) => {
       }
     }
 
+    if (user.twoFactorEnabled && user.twoFactorSecret) {
+      const providedCode = req.body.totpCode || req.body.twoFactorCode;
+      if (!providedCode) {
+        return res.status(200).json({
+          requires2FA: true,
+          email: user.email,
+          message: 'Two-factor authentication verification code required.'
+        });
+      }
+      if (!verifyTOTPCode(user.twoFactorSecret, providedCode)) {
+        return res.status(401).json({
+          requires2FA: true,
+          message: 'Invalid 6-digit authentication code.'
+        });
+      }
+    }
+
+    const deviceLabel = parseDeviceLabel(req.headers['user-agent']);
+    const ipAddress = req.ip || req.headers['x-forwarded-for'] || '127.0.0.1';
+    user.loginHistory = [
+      { method: 'Password', deviceName: deviceLabel, ipAddress, status: 'Success', timestamp: new Date().toISOString() },
+      ...(user.loginHistory || [])
+    ].slice(0, 20);
+    user.activeSessions = [
+      {
+        sessionId: `sess_${Date.now()}`,
+        deviceName: deviceLabel,
+        ipAddress,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 120),
+        createdAt: new Date().toISOString(),
+        lastActiveAt: new Date().toISOString()
+      },
+      ...(user.activeSessions || [])
+    ].slice(0, 10);
+    saveSandboxStore(sandboxDB);
+
     const matchedPat = unifiedSandboxDB.patients.find(p => p.email === user.email);
 
     res.json({
@@ -593,11 +676,15 @@ export const loginUser = async (req, res) => {
       fullName: user.fullName,
       phoneNumber: user.phoneNumber || '',
       gender: user.gender || 'Other',
+      avatarUrl: user.avatarUrl || '',
       department: user.department || '',
+      specialization: user.specialization || '',
       employeeId: user.employeeId || '',
       hospitalId: user.hospitalId || 'hosp_default_1',
       globalPatientId: user.globalPatientId || matchedPat?.globalPatientId || (user.email === 'rahul.sharma@example.com' ? 'MED-PAT-0001' : null),
       status: user.status || 'active',
+      preferences: user.preferences || {},
+      twoFactorEnabled: Boolean(user.twoFactorEnabled),
       token: generateToken(user)
     });
   }
@@ -653,9 +740,9 @@ export const getStaff = async (req, res) => {
 
   if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
     try {
-      const staff = await User.find({ 
-        hospitalId, 
-        role: { $in: ['doctor', 'nurse', 'receptionist', 'pharmacist', 'lab_technician', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'PHARMACIST', 'LAB_TECHNICIAN'] } 
+      const staff = await User.find({
+        hospitalId,
+        role: { $in: ['doctor', 'nurse', 'receptionist', 'pharmacist', 'lab_technician', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'PHARMACIST', 'LAB_TECHNICIAN'] }
       }).select('-password');
       res.json(staff);
     } catch (error) {
@@ -751,10 +838,10 @@ export const addPrescription = async (req, res) => {
         medicines,
         notes
       });
-      
+
       if (appointmentId) {
         await Appointment.findOneAndUpdate(
-          { _id: appointmentId, hospitalId }, 
+          { _id: appointmentId, hospitalId },
           { status: 'Completed', paymentStatus: 'Paid' }
         );
       }
@@ -920,11 +1007,11 @@ export const bookAppointment = async (req, res) => {
     }
   } else {
     const targetHosp = hospitalId || 'hosp_default_1';
-    const overlap = sandboxDB.appointments.some(a => 
+    const overlap = sandboxDB.appointments.some(a =>
       a.hospitalId === targetHosp &&
-      a.doctorId === doctorId && 
-      a.date === date && 
-      a.slot === slot && 
+      a.doctorId === doctorId &&
+      a.date === date &&
+      a.slot === slot &&
       a.status !== 'Cancelled'
     );
 
@@ -965,7 +1052,7 @@ export const cancelAppointment = async (req, res) => {
   const userId = req.user.id || req.user._id;
   const userRole = (req.user.role || '').toUpperCase();
   const hospitalId = req.hospitalId;
-  
+
   if (isDBConnected()) {
     try {
       const query = { _id: id };
@@ -1043,8 +1130,8 @@ export const checkInPatient = async (req, res) => {
   if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
     try {
       const bed = await BedRoom.findOneAndUpdate(
-        { _id: bedId, hospitalId }, 
-        { status: 'Occupied', patientName }, 
+        { _id: bedId, hospitalId },
+        { status: 'Occupied', patientName },
         { new: true }
       );
       if (!bed) return res.status(404).json({ message: 'Bed not found in this hospital' });
@@ -1072,8 +1159,8 @@ export const checkOutPatient = async (req, res) => {
   if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
     try {
       const bed = await BedRoom.findOneAndUpdate(
-        { _id: bedId, hospitalId }, 
-        { status: 'Available', patientName: null, patient: null }, 
+        { _id: bedId, hospitalId },
+        { status: 'Available', patientName: null, patient: null },
         { new: true }
       );
       if (!bed) return res.status(404).json({ message: 'Bed not found in this hospital' });
@@ -1120,8 +1207,8 @@ export const updateMedicineStock = async (req, res) => {
   if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
     try {
       const med = await Medicine.findOneAndUpdate(
-        { _id: id, hospitalId }, 
-        { stockQuantity: Number(stockQuantity) }, 
+        { _id: id, hospitalId },
+        { stockQuantity: Number(stockQuantity) },
         { new: true }
       );
       if (!med) return res.status(404).json({ message: 'Medicine not found in this hospital inventory' });
@@ -1234,8 +1321,8 @@ export const uploadLabResult = async (req, res) => {
   if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
     try {
       const report = await LabReport.findOneAndUpdate(
-        { _id: id, hospitalId }, 
-        { results, status: 'Completed', reportFileUrl }, 
+        { _id: id, hospitalId },
+        { results, status: 'Completed', reportFileUrl },
         { new: true }
       );
       if (!report) return res.status(404).json({ message: 'Lab report not found in this hospital' });
@@ -1294,7 +1381,7 @@ export const createEmergencyCase = async (req, res) => {
         ambulanceAssigned,
         status: 'Observation'
       });
-      
+
       if (ambulanceAssigned) {
         await Ambulance.findOneAndUpdate(
           { vehicleNumber: ambulanceAssigned.split('(')[0].trim(), hospitalId },
@@ -1336,8 +1423,8 @@ export const updateAmbulanceStatus = async (req, res) => {
   if (isDBConnected() && mongoose.Types.ObjectId.isValid(hospitalId)) {
     try {
       const amb = await Ambulance.findOneAndUpdate(
-        { _id: id, hospitalId }, 
-        { status }, 
+        { _id: id, hospitalId },
+        { status },
         { new: true }
       );
       if (!amb) return res.status(404).json({ message: 'Ambulance vehicle not found in this hospital fleet' });

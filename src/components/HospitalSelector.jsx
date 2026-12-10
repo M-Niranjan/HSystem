@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { AnimatePresence, motion } from 'framer-motion';
+import { MODAL_SPRING_VARIANTS, SPRING_CRISP, EASE_CROSSFADE } from '../utils/motionSystem';
 import { 
   Building2, 
   MapPin, 
@@ -161,18 +163,30 @@ export default function HospitalSelector({
     }
   };
 
-  const modalContent = isModalOpen && typeof document !== 'undefined' ? (
-    <div 
-      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-2xl p-3 sm:p-4 overflow-y-auto animate-in fade-in duration-200"
-      onClick={handleClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Select Hospital Branch"
-    >
-      <div 
-        className="w-full max-w-xl rounded-3xl bg-white/95 dark:bg-[#0c101d]/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white shadow-2xl overflow-hidden max-h-[88vh] flex flex-col my-auto transition-all animate-in zoom-in-95 duration-200"
-        onClick={e => e.stopPropagation()}
-      >
+  const modalContent = typeof document !== 'undefined' ? (
+    <AnimatePresence>
+      {isModalOpen && (
+        <motion.div
+          key="hospital-selector-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16, ease: EASE_CROSSFADE }}
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 dark:bg-slate-950/80 backdrop-blur-2xl p-3 sm:p-4 overflow-y-auto"
+          onClick={handleClose}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select Hospital Branch"
+        >
+          <motion.div
+            key="hospital-selector-dialog"
+            variants={MODAL_SPRING_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            className="w-full max-w-xl rounded-3xl bg-white/95 dark:bg-[#0c101d]/95 backdrop-blur-2xl border border-slate-200/80 dark:border-white/10 text-slate-900 dark:text-white shadow-2xl overflow-hidden max-h-[88vh] flex flex-col my-auto"
+            onClick={e => e.stopPropagation()}
+          >
         {/* Header with Glowing Squircle Icon & VisionOS Styling */}
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-white/10 px-4 sm:px-6 py-4 shrink-0 bg-slate-50/50 dark:bg-white/[0.02]">
           <div className="flex items-center gap-3.5">
@@ -312,7 +326,9 @@ export default function HospitalSelector({
               const isSelected = (selectedHospital?._id && selectedHospital._id === hospital._id) || 
                                  (selectedHospital?.hospitalCode && selectedHospital.hospitalCode === hospital.hospitalCode);
               return (
-                <div
+                <motion.div
+                  layout
+                  transition={SPRING_CRISP}
                   key={hospital._id || hospital.hospitalCode}
                   onClick={() => handleSelectHospital(hospital)}
                   className={`group relative flex items-center justify-between p-3.5 sm:p-4 rounded-2xl border transition-all duration-300 cursor-pointer gap-3.5 ${
@@ -364,7 +380,7 @@ export default function HospitalSelector({
                       </span>
                     )}
                   </div>
-                </div>
+                </motion.div>
               );
             })
           )}
@@ -419,8 +435,10 @@ export default function HospitalSelector({
             <span>Register Hospital</span>
           </button>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   ) : null;
 
   return (

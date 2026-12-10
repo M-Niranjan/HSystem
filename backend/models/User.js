@@ -91,6 +91,79 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  licenseNumber: {
+    type: String,
+    default: ''
+  },
+  experienceYears: {
+    type: Number,
+    default: 0
+  },
+  dateOfBirth: {
+    type: String,
+    default: ''
+  },
+  bloodGroup: {
+    type: String,
+    default: ''
+  },
+  address: {
+    type: String,
+    default: ''
+  },
+  emergencyContact: {
+    name: { type: String, default: '' },
+    phone: { type: String, default: '' }
+  },
+  // Security & Session Controls (Zero raw biometric data — WebAuthn public keys only)
+  tokenVersion: {
+    type: Number,
+    default: 0
+  },
+  twoFactorEnabled: {
+    type: Boolean,
+    default: false
+  },
+  twoFactorSecret: {
+    type: String,
+    default: ''
+  },
+  passkeys: [{
+    credentialId: { type: String, required: true },
+    publicKey: { type: String, default: '' },
+    algorithm: { type: String, default: 'ES256' },
+    deviceName: { type: String, default: 'Trusted Authenticator' },
+    transports: [{ type: String }],
+    counter: { type: Number, default: 0 },
+    createdAt: { type: Date, default: Date.now },
+    lastUsedAt: { type: Date }
+  }],
+  trustedDevices: [{
+    deviceId: String,
+    deviceName: String,
+    browser: String,
+    addedAt: { type: Date, default: Date.now },
+    lastSeenAt: { type: Date, default: Date.now }
+  }],
+  activeSessions: [{
+    sessionId: String,
+    deviceName: String,
+    ipAddress: String,
+    userAgent: String,
+    createdAt: { type: Date, default: Date.now },
+    lastActiveAt: { type: Date, default: Date.now }
+  }],
+  loginHistory: [{
+    method: { type: String, default: 'Password' },
+    deviceName: { type: String, default: 'Web Client' },
+    ipAddress: { type: String, default: '127.0.0.1' },
+    status: { type: String, default: 'Success' },
+    timestamp: { type: Date, default: Date.now }
+  }],
+  preferences: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {}
+  },
   // Global Patient Identity (e.g. MED-PAT-0001)
   globalPatientId: {
     type: String,

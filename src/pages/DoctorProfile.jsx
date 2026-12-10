@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { motion } from 'framer-motion';
 import { 
   setView, 
   bookMedicareAppointmentThunk, 
@@ -206,8 +207,12 @@ export default function DoctorProfile() {
         <div className="lg:col-span-7 space-y-6 text-left">
           
           {/* Main Card Overview */}
-          <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-lg flex flex-col sm:flex-row gap-6 items-center sm:items-start">
-            <img
+          <motion.div
+            layoutId={`doc-card-${doctor._id || doctor.id}`}
+            className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-6 sm:p-8 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-lg flex flex-col sm:flex-row gap-6 items-center sm:items-start depth-layer-1"
+          >
+            <motion.img
+              layoutId={`doc-avatar-${doctor._id || doctor.id}`}
               src={getDoctorPhoto(doctor)}
               alt={doctor.name}
               onError={(e) => {
@@ -218,9 +223,12 @@ export default function DoctorProfile() {
 
             <div className="space-y-3 text-center sm:text-left flex-grow">
               <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2">
-                <span className="text-[10px] uppercase tracking-wider font-extrabold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/80 px-3 py-1 rounded-xl border border-teal-200 dark:border-teal-800">
+                <motion.span
+                  layoutId={`doc-spec-${doctor._id || doctor.id}`}
+                  className="inline-block text-[10px] uppercase tracking-wider font-extrabold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/80 px-3 py-1 rounded-xl border border-teal-200 dark:border-teal-800"
+                >
                   {doctor.specialty}
-                </span>
+                </motion.span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 font-extrabold uppercase flex items-center gap-1">
                   Success Rate: <strong className="text-slate-900 dark:text-white font-black">{doctor.successRate}</strong>
                 </span>
@@ -248,7 +256,7 @@ export default function DoctorProfile() {
                 </div>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Bio Section */}
           <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl p-6 sm:p-7 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-md space-y-3">

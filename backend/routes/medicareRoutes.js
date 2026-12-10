@@ -38,7 +38,7 @@ router.post('/services/onboard', protect, authorize('HOSPITAL_ADMIN', 'admin'), 
 router.post('/appointments/book', protect, authorize('PATIENT', 'patient'), tenantScope, bookMedicareAppointment);
 router.get('/appointments/patient', protect, authorize('PATIENT', 'patient'), getPatientAppointments);
 router.get('/appointments/doctor', protect, authorize('DOCTOR', 'doctor'), tenantScope, getDoctorAppointments);
-router.put('/appointments/status/:id', protect, authorize('PATIENT', 'patient', 'DOCTOR', 'doctor', 'HOSPITAL_ADMIN', 'admin'), tenantScope, updateAppointmentStatus);
+router.put('/appointments/status/:id', protect, authorize('PATIENT', 'patient', 'DOCTOR', 'doctor', 'HOSPITAL_ADMIN', 'admin', 'RECEPTIONIST', 'receptionist'), tenantScope, updateAppointmentStatus);
 
 // --- Hospital Admin Stats Route ---
 router.get('/admin/stats', protect, authorize('HOSPITAL_ADMIN', 'admin'), tenantScope, getMedicareAdminStats);
